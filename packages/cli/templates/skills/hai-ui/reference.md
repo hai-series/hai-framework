@@ -2,6 +2,8 @@
 
 > `@h-ai/ui` 是基于 Svelte 5 Runes 的多端 UI 组件库，采用 DaisyUI v5 + Tailwind CSS v4 + Bits UI v2，提供 15 个精选 DaisyUI 主题和四套共享主题，内置中英日文 i18n 与自动导入。内置 Shiki 代码高亮、Mermaid 图表渲染、Design Token 系统和 7 个移动端组件。
 
+`ui.notifyError` 与 `ToastContainer` 保留服务端的 32 位小写十六进制 `traceId`，用户可展开并复制它来查询整条链路。
+
 ## 运行环境
 
 > **面向 Svelte / SvelteKit 界面层。** 组件可用于 SvelteKit 的 SSR + CSR 页面，也可用于纯客户端 SPA / 原生壳 App；不要在纯 Node 服务模块里直接引用 UI 组件。

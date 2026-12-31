@@ -110,6 +110,11 @@ const runtime = core.module.createRuntime([
     close: () => { },
   },
   {
+    name: 'telemetry',
+    start: () => core.telemetry.init(),
+    close: () => core.telemetry.close(),
+  },
+  {
     name: 'serv-config',
     start: () => core.config.validate('serv', ServConfigSchema),
     close: () => { },

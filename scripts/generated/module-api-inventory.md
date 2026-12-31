@@ -37,11 +37,11 @@
 | @h-ai/capacitor | `. (types)` | 20 |
 | @h-ai/cli | `. (import)` | 0 |
 | @h-ai/cli | `. (types)` | 0 |
-| @h-ai/core | `. (browser/default)` | 104 |
-| @h-ai/core | `. (browser/types)` | 104 |
-| @h-ai/core | `. (default)` | 104 |
-| @h-ai/core | `. (import)` | 104 |
-| @h-ai/core | `. (types)` | 104 |
+| @h-ai/core | `. (browser/default)` | 107 |
+| @h-ai/core | `. (browser/types)` | 107 |
+| @h-ai/core | `. (default)` | 107 |
+| @h-ai/core | `. (import)` | 107 |
+| @h-ai/core | `. (types)` | 107 |
 | @h-ai/credential | `. (import)` | 13 |
 | @h-ai/credential | `. (types)` | 13 |
 | @h-ai/crypto | `. (browser/default)` | 43 |

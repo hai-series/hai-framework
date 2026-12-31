@@ -119,6 +119,19 @@ logging:
     - secret
 
 defaultLocale: ${locale}
+
+# 上报默认关闭。启用后通过 OTEL_EXPORTER_OTLP_ENDPOINT 指定 Collector。
+telemetry:
+  enabled: false
+  protocol: http/protobuf
+  sampleRatio: 1
+# 仅登记非敏感关联头。traceparent / tracestate 由框架处理。
+# tracing:
+#   traceHeader: X-Correlation-Id
+#   propagateHeaders:
+#     - header: X-Region
+#       allowedValues: [east, west]
+#       spanAttribute: app.region
 `
 }
 
@@ -189,8 +202,8 @@ a2a: \${HAI_SERV_A2A:false}
 # cors:
 #   origin: https://app.example.com
 #   nativeOrigins: capacitor://localhost,tauri://localhost
-#   allowedHeaders: [Authorization, Content-Type, X-Request-Id]
-#   exposedHeaders: [X-Request-Id]
+#   allowedHeaders: [Authorization, Content-Type, X-Request-Id, X-Trace-Id, X-Request-Client, traceparent, tracestate]
+#   exposedHeaders: [X-Request-Id, X-Trace-Id]
 #   credentials: true
 
 # 开发期默认关闭 transport；启用 @h-ai/crypto 后可按需改为对象配置

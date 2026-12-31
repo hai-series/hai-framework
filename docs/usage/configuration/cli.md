@@ -6,6 +6,8 @@
 
 <a id="cli-配置"></a>
 
+生成的服务在 `config/_core.yml` 中配置 `tracing` 与 `telemetry`。默认传播 W3C 链路，上报默认关闭。 [分布式追踪](../operations/tracing.md)
+
 <a id="configuration-entry"></a>
 
 ## 配置入口

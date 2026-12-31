@@ -10,6 +10,7 @@ const logger = core.logger.child({ module: 'serv-test' })
 function makeContext(): ServContext {
   return {
     requestId: 'req-1',
+    traceId: '0123456789abcdef0123456789abcdef',
     locale: 'zh-CN',
     request: new Request('https://test.local'),
     logger,
@@ -63,12 +64,12 @@ describe('pipeline.orpc', () => {
         : 500
       expect(result.error.httpStatus).toBe(status)
       if (status >= 500) {
-        expect(log).toHaveBeenCalledWith('Procedure failed', expect.objectContaining({ status, traceId: 'req-1' }))
+        expect(log).toHaveBeenCalledWith('Procedure failed', expect.objectContaining({ status, traceId: '0123456789abcdef0123456789abcdef' }))
         expect(debug).not.toHaveBeenCalled()
       }
       else {
         expect(log.mock.calls.filter(([message]) => message === 'Procedure failed')).toHaveLength(0)
-        expect(debug).toHaveBeenCalledWith('Procedure failed', { status, traceId: 'req-1', errorCode: 'test:failure' })
+        expect(debug).toHaveBeenCalledWith('Procedure failed', { status, traceId: '0123456789abcdef0123456789abcdef', errorCode: 'test:failure' })
       }
       expect(capture).toHaveBeenCalledWith(expect.objectContaining({
         outcome: status === 401 || status === 403
@@ -103,7 +104,7 @@ describe('pipeline.orpc', () => {
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(result.error.code).toContain('common')
-      expect(result.error.message).toBe('内部错误 (traceId: req-1)')
+      expect(result.error.message).toBe('内部错误 (traceId: 0123456789abcdef0123456789abcdef)')
     }
   })
 })

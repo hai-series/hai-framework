@@ -8,6 +8,8 @@
 
 <a id="core-api-リファレンス"></a>
 
+`core.tracing` は W3C コンテキストを伝播します。Node の `core.telemetry.init()` は `_core.yml` の OTLP 設定を使います。終了時に `core.telemetry.close()` を呼びます。 [OpenTelemetry でサービス間の要求を追跡する](../operations/tracing.ja.md)
+
 <a id="module-dependencies"></a>
 
 ## 依存関係
@@ -257,7 +259,7 @@ core.context.run({ requestId: 'request-2' }, () => {
 | --- | --- | --- | --- | --- |
 | `core.error.buildHaiErrorsDef(module, errorInfo, system?)` | モジュールの安定したエラーコードを定義 | `module` と、エラー名を `業務コード:HTTP状態` に対応付けた `errorInfo` が必須。`system` の既定値は `hai` で、コードの先頭に付く。 | エラー定義 | `const errors = core.error.buildHaiErrorsDef('orders', { NOT_FOUND: '300:404' })` |
 | `core.error.buildHaiErrorInst(def, message, cause?, suggestion?)` | 失敗にメッセージを付加 | エラー定義 `def` と公開する `message` が必須。内部原因 `cause` と対処の提案 `suggestion` は省略可。 | `HaiError` | `const error = core.error.buildHaiErrorInst(errors.NOT_FOUND, 'Order not found')` |
-| `core.error.toPublic(error, traceId?, locale?)` | クライアントに返すエラーを整形 | `error` は必須。`traceId` は関連 ID を上書きし、`locale` は 5xx の共通メッセージに使う言語を指定。 | 公開用エラー | `core.error.toPublic(error, 'req-1')` |
+| `core.error.toPublic(error, traceId?, locale?)` | クライアントに返すエラーを整形 | `error` は必須。`traceId` は有効なトレースがない場合に使い、`locale` は 5xx の共通メッセージに使う言語を指定。 | 公開用エラー | `core.error.toPublic(error, 'req-1')` |
 | `core.error.formatMessage(error)` | 表示メッセージを整形 | 文字列メッセージと任意の `traceId` を持つ `error` が必須。 | `string` | `core.error.formatMessage(error)` |
 | `core.ok(data)`、`core.err(errorOrDef, message?, cause?, suggestion?)` | 業務処理の結果を構築 | `core.ok` には成功時の `data` を渡す。`core.err` にはエラー定義、`HaiError`、標準エラーのいずれかの `errorOrDef` が必須。`message`、`cause`、`suggestion` は省略可。 | `HaiResult` | `core.ok({ id: 'order-1' })`、`core.err(errors.NOT_FOUND, 'Order not found')` |
 
@@ -799,7 +801,7 @@ for (const requestId of ['request-1', 'request-2', 'request-3']) {
 | `core.id.generate(length?)` | ランダム ID を生成 | ID の文字数 `length` は省略可。既定値 `21`。 | `string` | `core.id.generate(8)` |
 | `core.id.short()` | 10 文字の短い ID を生成 | 引数なし | `string` | `core.id.short()` |
 | `core.id.withPrefix(prefix, length?)` | ランダム ID に業務用の接頭辞を付ける | 接頭辞の文字列 `prefix` が必須。`length` は後ろに付ける乱数文字の数で、既定値は `21`。 | `string` | `core.id.withPrefix('order_')` |
-| `core.id.trace()` | trace- で始まる追跡 ID を生成 | 引数なし | `string` | `core.id.trace()` |
+| `core.id.trace()` | 32 桁の小文字 16 進数の追跡 ID を生成 | 引数なし | `string` | `core.id.trace()` |
 | `core.id.request()` | req- で始まるリクエスト ID を生成 | 引数なし | `string` | `core.id.request()` |
 | `core.id.uuid()` | UUID v4 を生成。安全な乱数が得られない場合は例外 | 引数なし | `string` | `core.id.uuid()` |
 | `core.id.isValidUUID(uuid)` | UUID v4 の形式を確認 | 検証する UUID 文字列 `uuid` が必須。 | `boolean` | `core.id.isValidUUID('550e8400-e29b-41d4-a716-446655440000')` |

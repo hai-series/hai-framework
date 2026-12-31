@@ -103,8 +103,8 @@ export function redisErrorDiagnostics(error: unknown): { causeName?: string, cau
     : undefined
   const causeCode = [code, prefix].find((entry): entry is string => typeof entry === 'string' && diagnosticCodes.has(entry))
   const context = core.context.get()
-  const candidate = context.traceId ?? context.requestId
-  const traceId = candidate && /^[\w.:-]{1,128}$/.test(candidate)
+  const candidate = context.traceId
+  const traceId = core.tracing.isTraceId(candidate)
     ? candidate
     : undefined
   return { causeName, causeCode, traceId }

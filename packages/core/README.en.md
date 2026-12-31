@@ -24,6 +24,8 @@ See the [configuration reference](../../docs/usage/configuration/core.en.md) for
 
 ## Features
 
+`core.tracing` propagates W3C context. On Node, `core.telemetry.init()` reads OTLP settings from `_core.yml`. Call `core.telemetry.close()` on shutdown.
+
 | Task                       | Entry point        | Guide                                                          |
 | -------------------------- | ------------------ | -------------------------------------------------------------- |
 | Load and validate settings | `core.config.load` | [Usage](../../docs/usage/function/core.en.md#config-api)       |

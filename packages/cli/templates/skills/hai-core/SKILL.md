@@ -1,6 +1,6 @@
 ---
 name: hai-core
-description: "使用 @h-ai/core 处理启动配置、环境覆盖、结构化日志、i18n、HaiResult 或基础工具。"
+description: "使用 @h-ai/core 处理启动配置、环境覆盖、结构化日志、W3C 分布式追踪与 OpenTelemetry、i18n、HaiResult 或基础工具。"
 ---
 
 # hai-core
@@ -14,3 +14,5 @@ Node 启动调用 `core.init({ configDir, configSchemas })`，注册实际模块
 - CPU 工作与 worker 清理，读 [Worker API](reference.md#worker-api)；线程池由创建方关闭。
 
 配置或 `core.*` 契约发生变更时按 [hai-change-plan](../hai-change-plan/SKILL.md) 核对影响。
+
+跨服务请求使用 `core.tracing`。Node 服务在配置加载后调用 `core.telemetry.init()`，关闭时调用 `core.telemetry.close()`，已有宿主 SDK 时交由宿主管理。详见 [Core 用法](reference.md)。

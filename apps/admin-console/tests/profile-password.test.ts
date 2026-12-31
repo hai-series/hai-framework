@@ -28,11 +28,11 @@ it('原样保留密码空白，并返回服务端确认的重新登录要求', a
 it('凭据失败保留统一错误码和追踪编号，供 UI 安全映射', async () => {
   request.mockResolvedValue(Response.json({
     success: false,
-    error: { code: 'hai:iam:002', message: 'Private field detail', traceId: 'profile-credentials' },
+    error: { code: 'hai:iam:002', message: 'Private field detail', traceId: '5123456789abcdef0123456789abcdef' },
   }, { status: 401 }))
   expect(await changeProfilePassword(input)).toMatchObject({
     success: false,
-    error: { code: 'hai:iam:002', traceId: 'profile-credentials' },
+    error: { code: 'hai:iam:002', traceId: '5123456789abcdef0123456789abcdef' },
   })
 })
 

@@ -107,7 +107,7 @@ it.each(['create', 'edit'] as const)('表单 %s 只提交声明的可写字段�
 
 it('cRUD 删除失败没有回调时仍 Toast 提示，保留确认框以重试并显示成功结果', async () => {
   const target = document.body.appendChild(document.createElement('div'))
-  const remove = vi.fn().mockRejectedValueOnce(new Error('Private SQL details (traceId: delete-request)')).mockResolvedValueOnce(undefined)
+  const remove = vi.fn().mockRejectedValueOnce(new Error('Private SQL details (traceId: 0123456789abcdef0123456789abcdef)')).mockResolvedValueOnce(undefined)
   const item = { id: 'record', name: 'Original record' }
   const crud = ui.defineCrud({
     name: 'records',
@@ -152,7 +152,7 @@ it('cRUD 删除失败没有回调时仍 Toast 提示，保留确认框以重试�
     confirm.click()
     await vi.waitFor(() => expect(ui.toast.items.at(-1)).toMatchObject({
       message: uiM('crud_delete_failed'),
-      traceId: 'delete-request',
+      traceId: '0123456789abcdef0123456789abcdef',
     }))
     expect(remove).toHaveBeenCalledTimes(1)
     expect(document.body.textContent).not.toContain('Private SQL')

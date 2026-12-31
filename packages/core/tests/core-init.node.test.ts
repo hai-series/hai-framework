@@ -174,7 +174,7 @@ describe('core.init', () => {
     })
 
     try {
-      core.context.run({ requestId: 'config-startup' }, () => {
+      core.context.run({ requestId: 'config-startup', traceId: '0123456789abcdef0123456789abcdef' }, () => {
         core.init({
           configDir: tempDir,
           logging: { level: 'info', format: 'json' },
@@ -185,7 +185,7 @@ describe('core.init', () => {
         message: expect.stringContaining('Config load failed: broken'),
         context: expect.objectContaining({
           code: HaiConfigError.CONFIG_PARSE_ERROR.code,
-          traceId: 'config-startup',
+          traceId: '0123456789abcdef0123456789abcdef',
           line: 2,
           column: 1,
         }),
@@ -197,7 +197,7 @@ describe('core.init', () => {
 
       errors.mockClear()
       writeFileSync(appPath, 'connection: [demo-reload-value\n')
-      const reloaded = core.context.run({ requestId: 'config-reload' }, () => core.config.reload('app'))
+      const reloaded = core.context.run({ requestId: 'config-reload', traceId: '0123456789abcdef0123456789abcdef' }, () => core.config.reload('app'))
       expect(reloaded.success).toBe(false)
       if (!reloaded.success) {
         expect(reloaded.error.code).toBe(HaiConfigError.CONFIG_PARSE_ERROR.code)
@@ -205,7 +205,7 @@ describe('core.init', () => {
       }
       expect(errors).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         message: expect.stringContaining('Config watch or reload failed: app'),
-        context: expect.objectContaining({ code: HaiConfigError.CONFIG_PARSE_ERROR.code, traceId: 'config-reload', filePath: appPath }),
+        context: expect.objectContaining({ code: HaiConfigError.CONFIG_PARSE_ERROR.code, traceId: '0123456789abcdef0123456789abcdef', filePath: appPath }),
       }))
       expect(JSON.stringify(errors.mock.calls)).not.toContain('demo-reload-value')
       expect(core.config.get('app')).toEqual({ ready: true })

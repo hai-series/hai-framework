@@ -8,6 +8,8 @@
 
 `apiContract` declares HTTP methods, paths, inputs, and outputs in TypeScript. Use `route` to declare one endpoint, `create` to compose the endpoints an application exposes, and `pathOf` to read a path from an endpoint definition. Mount the contract with Serv or reuse its schemas in SvelteKit routes with Kit. The same typed client can call either server.
 
+Serv and Kit provide `traceId` and `requestId` in `HttpContractContext`. When present, a public error’s `traceId` must contain 32 lowercase hexadecimal digits with at least one nonzero digit. Use `requestId` to identify a single HTTP request.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

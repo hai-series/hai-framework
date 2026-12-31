@@ -147,7 +147,7 @@ async function wrapOp<T>(
   }
   const failed = (error: unknown, original?: HaiError): HaiResult<T> => {
     let definition = original ?? errorDef
-    const traceId = core.context.get().traceId ?? core.context.get().requestId ?? original?.traceId ?? core.id.uuid()
+    const traceId = core.context.get().traceId ?? original?.traceId ?? core.tracing.createTraceId()
     const fields = error && typeof error === 'object'
       ? error as Record<string, unknown>
       : {}

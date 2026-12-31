@@ -7,6 +7,8 @@ SQLite 的 `INTEGER` 与 PostgreSQL/MySQL 的 `BIGINT` 时间列均使用 Unix �
 
 `audit.init()` 等待当前表结构、索引和配置对应的触发器就绪。`audit.close()` 等待已开始的工作，取消的初始化不会发布仓库。关闭成功后再关闭共享 RelDB。替换时会先核对标识符、归档存储及告警渠道，预检失败保留原实例。
 
+HTTP 审计中的 `requestId` 标识单次请求。跨服务检索使用 `traceId`，它来自当前 OpenTelemetry Span。
+
 ## 运行环境
 
 > ⚠️ **服务端模块（Node.js only）。** 审计日志由服务端自动记录，浏览器端通过 API 端点查询审计数据。
@@ -71,7 +73,7 @@ if (!closeResult.success) {
 
 ### 事件身份与保留保护
 
-`category`、`outcome`、`severity` 表示事件类别、结果和等级。`requestId`、`traceId`、`scopeId` 用于关联。`actorSnapshot` 保留事件时的身份。`audit.withContext(context, operation)` 由可信入口提供已验证的身份及客户端地址。只传 `userId` 时尝试查找用户名。可选查询失败会记录诊断并仅保存 ID，PostgreSQL 在调用者事务内隔离该查询错误。历史名称不符合约束时可以只返回 ID 并记录诊断，保留数据库原行。MySQL 的字段容量覆盖事件输入，例如 `action` 和 `resource` 最多 256，User-Agent 最多 4096。
+`category`、`outcome`、`severity` 表示事件类别、结果和等级。`requestId`、`traceId`、`scopeId` 用于关联。写入时优先使用活动 Span。显式传入的 `traceId` 必须是非全零的 32 位小写十六进制数。`actorSnapshot` 保留事件时的身份。`audit.withContext(context, operation)` 由可信入口提供已验证的身份及客户端地址。只传 `userId` 时尝试查找用户名。可选查询失败会记录诊断并仅保存 ID，PostgreSQL 在调用者事务内隔离该查询错误。历史名称不符合约束时可以只返回 ID 并记录诊断，保留数据库原行。MySQL 的字段容量覆盖事件输入，例如 `action` 和 `resource` 最多 256，User-Agent 最多 4096。
 
 `capture:{enabled:true,includeReads:false}` 控制框架自动事件：IAM 关键变更及鉴别失败、Serv/Kit 写请求与失败/拒绝。可信入口自动绑定身份、地址和请求关联；业务语义仍须显式 audit.log。成功读取可选，关闭 capture 不影响显式 log。先初始化 audit 再初始化 IAM，关闭反序。任务/CLI 应通过 withContext 提供可信操作身份。
 

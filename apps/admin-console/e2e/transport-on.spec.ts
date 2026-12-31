@@ -81,8 +81,13 @@ test.describe('Transport enabled E2E', () => {
     expect(rejected.headers()['x-encrypted']).toBe('true')
     const advice = page.getByRole('alert').filter({ hasText: '请开启设备的自动校时或手工修改时间' })
     await expect(advice).toContainText(/服务器时间为 \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/)
-    const traceId = (await rejected.request().allHeaders())['x-request-id']
-    expect(traceId).toBeTruthy()
+    const headers = await rejected.request().allHeaders()
+    const traceId = rejected.headers()['x-trace-id']
+    expect(traceId).toMatch(/^[a-f0-9]{32}$/)
+    expect(headers.traceparent?.split('-')[1]).toBe(traceId)
+    expect(headers['x-request-id']).toBeTruthy()
+    expect(headers['x-request-id']).not.toBe(traceId)
+    expect(rejected.headers()['x-request-id']).toBe(headers['x-request-id'])
     await expect(advice).not.toContainText(traceId)
     const toggle = advice.getByRole('button', { name: '查看排查信息' })
     await expect(toggle.locator('span')).not.toHaveCSS('mask-image', 'none')

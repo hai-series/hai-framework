@@ -8,6 +8,11 @@ const runtime = core.module.createRuntime([
     close: () => {},
   },
   {
+    name: 'telemetry',
+    start: () => core.telemetry.init(),
+    close: () => core.telemetry.close(),
+  },
+  {
     name: 'bootstrap',
     start: () => { core.logger.info('Application initialized') },
     close: () => {},

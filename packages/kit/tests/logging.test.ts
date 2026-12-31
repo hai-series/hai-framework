@@ -82,7 +82,7 @@ it('正文诊断只保留存在标记，认证处理器仍能读取原始请求'
   const data = { code: 'one-time-value', identifier: 'person@example.invalid' }
   const input = event(new Request('https://example.test/api/auth/login/otp?secret=query-secret', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-request-id': 'otp-diagnostics' },
+    headers: { 'content-type': 'application/json', 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'otp-diagnostics' },
     body: JSON.stringify(data),
   }))
   const response = await kit.createHandle({
@@ -96,7 +96,7 @@ it('正文诊断只保留存在标记，认证处理器仍能读取原始请求'
   })
   expect(response.status).toBe(400)
   expect((await response.json()).error.code).toBe(HaiCommonError.INVALID_REQUEST.code)
-  expect(response.headers.get('x-trace-id')).toBe('otp-diagnostics')
+  expect(response.headers.get('x-trace-id')).toBe('0123456789abcdef0123456789abcdef')
   expect(core.logger.trace).toHaveBeenCalledWith('Incoming request', expect.objectContaining({
     requestId: 'otp-diagnostics',
     queryParameterCount: 1,

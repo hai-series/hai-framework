@@ -397,7 +397,7 @@ test('可在一个页面操作 LLM、文生图、Memory、TTS 与 ASR', async ({
     status: 500,
     json: {
       success: false,
-      error: { code: 'PROVIDER_ERROR', message: 'Private provider details (traceId: ai-request)' },
+      error: { code: 'PROVIDER_ERROR', message: 'Private provider details (traceId: 6123456789abcdef0123456789abcdef)' },
     },
   }))
   await page.getByTestId('image-run').click()
@@ -407,7 +407,7 @@ test('可在一个页面操作 LLM、文生图、Memory、TTS 与 ASR', async ({
   await expect(notification.locator('code')).toHaveCount(0)
   await expect(notification).not.toContainText('Private provider')
   await notification.getByRole('button', { name: '查看排查信息', exact: true }).click()
-  await expect(notification.locator('code')).toHaveText('ai-request')
+  await expect(notification.locator('code')).toHaveText('6123456789abcdef0123456789abcdef')
   await expect(notification).toContainText('联系客户支持或开发人员时，请提供此编号')
   await expect(notification.getByRole('button', { name: '复制编号', exact: true })).toBeVisible()
   await expect(notification).not.toContainText('Private provider')

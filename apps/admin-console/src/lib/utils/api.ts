@@ -8,7 +8,6 @@
  * =============================================================================
  */
 
-import { core } from '@h-ai/core'
 import { kit } from '@h-ai/kit'
 
 /**
@@ -35,10 +34,4 @@ const client = kit.client.create({
   },
 })
 
-export const apiFetch: ReturnType<typeof kit.client.create>['apiFetch'] = (input, init, options) => {
-  const headers = new Headers(init?.headers ?? (input instanceof Request
-    ? input.headers
-    : undefined))
-  headers.set('X-Request-Id', core.id.uuid())
-  return client.apiFetch(input, { ...init, headers }, options)
-}
+export const apiFetch: ReturnType<typeof kit.client.create>['apiFetch'] = client.apiFetch

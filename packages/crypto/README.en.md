@@ -22,6 +22,8 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 ## Features
 
+Transport clock errors retain the server trace in `TransportTimeError.traceId`, a nonzero 32-character lowercase hexadecimal string.
+
 | Task                       | Entry point                     | Guide                                                     |
 | -------------------------- | ------------------------------- | --------------------------------------------------------- |
 | Prepare the runtime        | `crypto.init`                   | [Usage](../../docs/usage/function/crypto.en.md#lifecycle) |

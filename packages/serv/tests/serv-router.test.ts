@@ -37,6 +37,7 @@ const nonHaiResultContract = {
 function createContext(session?: ServContext['session']): ServContext {
   return {
     requestId: 'req-router-test',
+    traceId: '0123456789abcdef0123456789abcdef',
     locale: 'zh-CN',
     request: new Request('https://example.test/router'),
     logger,
@@ -205,7 +206,7 @@ describe('serv chain router', () => {
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(result.error.httpStatus).toBe(401)
-      expect(result.error.message).toBe('未登录或登录已失效 (traceId: req-router-test)')
+      expect(result.error.message).toBe('未登录或登录已失效 (traceId: 0123456789abcdef0123456789abcdef)')
     }
   })
 
@@ -289,7 +290,7 @@ describe('serv chain router', () => {
     expect(denied.success).toBe(false)
     if (!denied.success) {
       expect(denied.error.httpStatus).toBe(403)
-      expect(denied.error.message).toBe('无权执行该操作 (traceId: req-router-test)')
+      expect(denied.error.message).toBe('无权执行该操作 (traceId: 0123456789abcdef0123456789abcdef)')
     }
 
     const allowed = await handler(handlerOptions(handler, createContext({
@@ -406,8 +407,8 @@ describe('serv chain router', () => {
       error: {
         code: 'router:test',
         httpStatus: 418,
-        message: 'expected (traceId: req-router-test)',
-        traceId: 'req-router-test',
+        message: 'expected (traceId: 0123456789abcdef0123456789abcdef)',
+        traceId: '0123456789abcdef0123456789abcdef',
       },
     })
   })
@@ -439,7 +440,7 @@ describe('serv chain router', () => {
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(result.error.httpStatus).toBe(500)
-      expect(result.error.message).toBe('Internal error (traceId: req-router-test)')
+      expect(result.error.message).toBe('Internal error (traceId: 0123456789abcdef0123456789abcdef)')
     }
   })
 

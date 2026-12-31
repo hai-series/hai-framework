@@ -8,6 +8,8 @@
 
 `apiContract` 用 TypeScript 声明 HTTP 接口的请求方法、路径、输入与输出。用 `route` 定义单个端点，用 `create` 组合应用提供的端点，用 `pathOf` 从端点定义读取路径。应用可以用 Serv 挂载契约，或在 SvelteKit 路由中通过 Kit 复用契约的 Schema。两种服务都可以由同一个 typed client 调用。
 
+Serv 和 Kit 在 `HttpContractContext` 中提供 `traceId` 和 `requestId`。公共错误的 `traceId` 可省略，填写时必须是 32 位小写十六进制数且不能全为零。一次 HTTP 请求的 `requestId` 不能替代它。
+
 <a id="module-dependencies"></a>
 
 ## 依赖

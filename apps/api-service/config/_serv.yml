@@ -86,12 +86,17 @@ cors:
     - ${HAI_SERV_CORS_ALLOWEDHEADERS_6:X-Requested-With}
     - ${HAI_SERV_CORS_ALLOWEDHEADERS_7:X-Hai-Transport}
     - ${HAI_SERV_CORS_ALLOWEDHEADERS_8:X-Hai-Reauthentication}
+    - ${HAI_SERV_CORS_ALLOWEDHEADERS_9:X-Request-Client}
+    - ${HAI_SERV_CORS_ALLOWEDHEADERS_10:X-Trace-Id}
+    - ${HAI_SERV_CORS_ALLOWEDHEADERS_11:traceparent}
+    - ${HAI_SERV_CORS_ALLOWEDHEADERS_12:tracestate}
   # 说明：允许跨域页面通过 JavaScript 读取的响应头
   # 取值：列表（每项以 - 开头）
   exposedHeaders:
     - ${HAI_SERV_CORS_EXPOSEDHEADERS_0:X-Encrypted}
     - ${HAI_SERV_CORS_EXPOSEDHEADERS_1:X-Request-Id}
     - ${HAI_SERV_CORS_EXPOSEDHEADERS_2:X-Hai-Transport}
+    - ${HAI_SERV_CORS_EXPOSEDHEADERS_3:X-Trace-Id}
 
 # 说明：传输加密开关或密钥协商配置
 # 取值：false 或 配置块（填写下方缩进字段）

@@ -12,6 +12,8 @@
 
 ## 使用入门
 
+契约错误里的 `traceId` 对应当前 W3C 链路。使用 Serv 或 Kit 提供的上下文，保留单次请求自己的 `requestId`。 [分布式追踪配置与验证](../../docs/usage/operations/tracing.md)
+
 ### 快速开始
 
 先按快速开始启动本机服务。随后在客户端建立加密连接并获取公开服务信息。 [API 服务](../api-service/README.md#快速开始)

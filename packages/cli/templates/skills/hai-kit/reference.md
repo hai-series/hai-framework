@@ -6,6 +6,8 @@
 
 在 `_kit.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。已交付 `hai-crypto` 时，可在其校时参考核对 `TransportTimeError.serverTime`。`kit.client.createAuthActions()` 将已认证校时错误转为 `HaiResult`，供 AuthPanel 展示。校时提示保留加密响应的 `error.traceId`，由 Toast 折叠展示。
 
+`kit.createHandle` 把 `requestId` 和 `traceId` 分别写入 `event.locals`。`kit.client.create` 在同源请求中注入子 Span 的 `traceparent`。两端可配置 `tracing`。
+
 ## 使用步骤
 
 错误响应与 Serv 共用 `HaiCommonError`：未认证用 `UNAUTHORIZED.code`、无权限用 `FORBIDDEN.code`、限流用 `RATE_LIMIT_EXCEEDED.code`（429）；不要匹配旧的无命名空间字符串。`fromError/fromResult` 保留安全字段校验、`httpStatus` 和追踪编号，内部异常只记录日志。前端使用已本地化的安全消息，排查按 `traceId` 关联服务端原因。

@@ -24,6 +24,21 @@ function tests() {
     await audit.close()
   })
 
+  it('拒绝把请求编号写入链路字段，活动链路优先于调用方提供的编号', async () => {
+    const event = { action: 'order.view', resource: 'order' }
+    expect((await audit.log({ ...event, traceId: 'req-1' })).success).toBe(false)
+    await core.tracing.withSpan('order', {}, async () => {
+      const result = await audit.log({
+        ...event,
+        traceId: core.tracing.createTraceId(),
+      })
+      expect(result).toMatchObject({
+        success: true,
+        data: { traceId: core.context.get().traceId },
+      })
+    })
+  })
+
   it('记录事件时身份而非读取时身份，分类与请求字段随记录保留', async () => {
     const written = await audit.log({
       userId: 'actor-1',
@@ -33,7 +48,7 @@ function tests() {
       action: 'permission.check',
       resource: 'users',
       requestId: 'request-1',
-      traceId: 'trace-1',
+      traceId: '0123456789abcdef0123456789abcdef',
       scopeId: 'tenant-1',
     })
     expect(written).toMatchObject({
@@ -43,7 +58,7 @@ function tests() {
         outcome: 'denied',
         severity: 'warning',
         requestId: 'request-1',
-        traceId: 'trace-1',
+        traceId: '0123456789abcdef0123456789abcdef',
         scopeId: 'tenant-1',
         actorSnapshot: { id: 'actor-1', username: 'Original name' },
       },

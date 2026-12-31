@@ -205,7 +205,7 @@ export const handle = kit.sequence(
 export const handleError: HandleServerError = ({ kind, error, event }) => {
   if (kind !== 'unknown')
     return
-  const publicError = core.error.toPublic({ ...HaiCommonError.INTERNAL_ERROR, message: '' }, event.locals.requestId, event.locals.locale)
+  const publicError = core.error.toPublic({ ...HaiCommonError.INTERNAL_ERROR, message: '' }, event.locals.traceId, event.locals.locale)
   core.logger.error('Request failed', {
     module: '{{projectName}}',
     scope: 'hooks',

@@ -67,16 +67,16 @@ describe('reldb operation log', () => {
       ])
 
       core.logger.setLevel('warn')
-      const failed = await core.context.run({ requestId: 'reldb-log-threshold' }, () =>
+      const failed = await core.context.run({ requestId: 'reldb-log-threshold', traceId: '0123456789abcdef0123456789abcdef' }, () =>
         reldb.sql.query('SELECT ? FROM reldb_missing_log_probe', [secret]))
       expect(failed).toMatchObject({
         success: false,
-        error: { code: HaiReldbError.QUERY_FAILED.code, traceId: 'reldb-log-threshold' },
+        error: { code: HaiReldbError.QUERY_FAILED.code, traceId: '0123456789abcdef0123456789abcdef' },
       })
       expect(records).toContainEqual(expect.objectContaining({
         level: 'error',
         message: 'DML: query failed',
-        context: expect.objectContaining({ traceId: 'reldb-log-threshold' }),
+        context: expect.objectContaining({ traceId: '0123456789abcdef0123456789abcdef' }),
       }))
       expect(summaries()).toHaveLength(1)
       expect(JSON.stringify(records)).not.toContain(secret)
@@ -157,10 +157,10 @@ describe('reldb operation log', () => {
         pageSize: 20,
       })),
     })
-    const result = await core.context.run({ requestId: 'sql-detail' }, () => dml.query('SELECT ?, ?, ?', [secret, 2, 5]))
+    const result = await core.context.run({ requestId: 'sql-detail', traceId: '0123456789abcdef0123456789abcdef' }, () => dml.query('SELECT ?, ?, ?', [secret, 2, 5]))
     expect(result).toMatchObject({
       success: false,
-      error: { traceId: 'sql-detail' },
+      error: { traceId: '0123456789abcdef0123456789abcdef' },
     })
     if (!result.success) {
       expect(result.error.message).not.toContain(secret)
@@ -179,7 +179,7 @@ describe('reldb operation log', () => {
     expect(logged).toContain('statementCount')
     expect(logged).toContain('Driver rejected')
     expect(logged).toContain('23505')
-    expect(logged).toContain('sql-detail')
+    expect(logged).toContain('0123456789abcdef0123456789abcdef')
   })
 
   it('logs from base DML operations before delegating to raw operations', async () => {

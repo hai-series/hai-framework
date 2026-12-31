@@ -2,6 +2,8 @@
 
 框架模块、服务端业务代码和浏览器代码统一使用 `core.logger`。用 `core.logger.child({ module, scope })` 标记稳定的来源，英文日志消息说明发生的操作。应用与常规 CLI 操作沿用 Core 日志配置，应用可通过 `_core.yml` 的 `logging.level` 或 `HAI_CORE_LOGGING_LEVEL` 设置阈值。提供 JSON 输出的命令按其机器可读输出契约处理诊断。
 
+跨服务按 `traceId` 查询，单次 HTTP 请求按 `requestId` 查询，具体操作看 `spanId`。用活动 OpenTelemetry Span 的值关联日志、审计、HTTP 错误和 Toast。框架自动传播 W3C 头，应用不得把网关编号、请求号、令牌或用户标识填入 `traceId`。测试应核对上下游父子 Span，验证错误、限流和成功响应的 `X-Trace-Id`。
+
 ## 日志级别
 
 | 级别 | 使用场景 |

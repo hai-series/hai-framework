@@ -1,3 +1,4 @@
+import { core } from '@h-ai/core'
 import { apiClientM } from './api-client-i18n.js'
 import { waitForRequest } from './api-client-request.js'
 
@@ -10,6 +11,8 @@ import { waitForRequest } from './api-client-request.js'
  * ```
  */
 export interface SseOptions {
+  /** 每次连接重新创建请求编号和客户端 Span。 */
+  tracing?: import('@h-ai/core').HttpTracingConfig
   headers?: HeadersInit
   signal?: AbortSignal
   cursor?: string
@@ -194,12 +197,14 @@ async function* stream(input: string | URL, options: SseOptions, stopped: AbortS
     try {
       heartbeat()
       const response = await waitForRequest(signal, async () => {
-        const incoming = await (options.fetch ?? globalThis.fetch)(url.href, {
-          headers: new Headers(headers),
+        const outgoing = new Headers(headers)
+        outgoing.set('x-request-id', core.id.request())
+        const incoming = await core.tracing.client('GET', outgoing, options.tracing, () => (options.fetch ?? globalThis.fetch)(url.href, {
+          headers: outgoing,
           signal,
           cache: 'no-store',
           redirect: 'error',
-        })
+        }))
         // 非标准适配器可能在超时或退出后才交回响应。
         if (signal.aborted) {
           void incoming.body?.cancel(signal.reason).catch(() => {})

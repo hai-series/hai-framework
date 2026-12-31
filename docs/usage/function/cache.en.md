@@ -6,6 +6,8 @@
 
 [Set a value and its TTL](#values) · [Coordinate writers](#locks) · [Resume from Redis](#redis-replay)
 
+Redis diagnostics use the active span's `traceId` when available. `requestId` identifies a single request.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

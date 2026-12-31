@@ -1,9 +1,10 @@
+import type { HttpCorsOptions } from '../core-types.js'
 /**
  * @h-ai/core — Serv 与 Kit 共用的 Fetch CORS 策略。
  * @module core-function-cors
  */
 
-import type { HttpCorsOptions } from '../core-types.js'
+import { tracing } from './core-function-tracing.js'
 
 /**
  * 未指定方法时使用的浏览器 CORS 预检名单。
@@ -32,6 +33,11 @@ export const DEFAULT_HTTP_CORS_HEADERS = [
   'Authorization',
   'Content-Type',
   'X-Requested-With',
+  'X-Request-Id',
+  'X-Request-Client',
+  'X-Trace-Id',
+  'traceparent',
+  'tracestate',
   'X-Hai-Reauthentication',
   'X-Hai-Terminal',
 ] as const
@@ -205,9 +211,20 @@ export function createCors(config: HttpCorsOptions): (request: Request) => { pre
     throw new TypeError('Invalid CORS header name or HTTP method')
   }
   const methodHeader = methods.join(', ')
-  const allowedHeader = allowedHeaders?.map(header => header.toLowerCase()).join(', ')
+  const propagation = tracing.corsHeaders(config.tracing)
+  const allowedHeader = allowedHeaders?.length
+    ? [
+        ...new Set([
+          ...allowedHeaders,
+          ...propagation.allowed,
+        ].map(header => header.toLowerCase())),
+      ].join(', ')
+    : allowedHeaders?.join(', ')
   const exposedHeader = [
-    ...new Set(['X-Request-Id', 'X-Trace-Id', ...exposedHeaders]),
+    ...new Set([
+      ...propagation.exposed,
+      ...exposedHeaders,
+    ]),
   ].join(', ')
 
   return (request) => {

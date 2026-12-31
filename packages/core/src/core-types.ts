@@ -425,6 +425,11 @@ export interface LogContext {
 export interface RequestContext {
   readonly requestId?: string
   readonly traceId?: string
+  readonly spanId?: string
+  readonly traceparent?: string
+  readonly tracestate?: string
+  readonly correlationId?: string
+  readonly attributes?: Readonly<Record<string, string>>
   readonly scopeId?: string
   readonly userId?: string
   readonly jobId?: string
@@ -684,6 +689,8 @@ export interface MessageOptions {
  * ```
  */
 export interface CoreFunctions {
+  /** W3C 传播、HTTP Span 及自定义埋点。 */
+  readonly tracing: typeof import('./functions/core-function-tracing.js').tracing
   /** 构造成功结果；无需初始化。 */
   ok: typeof ok
   /** 构造失败结果；参数及诊断语义与领域 API 保持一致，无需初始化。 */
@@ -704,7 +711,7 @@ export interface CoreFunctions {
    */
   readonly context: {
     readonly get: () => Readonly<RequestContext>
-    readonly run: <T>(context: RequestContext, operation: () => T) => T
+    readonly run: <T>(context: Omit<RequestContext, 'spanId' | 'traceparent' | 'tracestate'>, operation: () => T) => T
   }
   /** 默认 Logger（懒加载单例），同时提供日志管理方法 */
   readonly logger: CoreLogger
@@ -778,6 +785,7 @@ export interface AccessFunctions {
  * ```
  */
 export interface HttpCorsOptions {
+  readonly tracing?: import('./core-config.js').HttpTracingConfig
   readonly origin?: string | readonly string[] | ((origin: string) => boolean)
   readonly nativeOrigins?: string
   readonly paths?: readonly string[]
@@ -841,6 +849,8 @@ export type HttpHostA2AConfigInput = z.input<typeof HttpHostA2AConfigSchema>
  * ```
  */
 export interface NodeCoreFunctions extends CoreFunctions {
+  /** 可选 OTLP 上报生命周期，仅 Node 入口提供。 */
+  readonly telemetry: typeof import('./functions/core-function-telemetry.node.js').telemetry
   readonly access: AccessFunctions
   readonly worker: NodeWorkerFunctions
   readonly config: ConfigFn

@@ -276,15 +276,15 @@ it('路径可选择明文或强制加密，IP/时间继续生效，明确规则�
     expect(plain.status).toBe(200)
     expect(plain.headers.has('x-encrypted')).toBe(false)
     expect(await plain.json()).toMatchObject({ ip: '198.51.100.10' })
-    const denied = await request('203.0.113.10', { 'x-request-id': 'kit-plain-denied' })
+    const denied = await request('203.0.113.10', { 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'kit-plain-denied' })
     expect(denied.status).toBe(403)
     expect(await denied.json()).toMatchObject({
-      error: { code: 'hai:common:104', traceId: 'kit-plain-denied' },
+      error: { code: 'hai:common:104', traceId: '0123456789abcdef0123456789abcdef' },
     })
-    const mismatch = await request(undefined, { 'x-hai-transport': '{}', 'x-request-id': 'kit-plain-mismatch' })
+    const mismatch = await request(undefined, { 'x-hai-transport': '{}', 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'kit-plain-mismatch' })
     expect(mismatch.status).toBe(400)
     expect(await mismatch.json()).toMatchObject({
-      error: { code: HaiCommonError.VALIDATION_ERROR.code, traceId: 'kit-plain-mismatch' },
+      error: { code: HaiCommonError.VALIDATION_ERROR.code, traceId: '0123456789abcdef0123456789abcdef' },
     })
     expect((await dispatch(handle, new Request('https://example.test/custom-json'))).status).toBe(400)
     const protectedResponse = await client.encryptedFetch('https://example.test/custom-json')
@@ -376,12 +376,12 @@ it('真实加密请求的策略拒绝仍可解密，密钥交换与预检也执�
   })
   try {
     const response = await client.encryptedFetch('https://example.test/api/external', {
-      headers: { 'x-request-id': 'policy-kit-1' },
+      headers: { 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'policy-kit-1' },
     })
     expect(response.status).toBe(403)
     expect(encrypted).toBe(true)
     expect(await response.json()).toMatchObject({
-      error: { code: 'hai:common:104', traceId: 'policy-kit-1' },
+      error: { code: 'hai:common:104', traceId: '0123456789abcdef0123456789abcdef' },
     })
     expect((await dispatch(handle, new Request('https://example.test/api/external', {
       method: 'OPTIONS',

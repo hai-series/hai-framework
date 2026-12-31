@@ -101,20 +101,20 @@ describe('refresh HTTP error boundary', () => {
     })
     const request: RequestInit & { duplex: 'half' } = {
       method: 'POST',
-      headers: { 'x-request-id': 'native-refresh-size', 'x-hai-locale': 'en-US' },
+      headers: { 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'native-refresh-size', 'x-hai-locale': 'en-US' },
       body,
       duplex: 'half',
     }
     const response = await app.request(REFRESH_PATH, request)
     expect(response.status).toBe(413)
-    expect(response.headers.get('x-trace-id')).toBe('native-refresh-size')
+    expect(response.headers.get('x-trace-id')).toBe('0123456789abcdef0123456789abcdef')
     expect(await response.json()).toMatchObject({
       success: false,
       error: {
         code: HaiCommonError.VALIDATION_ERROR.code,
         httpStatus: 413,
-        traceId: 'native-refresh-size',
-        message: 'Refresh request body exceeds 16 KiB (traceId: native-refresh-size)',
+        traceId: '0123456789abcdef0123456789abcdef',
+        message: 'Refresh request body exceeds 16 KiB (traceId: 0123456789abcdef0123456789abcdef)',
       },
     })
     expect(cancel).toHaveBeenCalledOnce()
@@ -183,7 +183,7 @@ describe('refresh HTTP error boundary', () => {
     })
     const response = await app.request(REFRESH_PATH, {
       method: 'POST',
-      headers: { 'cookie': `${COOKIE_NAME}=valid-refresh`, 'x-request-id': 'refresh-probe' },
+      headers: { 'cookie': `${COOKIE_NAME}=valid-refresh`, 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'refresh-probe' },
     })
     expect(response.status).toBe(httpStatus === 503
       ? 503
@@ -192,7 +192,7 @@ describe('refresh HTTP error boundary', () => {
     const body = await response.json()
     expect(body).toMatchObject({
       success: false,
-      error: { traceId: 'refresh-probe', httpStatus: response.status },
+      error: { traceId: '0123456789abcdef0123456789abcdef', httpStatus: response.status },
     })
     expect(JSON.stringify(body)).not.toMatch(/Private database|fake-secret|SELECT private|fake-credential/)
   })
@@ -210,17 +210,17 @@ describe('refresh HTTP error boundary', () => {
       })
       const response = await app.request(REFRESH_PATH, {
         method: 'POST',
-        headers: { 'cookie': `${COOKIE_NAME}=valid-refresh`, 'x-request-id': 'refresh-throw' },
+        headers: { 'cookie': `${COOKIE_NAME}=valid-refresh`, 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'refresh-throw' },
       })
       expect(response.status).toBe(500)
       expect(response.headers.get('set-cookie')).toBeNull()
       const body = await response.json()
       expect(body).toMatchObject({
         success: false,
-        error: { traceId: 'refresh-throw', httpStatus: 500 },
+        error: { traceId: '0123456789abcdef0123456789abcdef', httpStatus: 500 },
       })
       expect(JSON.stringify(body)).not.toContain('Private backend exception')
-      expect(logged).toHaveBeenCalledWith('Refresh token request failed', expect.objectContaining({ traceId: 'refresh-throw' }))
+      expect(logged).toHaveBeenCalledWith('Refresh token request failed', expect.objectContaining({ traceId: '0123456789abcdef0123456789abcdef' }))
     }
     finally { logged.mockRestore() }
   })

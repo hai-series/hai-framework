@@ -75,7 +75,7 @@ API 契約は HTTP 操作とリクエスト・レスポンスのスキーマを�
     "code": "hai:common:101",
     "message": "Forbidden",
     "httpStatus": 403,
-    "traceId": "request-42"
+    "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
   }
 }
 ```
@@ -84,7 +84,7 @@ API 契約は HTTP 操作とリクエスト・レスポンスのスキーマを�
 | --- | --- |
 | `HaiResult<T>` の成功 | `success: true` のときは定義された `data` を読み取ります。`voidResultSchema` を使う操作では成功時の業務データがありません。例えばファイル削除の成功時は `{ "success": true }` です。 |
 | `HaiResult<T>` の失敗 | `success: false` のときは `error` を読み取ります。 |
-| `HaiErrorSchema` | `code` は文字列または数値、`message` は文字列です。`traceId`（128 文字まで）、`httpStatus`、`system`、`module`、`cause`、`suggestion`、`ext` は省略可能です。どの診断値を応答に含めるかはホストが管理します。 |
+| `HaiErrorSchema` | `code` は文字列または数値、`message` は文字列です。`traceId`（32 桁の小文字の 16 進数、全桁ゼロは不可）、`httpStatus`、`system`、`module`、`cause`、`suggestion`、`ext` は省略可能です。どの診断値を応答に含めるかはホストが管理します。 |
 | その他の応答 | アプリ独自の操作は値やストリームを直接返せます。Webhook の確認応答はチャネルごとの仕様に従います。例えば Alipay 通知の成功時はプレーンテキストの `success` を返します。 [クライアントの独自応答](../function/api-client.ja.md#custom-response-results) · [Alipay の確認応答](../function/payment.ja.md#alipay-notification-ack) |
 
 <a id="storage-dates"></a>

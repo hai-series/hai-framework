@@ -22,6 +22,8 @@ pnpm add @h-ai/api-contract zod@^4
 
 ## 功能说明
 
+Serv 和 Kit 在 `HttpContractContext` 中提供 `traceId` 和 `requestId`。公共错误的 `traceId` 可省略，填写时必须是 32 位小写十六进制数且不能全为零。一次 HTTP 请求的 `requestId` 不能替代它。
+
 `FeedbackListInputSchema` 接受 `search` 与可选的 Unix 毫秒边界 `startTime`、`endTime`。同时传入时起点必须早于终点。
 
 | 任务             | 调用入口                           | 专节                                                              |

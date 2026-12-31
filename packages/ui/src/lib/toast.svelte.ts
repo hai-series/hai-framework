@@ -24,7 +24,7 @@ export interface ToastItem extends ToastProps {
 
 /** 兼容安全错误消息中的追踪编号，将排查信息从用户说明中分离。 */
 function normalizeMessage(message: string, explicitTraceId?: string): Pick<ToastProps, 'message' | 'traceId'> {
-  let traceId = explicitTraceId && /^[\w.:-]{1,128}$/.test(explicitTraceId)
+  let traceId = core.tracing.isTraceId(explicitTraceId)
     ? explicitTraceId
     : undefined
   const parts: string[] = []
@@ -36,7 +36,8 @@ function normalizeMessage(message: string, explicitTraceId?: string): Pick<Toast
       end--
     parts.push(message.slice(cursor, end))
     cursor = match.index + match[0].length
-    traceId ??= match[1]
+    if (core.tracing.isTraceId(match[1]))
+      traceId ??= match[1]
   }
   parts.push(message.slice(cursor))
   const readable = parts.join('').trim()
@@ -359,10 +360,8 @@ export function errorMessage(error: unknown, fallback = ''): string {
       ? error
       : ''
   const embeddedTraceId = /\(traceId: ([\w.:-]{1,128})\)$/.exec(receivedMessage)?.[1]
-  const reportedTraceId = known?.traceId && /^[\w.:-]{1,128}$/.test(known.traceId)
-? known.traceId
-: embeddedTraceId
-  const traceId = reportedTraceId ?? core.context.get().traceId ?? core.context.get().requestId ?? core.id.uuid()
+  const reportedTraceId = [known?.traceId, embeddedTraceId].find(core.tracing.isTraceId)
+  const traceId = core.context.get().traceId ?? reportedTraceId ?? core.tracing.createTraceId()
   const safe = known && core.error.toPublic(known, traceId)
   const status = safe?.httpStatus
   const logContext = { traceId, errorCode: safe?.code, status }
@@ -377,9 +376,7 @@ export function errorMessage(error: unknown, fallback = ''): string {
     message = receivedMessage
   return core.error.formatMessage({
     message,
-    traceId: /\(traceId: [\w.:-]{1,128}\)$/.test(message)
-      ? undefined
-      : traceId,
+    traceId,
   })
 }
 

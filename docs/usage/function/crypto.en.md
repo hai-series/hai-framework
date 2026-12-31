@@ -10,6 +10,8 @@
 
 Use SM2 for encryption and signatures, SM3 for digests and HMAC, SM4 for content encryption, and password hashing on the server. HTTP transport adds authentication, replay protection and body limits; applications still enforce authorization.
 
+Transport clock errors retain the server trace in `TransportTimeError.traceId`, a nonzero 32-character lowercase hexadecimal string.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

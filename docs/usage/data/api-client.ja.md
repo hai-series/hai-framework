@@ -71,8 +71,8 @@
   "success": false,
   "error": {
     "code": "hai:api-client:010",
-    "message": "内部エラー (traceId: request-42)",
-    "traceId": "request-42",
+    "message": "内部エラー (traceId: 4bf92f3577b34da6a3ce929d0e0e4736)",
+    "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
     "httpStatus": 500,
     "system": "hai",
     "module": "api-client"
@@ -88,7 +88,8 @@
 
 | フィールド | 型 | 意味 |
 | --- | --- | --- |
-| `requestId` | `string` | 現在のリクエストコンテキストの関連 ID を使います。ID がなければクライアントが生成します。サーバーから有効な関連 ID を受け取ると更新されることがあります。 |
+| `requestId` | `string` | 最後に送信した HTTP リクエストの ID。再試行ごとに生成します。 |
+| `traceId` | 任意の `string` | サービス間で共有する W3C トレース ID。 |
 | `procedure` | `string` | `reports.get` など、契約内の操作パス。 |
 | `timestamp`、`duration` | `number` | 開始時刻は Unix ミリ秒、経過時間の単位はミリ秒。 |
 | `success`、`errorCode` | `boolean`、省略可能な `string` | 呼び出し結果と、取得できた場合のエラーコード。HTTP 200 でも業務上の失敗は `success: false` になります。 |
@@ -101,6 +102,7 @@
 ```json
 {
   "requestId": "request-42",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "procedure": "reports.get",
   "timestamp": 1779271200000,
   "duration": 18,

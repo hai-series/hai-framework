@@ -588,7 +588,7 @@ export function handleWorkspaceError(error: unknown) {
         : {}),
     }
   }
-  const traceId = randomUUID()
+  const traceId = core.context.get().traceId ?? core.tracing.createTraceId()
   core.logger.error('Agent workspace operation failed', {
     module: 'agent',
     traceId,

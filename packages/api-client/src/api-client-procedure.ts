@@ -60,7 +60,8 @@ export function createProcedureProxy<TContract extends AnyContractRouter>(
 /** 不复制业务入参；通过 oRPC 每次调用的 context 将同一关联传给传输层。 */
 async function callObservedProcedure(rawClient: unknown, procedure: AnyContractProcedure, path: string[], args: unknown[], observers?: ReadonlySet<ApiRequestObserver>): Promise<unknown> {
   const record: MutableRequestRecord = {
-    requestId: core.context.get().requestId ?? core.id.uuid(),
+    requestId: core.id.uuid(),
+    traceId: core.context.get().traceId,
     procedure: path.join('.'),
     timestamp: Date.now(),
     duration: 0,
@@ -84,11 +85,8 @@ async function callObservedProcedure(rawClient: unknown, procedure: AnyContractP
     record.errorCode = String(result.error.code)
     if ('message' in result.error && typeof result.error.message === 'string') {
       const error = result.error as Parameters<typeof core.error.toPublic>[0]
-      const errorTraceId = error.traceId && /^[\w.:-]{1,128}$/.test(error.traceId)
-        ? error.traceId
-        : undefined
-      const receivedId = errorTraceId ?? record.requestId
-      record.requestId = receivedId
+      const receivedId = [error.traceId, record.traceId].find(core.tracing.isTraceId) ?? core.tracing.createTraceId()
+      record.traceId = receivedId
       const safe = core.error.toPublic({ ...error, publicExt: error.ext }, receivedId)
       if (error.cause && typeof error.cause === 'object' && !Array.isArray(error.cause)) {
         const metadata: Record<string, unknown> = {}
@@ -110,7 +108,7 @@ async function callObservedProcedure(rawClient: unknown, procedure: AnyContractP
           safe.cause = metadata
       }
       // 结构化服务端错误由服务端记录。缺少该关联标识的协议或传输失败由客户端诊断。
-      const serverReported = record.status !== undefined && errorTraceId !== undefined
+      const serverReported = record.status !== undefined && core.tracing.isTraceId(error.traceId)
       const status = record.status !== undefined && record.status >= 400
         ? record.status
         : safe.httpStatus

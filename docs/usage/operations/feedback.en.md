@@ -2,6 +2,8 @@
 
 If a user says nothing happened after submitting an order, check whether the order was saved and whether the page received the result. Match the time, request path, and trace ID in the report with the server records.
 
+[Trace requests across services with OpenTelemetry](tracing.en.md)
+
 <a id="feedback-walkthrough"></a>
 
 ## Follow a report with two accounts

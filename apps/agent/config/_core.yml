@@ -18,3 +18,25 @@ logging:
   # 说明：日志级别（默认 'info'）
   # 取值：字符串；取值：trace | debug | info | warn | error | fatal
   level: ${HAI_CORE_LOGGING_LEVEL:debug}
+
+# 上报默认关闭。启用后通过 OTEL_EXPORTER_OTLP_ENDPOINT 指定 Collector。
+# 说明：Node OpenTelemetry 链路上报配置
+# 取值：配置块（填写下方缩进字段）
+telemetry:
+  # 说明：是否启用 Node OTLP 链路上报，默认关闭
+  # 取值：true | false
+  enabled: ${HAI_CORE_TELEMETRY_ENABLED:false}
+  # 说明：OTLP HTTP 编码
+  # 取值：字符串；取值：http/protobuf | http/json
+  protocol: ${HAI_CORE_TELEMETRY_PROTOCOL:http/protobuf}
+  # 说明：根 Span 采样比例，子 Span 跟随父级决定
+  # 取值：数字；>= 0；<= 1
+  sampleRatio: ${HAI_CORE_TELEMETRY_SAMPLERATIO:1}
+
+# 仅登记非敏感关联头。traceparent / tracestate 由框架处理。
+# tracing: # 说明：HTTP 链路与受控关联头规则；取值：配置块（填写下方缩进字段）
+#   traceHeader: X-Correlation-Id # 说明：网关关联号的主头名，独立于 W3C 链路编号；取值：字符串；正则 ^[a-z][a-z0-9-]{0,63}$
+#   propagateHeaders: # 说明：允许传给下游的非敏感关联字段；取值：列表（每项以 - 开头）；最多项数 16
+#     - header: X-Region # 说明：规范输出头名；取值：字符串；正则 ^[a-z][a-z0-9-]{0,63}$
+#       allowedValues: [east, west] # 说明：仅接受列出的关联值；取值：列表（每项以 - 开头）；最少项数 1
+#       spanAttribute: app.region # 说明：可选的非敏感 Span 属性名；取值：字符串；正则 ^[a-z][\w.-]{0,63}$

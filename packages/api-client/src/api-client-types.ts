@@ -220,6 +220,8 @@ export interface AuthConfig {
  * ```
  */
 export interface ApiClientConfig {
+  /** 覆盖本客户端或服务的关联头白名单。默认继承 core.tracing 配置。 */
+  readonly tracing?: import('@h-ai/core').HttpTracingConfig
   /** HTTP(S) API 地址，通常含 `apiPrefix`。浏览器也可使用 `/api/v1` 这样的同源根路径。 */
   readonly baseUrl: string
   /** 认证配置；不传则不启用 Token 注入与自动刷新。 */
@@ -463,6 +465,9 @@ export interface ApiClientLifecycle {
  * ```
  */
 export interface ApiRequestRecord {
+  /** 标准 W3C 链路编号。 */
+  readonly traceId?: string
+  /** 本次逻辑调用最后一次 HTTP 发送的请求编号。 */
   readonly requestId: string
   readonly procedure: string
   readonly timestamp: number

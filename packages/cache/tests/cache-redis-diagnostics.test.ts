@@ -61,7 +61,7 @@ describe('redis error diagnostics', () => {
     expect((await cache.init(config)).success).toBe(true)
     redis.eval.mockRejectedValueOnce(driverError(driverCode))
 
-    const result = await core.context.run({ traceId: 'cache.trace-1' }, () =>
+    const result = await core.context.run({ traceId: '0123456789abcdef0123456789abcdef' }, () =>
       cache.kv.compareAndSwap('fixture', 'before', 'after'))
 
     expect(result).toMatchObject({
@@ -69,7 +69,7 @@ describe('redis error diagnostics', () => {
       error: {
         code: expected.code,
         cause: { causeName: 'ReplyError', causeCode: driverCode },
-        traceId: 'cache.trace-1',
+        traceId: '0123456789abcdef0123456789abcdef',
       },
     })
     expect(inspect(result, { depth: null })).not.toContain(marker)
@@ -79,12 +79,12 @@ describe('redis error diagnostics', () => {
     expect((await cache.init(config)).success).toBe(true)
     redis.eval.mockRejectedValueOnce(driverError(marker, marker))
 
-    const result = await core.context.run({ requestId: 'cache-request-1' }, () =>
+    const result = await core.context.run({ requestId: 'cache-request-1', traceId: '0123456789abcdef0123456789abcdef' }, () =>
       cache.kv.compareAndSwap('fixture', 'before', 'after'))
 
     expect(result).toMatchObject({
       success: false,
-      error: { code: HaiCacheError.OPERATION_FAILED.code, cause: {}, traceId: 'cache-request-1' },
+      error: { code: HaiCacheError.OPERATION_FAILED.code, cause: {}, traceId: '0123456789abcdef0123456789abcdef' },
     })
     expect(inspect(result, { depth: null })).not.toContain(marker)
   })
@@ -103,20 +103,20 @@ describe('redis error diagnostics', () => {
     })
 
     try {
-      const result = await core.context.run({ traceId: 'cache.trace-2' }, () => cache.init(config))
+      const result = await core.context.run({ traceId: 'ff23456789abcdef0123456789abcdef' }, () => cache.init(config))
 
       expect(result).toMatchObject({
         success: false,
         error: {
           code: HaiCacheError.CONNECTION_FAILED.code,
           cause: { causeName: 'ReplyError', causeCode: 'WRONGPASS' },
-          traceId: 'cache.trace-2',
+          traceId: 'ff23456789abcdef0123456789abcdef',
           ext: {
             cleanupPending: true,
             cleanupError: {
               code: HaiCacheError.CONNECTION_FAILED.code,
               cause: { causeName: 'Error', causeCode: 'ECONNRESET' },
-              traceId: 'cache.trace-2',
+              traceId: 'ff23456789abcdef0123456789abcdef',
             },
           },
         },
@@ -127,7 +127,7 @@ describe('redis error diagnostics', () => {
       const logged = inspect(failures, { depth: null })
       expect(logged).toContain('WRONGPASS')
       expect(logged).toContain('ECONNRESET')
-      expect(logged).toContain('cache.trace-2')
+      expect(logged).toContain('ff23456789abcdef0123456789abcdef')
       expect(logged).not.toContain(marker)
     }
     finally {

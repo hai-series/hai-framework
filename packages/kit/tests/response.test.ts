@@ -49,9 +49,9 @@ describe('response Helpers', () => {
   it('非法追踪编号不会原样返回，公开编号与响应头保持一致', async () => {
     const response = fromError({ code: 'app:failed', message: 'Invalid input', httpStatus: 400 }, 'invalid\ntrace')
     const body = await response.json()
-    expect(body.requestId).toBe(body.error.traceId)
-    expect(response.headers.get('X-Trace-Id')).toBe(body.requestId)
-    expect(body.requestId).toMatch(/^[\w.:-]{1,128}$/)
+    expect(body.requestId).toBeUndefined()
+    expect(response.headers.get('X-Trace-Id')).toBe(body.error.traceId)
+    expect(body.error.traceId).toMatch(/^[a-f0-9]{32}$/)
   })
   it('模块失败保留安全字段校验和公开上下文', async () => {
     const response = fromResult({
@@ -72,7 +72,7 @@ describe('response Helpers', () => {
     expect(body.error).toMatchObject({
       code: 'app:validation',
       httpStatus: 422,
-      traceId: 'validation-1',
+      traceId: expect.stringMatching(/^[a-f0-9]{32}$/),
       cause: [
         { field: 'email', message: '邮箱格式不正确' },
       ],
@@ -94,7 +94,8 @@ describe('response Helpers', () => {
     const body = await response.json()
     expect(response.status).toBe(500)
     expect(body.error.httpStatus).toBe(500)
-    expect(body.error.traceId).toBe('storage-1')
+    expect(body.requestId).toBe('storage-1')
+    expect(body.error.traceId).toMatch(/^[a-f0-9]{32}$/)
     expect(body.error.cause).toBeUndefined()
     expect(body.error.ext).toBeUndefined()
     expect(JSON.stringify(body)).not.toContain('private')
@@ -143,8 +144,9 @@ describe('response Helpers', () => {
       const body = await response.json()
       expect(body.success).toBe(false)
       expect(body.error.code).toBe('TEST_ERROR')
-      expect(body.error.message).toBe('Test message (traceId: req123)')
-      expect(body.error.traceId).toBe('req123')
+      expect(body.error.message).toBe(`Test message (traceId: ${body.error.traceId})`)
+      expect(body.requestId).toBe('req123')
+      expect(body.error.traceId).toMatch(/^[a-f0-9]{32}$/)
       expect(body.error.details).toEqual({ extra: 'data' })
     })
   })

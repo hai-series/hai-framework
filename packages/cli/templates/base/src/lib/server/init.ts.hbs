@@ -105,6 +105,11 @@ const runtime = core.module.createRuntime([
     },
     close: () => { },
   },
+  {
+    name: 'telemetry',
+    start: () => core.telemetry.init(),
+    close: () => core.telemetry.close(),
+  },
 {{#if features.db}}
   {
     name: 'reldb',

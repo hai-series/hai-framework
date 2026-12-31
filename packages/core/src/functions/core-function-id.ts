@@ -125,7 +125,7 @@ export const id = {
    * ```
    */
   trace(): string {
-    return `trace-${nanoid()}`
+    return generateUUID().replaceAll('-', '')
   },
 
   /**

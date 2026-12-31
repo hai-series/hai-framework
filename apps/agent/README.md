@@ -92,7 +92,7 @@ HTML 预览允许脚本交互，使用没有 same-origin 权限的 iframe 和默
 
 ## 配置
 
-受管任务和事件的绝对时间、审批与表单的截止时间使用 UTC 文本。启动前请准备符合当前结构的 [Runner 表](../../docs/usage/data/runner.md)和 [AI 关系表](../../docs/usage/function/ai.md#schema-setup)。
+受管任务和事件的绝对时间、审批与表单的截止时间使用 UTC 文本。启动前请准备符合当前结构的 [Runner 表](../../docs/usage/data/runner.md)和 [AI 关系表](../../docs/usage/function/ai.md#schema-setup)。用 [`traceId`](../../docs/usage/operations/tracing.md) 关联页面操作和服务端日志。
 
 双 Worker 的一键启动、端口、运行时边界和数据通讯图见 [Docker Compose 部署](deploy/README.md)。
 

@@ -8,6 +8,8 @@
 
 用 `apiClient` 从浏览器、原生应用或 Node.js 调用 HTTP 接口。直接导入的 `apiClient` 已经是一个客户端，带有 IAM、Storage、AI 三组方法，例如 `apiClient.iam.auth.currentUser()`。应用有自己的报表接口，或者需要在 Node.js 中隔离不同用户的请求时，再用 `apiClient.create(contract)` 创建一个独立客户端。
 
+客户端在出站请求中注入子 Span 的 `traceparent`。用 `tracing.propagateHeaders` 限定业务关联头。`ApiRequestRecord` 分别记录 `requestId` 和 `traceId`。 令牌刷新、重试和 SSE 重连会各自创建请求号和 Span。重试后，记录中的 `requestId` 指向最后一次请求。 [用 OpenTelemetry 追踪跨服务请求](../operations/tracing.md)
+
 <a id="module-dependencies"></a>
 
 ## 依赖
@@ -1159,7 +1161,7 @@ export async function checkHealth(origin: string) {
 
 #### 场景：汇总认证页面的请求失败数
 
-[账号页示例](#quick-start)完成启动后，打开登录页时调用 `measurePolicyRequest()`，测量读取公开策略这一步。观察回调只更新内存计数；`finally` 清理订阅。需要关联服务端日志时取 `requestId`，业务路径可能包含对象 ID，应先按应用的日志要求处理再输出。
+[账号页示例](#quick-start)完成启动后，打开登录页时调用 `measurePolicyRequest()`，测量读取公开策略这一步。观察回调只更新内存计数；`finally` 清理订阅。跨服务关联日志时取 `traceId`，核对最后一次发送时取 `requestId`，业务路径可能包含对象 ID，应先按应用的日志要求处理再输出。
 
 ```ts
 import { apiClient } from '@h-ai/api-client'

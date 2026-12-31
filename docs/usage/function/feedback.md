@@ -10,6 +10,8 @@
 
 用 Feedback 保存首帖和后续对话。先接入服务，再按[完整流程](#feedback-workflow)验证提交和处理。
 
+服务端日志摘录在有活动 Span 时包含 `traceId` 和 `spanId`。按请求排除本次反馈日志时仍使用 `requestId`。
+
 <a id="module-dependencies"></a>
 
 ## 依赖

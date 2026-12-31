@@ -86,7 +86,7 @@ describe('auth store persistence failures', () => {
         code: 'hai:iam:002',
         message: 'Private original-password detail',
         httpStatus: 401,
-        traceId: 'mobile-auth',
+        traceId: '1123456789abcdef0123456789abcdef',
       },
     })
     const authenticate = () => method === 'login'
@@ -94,19 +94,19 @@ describe('auth store persistence failures', () => {
       : store.register({ username: 'alice', password: 'example' })
     const credentials = await authenticate()
     expect(credentials).toMatch(/用户名或密码不正确|Username or password is incorrect/)
-    expect(credentials).toContain('traceId: mobile-auth')
+    expect(credentials).toContain('traceId: 1123456789abcdef0123456789abcdef')
     action.mockResolvedValueOnce({
       success: false,
       error: {
         code: 'app:unknown',
         message: 'Private database detail',
         httpStatus: 500,
-        traceId: 'mobile-internal',
+        traceId: '2123456789abcdef0123456789abcdef',
       },
     })
     const unknown = await authenticate()
     expect(unknown).not.toContain('Private')
-    expect(unknown).toContain('traceId: mobile-internal')
+    expect(unknown).toContain('traceId: 2123456789abcdef0123456789abcdef')
     expect(mocks.setTokens).not.toHaveBeenCalled()
     expect(store.isAuthenticated()).toBe(false)
   })

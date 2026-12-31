@@ -32,6 +32,8 @@ pnpm add @h-ai/ui
 
 ## 機能
 
+`ui.notifyError` と `ToastContainer` はサーバーの 32 桁の小文字 16 進数 `traceId` を保持します。詳細を開いてコピーし、トレースを検索できます。
+
 [CrudPage](../../docs/usage/function/ui.ja.md#crud-filters) で見出しや操作を選択できます。`filterControl` で個別の入力、`errorDisplay="inline"` で項目ごとのエラー、`Drawer.footer` で固定ボタンを設定できます。[GuideHost](../../docs/usage/function/ui.ja.md#guide) はアカウントごとの進捗同期に対応します。
 
 [設計ガイド](../../docs/usage/design/README.ja.md) · [レイアウト例](../../docs/usage/design/layouts.ja.md) · [操作例](../../docs/usage/design/interactions.ja.md)

@@ -30,6 +30,8 @@ pnpm add @h-ai/serv @h-ai/api-contract
 
 ## 機能
 
+`serv.createApp({ tracing, … })` はリクエストごとにサーバー Span を作成します。`X-Request-Id` は個別の要求を示し、`X-Trace-Id` はログ、エラー、監査の `traceId` と一致します。
+
 `serv.createApp` に `readiness(signal)` を渡せます。`/health` は生存確認、`/ready` は依存先とレート制限ストアの確認です。失敗時は 503 を返し、連続 2 回成功すると復帰します。
 
 フィードバックの管理一覧と個人一覧で同じ条件を使えます。`FeedbackListInputSchema` は `search` と Unix ミリ秒の `startTime`、`endTime` を受け付けます。両方を指定するときは開始を終了より前にします。

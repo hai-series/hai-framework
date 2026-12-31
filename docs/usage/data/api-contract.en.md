@@ -72,7 +72,7 @@ When access is denied, the body uses the `success: false` branch. The caller can
     "code": "hai:common:101",
     "message": "Forbidden",
     "httpStatus": 403,
-    "traceId": "request-42"
+    "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
   }
 }
 ```
@@ -81,7 +81,7 @@ When access is denied, the body uses the `success: false` branch. The caller can
 | --- | --- |
 | Successful `HaiResult<T>` | Read the declared `data` when `success: true`. Endpoints using `voidResultSchema` have no business data on success. For example, successful file deletion has the JSON body `{ "success": true }`. |
 | Failed `HaiResult<T>` | Read `error` when `success: false`. |
-| `HaiErrorSchema` | `code` is a string or number and `message` is a string. Optional fields are `traceId` (up to 128 characters), `httpStatus`, `system`, `module`, `cause`, `suggestion` and `ext`. The host controls which diagnostics appear in responses. |
+| `HaiErrorSchema` | `code` is a string or number and `message` is a string. Optional fields are `traceId` (32 lowercase hexadecimal digits, not all zero), `httpStatus`, `system`, `module`, `cause`, `suggestion` and `ext`. The host controls which diagnostics appear in responses. |
 | Other responses | Custom endpoints may declare a bare value or stream. Webhook acknowledgments follow the channel protocol. For example, a successful Alipay notification receives the plain text `success`. [Custom client responses](../function/api-client.en.md#custom-response-results) · [Alipay acknowledgment](../function/payment.en.md#alipay-notification-ack) |
 
 <a id="storage-dates"></a>

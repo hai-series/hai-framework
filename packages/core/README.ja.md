@@ -24,6 +24,8 @@ Node の起動時に `core.init({ configDir: './config' })` を呼び出し、`c
 
 ## 機能
 
+`core.tracing` は W3C コンテキストを伝播します。Node の `core.telemetry.init()` は `_core.yml` の OTLP 設定を使います。終了時に `core.telemetry.close()` を呼びます。
+
 | 操作               | 入口               | 詳細                                                            |
 | ------------------ | ------------------ | --------------------------------------------------------------- |
 | 設定を読み込み検証 | `core.config.load` | [使い方](../../docs/usage/function/core.ja.md#config-api)       |

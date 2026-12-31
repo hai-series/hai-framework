@@ -21,6 +21,8 @@
 
 ## 使用入门
 
+API Client 自动注入 W3C 追踪头。用 `traceId` 关联设备上的错误提示与服务端日志。令牌刷新和重试使用各自的 `requestId`。Collector 凭据仅配置在服务端。 [分布式追踪配置与验证](../../docs/usage/operations/tracing.md)
+
 ### 快速开始
 
 从仓库根目录安装依赖、构建工作区依赖并启动 API 服务。

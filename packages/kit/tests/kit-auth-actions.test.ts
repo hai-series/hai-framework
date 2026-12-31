@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('standard Cookie login actions', () => {
   it('表单操作保留已认证的校时错误，普通网络错误仍拒绝', async () => {
     const serverTime = Date.UTC(2026, 10, 6, 7, 30)
-    const error = new TransportTimeError(undefined, serverTime, 'clock-login')
+    const error = new TransportTimeError(undefined, serverTime, '0123456789abcdef0123456789abcdef')
     const apiFetch = vi.fn().mockRejectedValueOnce(error).mockRejectedValueOnce(new TypeError('Network failed'))
     const actions = kit.client.createAuthActions({ apiFetch })
     const input = { identifier: 'alice', password: 'ExamplePassword123' }
@@ -15,7 +15,7 @@ describe('standard Cookie login actions', () => {
       success: false,
       error: {
         code: error.code,
-        traceId: 'clock-login',
+        traceId: '0123456789abcdef0123456789abcdef',
         httpStatus: 400,
         message: error.message,
         cause: { transportCode: error.code, serverTime },

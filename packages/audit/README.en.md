@@ -24,6 +24,8 @@ See the [configuration reference](../../docs/usage/configuration/audit.en.md) fo
 
 ## Features
 
+In HTTP audit records, `requestId` identifies one request. Use `traceId` from the active OpenTelemetry span for cross-service queries.
+
 `audit.list({ search })` and `audit.countByOutcome({ search })` search resource names, actions and outcome codes in the database. Scope, time and exact filters still apply.
 
 | Task                  | Entry point           | Guide                                                  |

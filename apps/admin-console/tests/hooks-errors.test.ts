@@ -22,7 +22,13 @@ function requestEvent(requestId?: string): ErrorInput['event'] {
   return {
     request: new Request('http://localhost/private?token=PRIVATE_QUERY_TOKEN'),
     route: { id: '/' },
-    locals: { requestId, locale: 'zh-CN' },
+    locals: {
+      requestId,
+      traceId: requestId === 'request-startup-test'
+        ? '0123456789abcdef0123456789abcdef'
+        : requestId,
+      locale: 'zh-CN',
+    },
   } as ErrorInput['event']
 }
 
@@ -57,8 +63,8 @@ describe('admin-console server error hook', () => {
         level: 'error',
         context: expect.objectContaining({
           traceId: requestId === 'request-startup-test'
-            ? requestId
-            : expect.any(String),
+            ? '0123456789abcdef0123456789abcdef'
+            : expect.stringMatching(/^[a-f0-9]{32}$/),
           error: expect.objectContaining({
             name: 'Error',
             cause: expect.objectContaining({

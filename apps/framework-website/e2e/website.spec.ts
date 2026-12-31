@@ -228,6 +228,31 @@ test('液态玻璃主题刷新后保留，文档搜索浮层可用', async ({ pa
   })
 })
 
+test('OpenTelemetry 手册三语深链、窄屏、搜索及存储说明可访问', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const [prefix, locale] of [
+    ['', 'zh-CN'],
+    ['en/', 'en-US'],
+    ['ja/', 'ja-JP'],
+  ]) {
+    const base = `/docs/${prefix}`
+    await page.goto(`${base}operations/tracing/#settings`)
+    const article = page.locator('article')
+    await expect(article).toHaveAttribute('lang', locale)
+    await expect(article).toContainText('OTEL_EXPORTER_OTLP_TRACES_ENDPOINT')
+    await expect(article.locator('#settings')).toHaveCount(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    const ai = await request.get(`${base}function/ai/`)
+    expect(await ai.text()).toContain('schema-setup')
+    const runner = await request.get(`${base}data/runner/`)
+    expect(await runner.text()).toContain('1970-01-01T00:00:00.000Z')
+    const search = await request.get(prefix
+      ? `${base}search-index.json`
+      : '/search-index.json')
+    expect(await search.text()).toContain('operations/tracing')
+  }
+})
+
 test('文档切换保留章节与共享锚点，目录和搜索使用当前语言', async ({ page, request }) => {
   const docs = '/docs'
   const english = await request.get(`${docs}/en/function/core/`)

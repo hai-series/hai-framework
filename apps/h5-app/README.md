@@ -41,6 +41,8 @@
 
 ## 使用入门
 
+用 Kit 的同源客户端请求接口时，客户端会自动附加 `traceparent`。移动端报错后，按 `traceId` 查询服务端日志。 [分布式追踪配置与验证](../../docs/usage/operations/tracing.md)
+
 ### 🚀 快速开始
 
 #### 前置要求

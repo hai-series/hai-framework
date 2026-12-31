@@ -77,6 +77,73 @@ export const LoggingConfigSchema = z.object({
 
 // ─── Core 配置 Schema ───
 
+// 自定义关联字段只允许独立元数据，禁止绑定凭据、路由或协议保留字段。
+const reserved = /auth|cookie|token|secret|credential|password|api[-_.]?key|session|signature|csrf|forwarded|real-ip|baggage|permission|^x-hai-|^content-|^sec-|^proxy-|^access-control-|^(?:traceparent|tracestate|x-request-id|x-trace-id|host|origin|referer|connection|transfer-encoding|accept|user-agent|te|upgrade|trailer|set-cookie|location|refresh|cache-control|vary|expires|strict-transport-security|retry-after|link|expect|range|via|x-frame-options|x-content-type-options|x-request-client)$/i
+const correlationHeader = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/i).refine(name => !reserved.test(name))
+const tracingRules = z.strictObject({
+  traceHeader: correlationHeader.optional().describe('网关关联号的主头名，独立于 W3C 链路编号'),
+  compatTraceHeaders: z.array(correlationHeader.describe('可回退读取的关联头名')).max(8).optional().describe('主头缺失时按顺序读取的别名'),
+  propagateHeaders: z.array(z.strictObject({
+    header: correlationHeader.describe('规范输出头名'),
+    aliases: z.array(correlationHeader.describe('可回退读取的关联头名')).max(8).optional().describe('入站时可读取的别名'),
+    allowedValues: z.array(z.string().regex(/^[\x21-\x2B\x2D-\x7E]{1,128}$/).describe('允许的单个非敏感值')).min(1).optional().describe('仅接受列出的关联值'),
+    maxLength: z.number().int().min(1).max(128).optional().describe('关联字段的最大长度，默认 128'),
+    spanAttribute: z.string().regex(/^[a-z][\w.-]{0,63}$/i).refine(name => !reserved.test(name) && !/^(?:http|otel|trace|span|service)\./i.test(name)).optional().describe('可选的非敏感 Span 属性名'),
+  }).describe('单个非敏感关联头规则')).max(16).optional().describe('允许传给下游的非敏感关联字段'),
+}).refine((rules) => {
+  if (!rules.traceHeader && rules.compatTraceHeaders?.length)
+    return false
+  const names = [
+    ...(rules.traceHeader
+      ? [
+          rules.traceHeader,
+          ...rules.compatTraceHeaders ?? [],
+        ]
+      : []),
+    ...rules.propagateHeaders?.flatMap(rule => [
+      rule.header,
+      ...rule.aliases ?? [],
+    ]) ?? [],
+  ]
+  return new Set(names.map(name => name.toLowerCase())).size === names.length
+})
+
+/**
+ * 网关关联头和业务白名单。标准 W3C 头和请求编号独立管理。
+ * @example
+ * ```ts
+ * import type { HttpTracingConfig } from '@h-ai/core'
+ * const rules: HttpTracingConfig = { traceHeader: 'X-Correlation-Id' }
+ * ```
+ */
+export type HttpTracingConfig = z.input<typeof tracingRules>
+
+/**
+ * 校验 HTTP 关联规则，拒绝重复、保留或敏感头。
+ * @example
+ * ```ts
+ * import { HttpTracingConfigSchema } from '@h-ai/core'
+ * const rules = HttpTracingConfigSchema.parse({ propagateHeaders: [{ header: 'X-Region', allowedValues: ['east'] }] })
+ * ```
+ */
+export const HttpTracingConfigSchema = tracingRules
+
+/**
+ * Node 进程的可选 OTLP/HTTP 上报参数。endpoint 是完整的信号地址。
+ * @example
+ * ```ts
+ * import { TelemetryConfigSchema } from '@h-ai/core'
+ * const options = TelemetryConfigSchema.parse({ enabled: true, serviceName: 'orders' })
+ * ```
+ */
+export const TelemetryConfigSchema = z.strictObject({
+  enabled: z.boolean().default(false).describe('是否启用 Node OTLP 链路上报，默认关闭'),
+  serviceName: z.string().trim().min(1).optional().describe('上报服务名，默认使用应用名称'),
+  endpoint: z.url({ protocol: /^https?$/ }).refine(value => !new URL(value).username && !new URL(value).password).optional().describe('完整 OTLP HTTP 链路地址，含信号路径'),
+  protocol: z.enum(['http/protobuf', 'http/json']).default('http/protobuf').describe('OTLP HTTP 编码'),
+  sampleRatio: z.number().min(0).max(1).default(1).describe('根 Span 采样比例，子 Span 跟随父级决定'),
+})
+
 /**
  * Core 配置 Schema。
  *
@@ -99,6 +166,8 @@ export const CoreConfigSchema = z.strictObject({
   env: EnvSchema.default('development'),
   /** 日志配置（可选） */
   logging: LoggingConfigSchema.optional(),
+  tracing: HttpTracingConfigSchema.optional().describe('HTTP 链路与受控关联头规则'),
+  telemetry: TelemetryConfigSchema.optional().describe('Node OpenTelemetry 链路上报配置'),
   /** 默认语言（默认 'zh-CN'） */
   defaultLocale: z.string().default('zh-CN'),
 })

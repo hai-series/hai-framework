@@ -10,6 +10,8 @@
 
 [数据服务接入](../development/data.md)
 
+查询和事务失败优先使用当前链路的 `traceId`。用该编号关联脱敏日志和错误响应，`requestId` 单独标识 HTTP 请求。
+
 <a id="module-dependencies"></a>
 
 ## 依赖
@@ -1057,7 +1059,7 @@ if (!result.success) {
 
 唯一约束冲突返回 `HaiReldbError.DUPLICATE_ENTRY`（409），SQLite 的 sync 和 worker 执行方式一致；超时、队列已满等已有错误码保持不变。业务按错误码分支，不解析本地化消息或驱动错误文本。日志保留驱动 code/schema/routine/constraint 和堆栈行号；数字绑定值不会误遮蔽这些诊断标识。
 
-HTTP 错误向浏览器返回当前语言的提示和追踪编号。编号既在响应的 `error.traceId`，也在 `X-Trace-Id` 响应头，等于本次请求的 `requestId`。用户可在 Toast 的排查信息中展开并复制编号，开发人员可用它查找前后端日志。异常详情、堆栈和操作信息去除凭据后写入服务端日志。字段校验仅返回字段名和可显示的错误提示。
+HTTP 错误向浏览器返回当前语言的提示和追踪编号。编号既在响应的 `error.traceId`，也在 `X-Trace-Id` 响应头，单次请求另有 `requestId`。用户可在 Toast 的排查信息中展开并复制编号，开发人员可用它查找前后端日志。异常详情、堆栈和操作信息去除凭据后写入服务端日志。字段校验仅返回字段名和可显示的错误提示。
 
 服务端把错误发给浏览器之前，可用 `core.error.toPublic(error, traceId)` 去除内部信息。界面需要重新显示错误时，可用 `core.error.formatMessage(error)` 格式化提示，重复调用也只附一次追踪编号。
 

@@ -125,7 +125,7 @@ test('sign-out can be retried when the server cannot confirm revocation', async 
         data: JSON.stringify([
           { error: 1, traceId: 2 },
           'logout-unconfirmed',
-          'fixture-reference',
+          '8123456789abcdef0123456789abcdef',
         ]),
       },
     })
@@ -134,10 +134,10 @@ test('sign-out can be retried when the server cannot confirm revocation', async 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   const alert = page.getByRole('alert')
   await expect(alert).toContainText('The server could not confirm sign-out.')
-  await expect(page.getByText(/fixture-reference/)).toHaveCount(0)
+  await expect(page.getByText(/8123456789abcdef0123456789abcdef/)).toHaveCount(0)
   const toggle = alert.locator('[aria-expanded]')
   await toggle.click()
-  await expect(alert.locator('code')).toHaveText('fixture-reference')
+  await expect(alert.locator('code')).toHaveText('8123456789abcdef0123456789abcdef')
   await toggle.click()
   await expect(alert.locator('code')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0)

@@ -28,9 +28,13 @@ describe('memory rate limit lifecycle', () => {
     await limited(context(), next)
     const denied = await limited(context(), next)
     expect(denied.headers.get('Retry-After')).toBe('1')
-    expect(denied.headers.get('X-Trace-Id')).toBe('memory-lifecycle')
+    expect(denied.headers.get('X-Trace-Id')).toMatch(/^[a-f0-9]{32}$/)
     expect(await denied.json()).toMatchObject({
-      error: { code: HaiCommonError.RATE_LIMIT_EXCEEDED.code, httpStatus: 429, traceId: 'memory-lifecycle' },
+      error: {
+        code: HaiCommonError.RATE_LIMIT_EXCEEDED.code,
+        httpStatus: 429,
+        traceId: denied.headers.get('X-Trace-Id'),
+      },
     })
     const unavailable = kit.middleware.rateLimit({
       windowMs: 1000,
@@ -43,7 +47,11 @@ describe('memory rate limit lifecycle', () => {
     const failure = await unavailable(context(), next)
     expect(failure.status).toBe(503)
     const body = await failure.json()
-    expect(body.error).toMatchObject({ code: HaiCommonError.SERVICE_UNAVAILABLE.code, httpStatus: 503, traceId: 'memory-lifecycle' })
+    expect(body.error).toMatchObject({
+      code: HaiCommonError.SERVICE_UNAVAILABLE.code,
+      httpStatus: 503,
+      traceId: failure.headers.get('X-Trace-Id'),
+    })
     expect(JSON.stringify(body)).not.toContain('private database')
     expect(next).toHaveBeenCalledOnce()
   })

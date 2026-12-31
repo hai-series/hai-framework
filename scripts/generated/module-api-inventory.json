@@ -19404,6 +19404,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "HttpTracingConfig",
+              "kind": "type",
+              "declaration": "HttpTracingConfig",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "HttpTracingConfigSchema",
+              "kind": "value",
+              "declaration": "HttpTracingConfigSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HttpVerifyToken",
               "kind": "type",
               "declaration": "HttpVerifyToken",
@@ -19684,6 +19696,12 @@
               "kind": "type",
               "declaration": "StringFn",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "TelemetryConfigSchema",
+              "kind": "value",
+              "declaration": "TelemetryConfigSchema",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "TimeFn",
@@ -20039,6 +20057,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "HttpTracingConfig",
+              "kind": "type",
+              "declaration": "HttpTracingConfig",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "HttpTracingConfigSchema",
+              "kind": "value",
+              "declaration": "HttpTracingConfigSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HttpVerifyToken",
               "kind": "type",
               "declaration": "HttpVerifyToken",
@@ -20319,6 +20349,12 @@
               "kind": "type",
               "declaration": "StringFn",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "TelemetryConfigSchema",
+              "kind": "value",
+              "declaration": "TelemetryConfigSchema",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "TimeFn",
@@ -20673,6 +20709,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "HttpTracingConfig",
+              "kind": "type",
+              "declaration": "HttpTracingConfig",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "HttpTracingConfigSchema",
+              "kind": "value",
+              "declaration": "HttpTracingConfigSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HttpVerifyToken",
               "kind": "type",
               "declaration": "HttpVerifyToken",
@@ -20953,6 +21001,12 @@
               "kind": "type",
               "declaration": "StringFn",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "TelemetryConfigSchema",
+              "kind": "value",
+              "declaration": "TelemetryConfigSchema",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "TimeFn",
@@ -21307,6 +21361,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "HttpTracingConfig",
+              "kind": "type",
+              "declaration": "HttpTracingConfig",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "HttpTracingConfigSchema",
+              "kind": "value",
+              "declaration": "HttpTracingConfigSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HttpVerifyToken",
               "kind": "type",
               "declaration": "HttpVerifyToken",
@@ -21587,6 +21653,12 @@
               "kind": "type",
               "declaration": "StringFn",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "TelemetryConfigSchema",
+              "kind": "value",
+              "declaration": "TelemetryConfigSchema",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "TimeFn",
@@ -21941,6 +22013,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "HttpTracingConfig",
+              "kind": "type",
+              "declaration": "HttpTracingConfig",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "HttpTracingConfigSchema",
+              "kind": "value",
+              "declaration": "HttpTracingConfigSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HttpVerifyToken",
               "kind": "type",
               "declaration": "HttpVerifyToken",
@@ -22221,6 +22305,12 @@
               "kind": "type",
               "declaration": "StringFn",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "TelemetryConfigSchema",
+              "kind": "value",
+              "declaration": "TelemetryConfigSchema",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "TimeFn",

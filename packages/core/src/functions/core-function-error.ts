@@ -10,18 +10,18 @@ import type { HaiError, HaiErrorDef } from '../core-types'
 import { i18n } from '../i18n/core-i18n-utils.js'
 import { sanitize } from '../utils/core-util-sanitize.js'
 import { requestContext } from './core-function-context.js'
-import { id } from './core-function-id.js'
+import { tracing } from './core-function-tracing.js'
 
 /**
  * 错误提示末尾显示关联标识；重复格式化不会重复追加。
  * @example
  * ```ts
  * import { core } from '@h-ai/core'
- * const message = core.error.formatMessage({ message: '保存失败', traceId: 'request-1' })
+ * const message = core.error.formatMessage({ message: '保存失败', traceId: '0123456789abcdef0123456789abcdef' })
  * ```
  */
 function formatMessage(error: Pick<HaiError, 'message' | 'traceId'>): string {
-  return error.traceId && /^[\w.:-]{1,128}$/.test(error.traceId) && !error.message.endsWith(`(traceId: ${error.traceId})`)
+  return tracing.isTraceId(error.traceId) && !error.message.endsWith(`(traceId: ${error.traceId})`)
     ? `${error.message} (traceId: ${error.traceId})`
     : error.message
 }
@@ -37,10 +37,7 @@ function formatMessage(error: Pick<HaiError, 'message' | 'traceId'>): string {
  */
 function toPublic(error: HaiError, traceId?: string, locale?: string): HaiError {
   const context = requestContext.get()
-  const candidate = traceId ?? context.traceId ?? context.requestId ?? error.traceId
-  const safeTraceId = candidate && /^[\w.:-]{1,128}$/.test(candidate)
-    ? candidate
-    : id.uuid()
+  const safeTraceId = [context.traceId, traceId, error.traceId].find(tracing.isTraceId) ?? tracing.createTraceId()
   const httpStatus = typeof error.httpStatus === 'number' && Number.isInteger(error.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599
     ? error.httpStatus
     : 500

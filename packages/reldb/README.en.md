@@ -26,6 +26,8 @@ PostgreSQL `schema` — A provisioned schema. Omit to keep the connection defaul
 
 ## Features
 
+Query and transaction errors use the current trace ID when available. Use `traceId` to match sanitized logs with error responses and `requestId` for individual HTTP requests.
+
 PostgreSQL defaults apply when `pool` is omitted. Acquisition and lock waits default to 10 seconds, statements to 60 seconds and the queue to 1,000 waiters. Use verified TLS for MySQL.
 
 | Task                          | Entry point             | Guide                                                       |

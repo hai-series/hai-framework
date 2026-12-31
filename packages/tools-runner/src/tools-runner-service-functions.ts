@@ -35,7 +35,7 @@ const errorEvent = z.object({
     code: z.string(),
     message: z.string(),
     httpStatus: z.number(),
-    traceId: z.string().optional(),
+    traceId: z.string().refine(core.tracing.isTraceId).optional(),
   }),
 })
 

@@ -32,6 +32,8 @@ pnpm add @h-ai/kit
 
 ## 機能
 
+`kit.createHandle` は `event.locals` に `requestId` と `traceId` を別々に設定します。`kit.client.create` は同一オリジンの要求に子 Span の `traceparent` を注入します。両方で `tracing` を設定できます。
+
 `kit.crud.define` の項目に `filterable: true, filterMultiple: true` を指定すると複数選択になります。サーバーでは同名の値を `URLSearchParams.getAll()` で読み取ります。
 
 `hint` で入力例を示し、`validation.message` で制約を説明します。項目間の条件は `validation.validate(value, values)` で編集値を確認し、エラー文または `undefined` を返します。 [入力規則と日時列](../../docs/usage/function/ui.ja.md#crud-field-rules)

@@ -84,7 +84,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
     a2a,
   } = config
   const checkCors = cors
-    ? core.access.createCors(cors)
+    ? core.access.createCors({ ...cors, tracing: config.tracing })
     : undefined
   const keyExchangePath = transport
     ? transport.keyExchangePath ?? DEFAULT_TRANSPORT_KEY_EXCHANGE_PATH
@@ -207,15 +207,10 @@ export function createHandle(config: HandleConfig = {}): Handle {
     const accessDecision = pageAccess?.allowed === false
       ? pageAccess
       : requestAccess
-    return core.context.run({
-      requestId,
-      userId: undefined,
-      scopeId: undefined,
-      jobId: undefined,
-    }, () => audit.withContext({
+    return core.tracing.server(event.request, requestId, config.tracing, traceId => audit.withContext({
       actor: null,
       requestId,
-      traceId: requestId,
+      traceId,
       scopeId: undefined,
       ipAddress: clientAddress,
       userAgent: event.request.headers.get('user-agent')?.slice(0, 4096),
@@ -259,12 +254,14 @@ export function createHandle(config: HandleConfig = {}): Handle {
       const context: MiddlewareContext = {
         event,
         requestId,
+        traceId,
       }
 
       // 注入 requestId 到 event.locals
       // Workaround：SvelteKit App.Locals 是项目侧声明的 interface，库代码无法靠模块增强检查动态 key。
       const locals = event.locals as unknown as Record<string, unknown>
       locals.requestId = requestId
+      locals.traceId = traceId
 
       const handleRequestError = (error: unknown): Response | Promise<Response> => {
         // 控制流交给宿主或页面数据传输处理，到最终出口时一并审计。
@@ -302,7 +299,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
               error: {
                 ...HaiCommonError.REQUEST_ACCESS_DENIED,
                 message: core.i18n.coreM('core_requestAccessDenied'),
-                traceId: requestId,
+                traceId,
               },
             }, { status: 403 })
           }
@@ -312,7 +309,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
             return Response.json(core.err({
               ...HaiCommonError.VALIDATION_ERROR,
               message: kitM('kit_transportPlaintextRequired'),
-              traceId: requestId,
+              traceId,
             }), { status: 400 })
           }
           // ── A2A 端点拦截（在认证/守卫之前，A2A 有专用认证） ──
@@ -380,6 +377,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
                   const terminal = request.headers.get('x-hai-terminal')
                   return {
                     requestId,
+                    traceId,
                     ip: clientAddress,
                     locale: typeof locals.locale === 'string'
                       ? locals.locale
@@ -459,7 +457,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
         'X-Frame-Options': 'DENY',
         'Referrer-Policy': 'no-referrer',
         'X-Request-Id': requestId,
-        'X-Trace-Id': requestId,
+        ...core.tracing.responseHeaders(traceId, config.tracing),
       })
     }))
   }

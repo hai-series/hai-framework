@@ -409,6 +409,7 @@ export interface HaiRequestEvent
   session?: SessionData
   /** 请求 ID */
   requestId: string
+  traceId?: string
 }
 
 /**
@@ -432,6 +433,7 @@ export interface MiddlewareContext {
   session?: SessionData
   /** 请求 ID */
   requestId: string
+  traceId?: string
 }
 
 /**
@@ -569,6 +571,8 @@ export interface HandleAuthConfig {
  * ```
  */
 export interface HandleConfig {
+  /** 覆盖本客户端或服务的关联头白名单。默认继承 core.tracing 配置。 */
+  readonly tracing?: import('@h-ai/core').HttpTracingConfig
   /** 可信代理、请求访问策略及限流；独立规则文件在创建 Handle 时读取并验证一次。 */
   http?: Omit<KitHttpConfigInput, 'rateLimit'> & {
     /** 省略或 false 关闭。默认按可信地址在传输前计数，自定义键于会话解析和路由守卫后计算。 */

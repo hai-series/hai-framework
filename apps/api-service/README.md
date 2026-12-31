@@ -17,6 +17,8 @@
 
 ## 使用入门
 
+向 Serv 发送带 `traceparent` 的请求，响应的 `X-Trace-Id` 应与服务端日志和公共错误一致。跨服务的每次调用有独立的 `X-Request-Id`。在 `config/_core.yml` 中启用 `telemetry.enabled` 才会向 Collector 上报。 [分布式追踪配置与验证](../../docs/usage/operations/tracing.md)
+
 ### 快速开始
 
 传输加密默认启用，开发和测试从 `.env.dev`、`.env.test` 读取示例密钥环。生产通过 `.env.prod.local` 或 Secret Manager 注入独立的 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING`，结构为 `{activeKeyId,keys:{id:{publicKey,privateKey}}}`。各生产实例使用同一个密钥环和共享 Redis 登记客户端公钥，客户端可在实例间继续使用已建立的加密会话。 [Crypto 传输说明](../../packages/crypto/README.md)

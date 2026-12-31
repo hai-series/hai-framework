@@ -118,7 +118,9 @@ try {
       assert.equal(response.status, 403)
       const body = await response.json() as { error: { code: string, traceId: string } }
       assert.equal(body.error.code, 'hai:common:104')
-      assert.equal(body.error.traceId, 'request-policy-real-ip')
+      assert.equal(response.headers.get('x-request-id'), 'request-policy-real-ip')
+      assert.match(body.error.traceId, /^[a-f0-9]{32}$/)
+      assert.equal(body.error.traceId, response.headers.get('x-trace-id'))
     }
   }
   process.stdout.write(`REQUEST_ACCESS_IP_PASS:${JSON.stringify({

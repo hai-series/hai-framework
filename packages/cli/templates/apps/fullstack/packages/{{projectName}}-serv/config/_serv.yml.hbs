@@ -54,6 +54,9 @@ cors:
     - Authorization
     - Content-Type
     - X-Request-Id
+    - X-Trace-Id
+    - traceparent
+    - tracestate
     - X-Requested-With
     - X-Request-Client
     - X-Hai-Terminal
@@ -63,6 +66,7 @@ cors:
     - X-Hai-Transport
   exposedHeaders:
     - X-Request-Id
+    - X-Trace-Id
     - X-Encrypted
     - X-Hai-Transport
 

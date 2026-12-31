@@ -384,3 +384,51 @@ describe('@h-ai/serv', () => {
     expect(await script.text()).toContain('createApiReference')
   })
 })
+
+it('网关号与 W3C 链路独立，预检放行白名单与别名，拒绝响应只回显规范头', async () => {
+  const app = serv.createApp({
+    contract,
+    procedures,
+    cors: {
+      origin: 'https://app.test',
+      allowedHeaders: ['content-type'],
+    },
+    tracing: {
+      traceHeader: 'X-Correlation-Id',
+      compatTraceHeaders: ['X-Gateway-Id'],
+      propagateHeaders: [
+        {
+          header: 'X-Region',
+          aliases: ['X-Area'],
+        },
+      ],
+    },
+  })
+  const headers = {
+    'origin': 'https://app.test',
+    'x-request-id': 'request-1',
+    'x-gateway-id': 'gateway-2',
+    'x-area': 'east',
+    'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01',
+  }
+  const response = await app.request('/missing', { headers })
+  expect(response.status).toBe(404)
+  expect(response.headers.get('x-correlation-id')).toBe('gateway-2')
+  expect(response.headers.get('x-trace-id')).toBe('0123456789abcdef0123456789abcdef')
+  expect(response.headers.get('x-request-id')).toBe('request-1')
+  expect(response.headers.get('access-control-expose-headers')).toContain('X-Correlation-Id')
+  expect(response.headers.has('x-region')).toBe(false)
+  const preflight = await app.request('/missing', {
+    method: 'OPTIONS',
+    headers: { ...headers, 'access-control-request-method': 'GET' },
+  })
+  for (const name of [
+    'x-correlation-id',
+    'x-gateway-id',
+    'x-area',
+    'x-region',
+    'traceparent',
+    'tracestate',
+  ])
+    expect(preflight.headers.get('access-control-allow-headers')).toContain(name)
+})

@@ -24,6 +24,8 @@ pnpm add @h-ai/core
 
 ## 功能说明
 
+`core.tracing` 负责 W3C 上下文传播。`core.telemetry.init()` 在 Node 中按 `_core.yml` 启用 OTLP 上报，停机时调用 `core.telemetry.close()`。
+
 | 任务           | 调用入口           | 专节                                                       |
 | -------------- | ------------------ | ---------------------------------------------------------- |
 | 读取并校验配置 | `core.config.load` | [用法](../../docs/usage/function/core.md#config-api)       |

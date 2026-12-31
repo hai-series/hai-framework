@@ -22,6 +22,8 @@ The application declares its contracts in code. The host reads the HTTP prefix a
 
 ## Features
 
+Serv and Kit provide `traceId` and `requestId` in `HttpContractContext`. When present, a public error’s `traceId` must contain 32 lowercase hexadecimal digits with at least one nonzero digit. Use `requestId` to identify a single HTTP request.
+
 `FeedbackListInputSchema` accepts `search` and optional Unix millisecond bounds `startTime` and `endTime`. When supplied together, the start must precede the end.
 
 | Task                          | Entry point                        | Guide                                                                 |

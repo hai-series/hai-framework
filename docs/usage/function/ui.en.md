@@ -8,6 +8,8 @@
 
 [UI components](https://framework.hai-infra.com/ui/en/) · [Layouts](https://framework.hai-infra.com/ui/en/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/en/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/en/page-layout/) · [Configuration entry](../configuration/ui.en.md#configuration-fields) · [Browser storage](../data/ui.en.md#browser-storage)
 
+`ui.notifyError` and `ToastContainer` preserve the server's 32-character lowercase hexadecimal `traceId`. Users can reveal and copy it to look up the trace. [Trace requests across services with OpenTelemetry](../operations/tracing.en.md)
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

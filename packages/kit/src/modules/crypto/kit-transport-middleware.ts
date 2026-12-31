@@ -74,7 +74,7 @@ export function transportEncryptionMiddleware(config: TransportEncryptionConfig,
         return Response.json(core.err({
           ...HaiCommonError.VALIDATION_ERROR,
           message: kitM('kit_transportPlaintextRequired'),
-          traceId: context.requestId,
+          traceId: core.context.get().traceId,
         }), { status: 400 })
       }
       return next()

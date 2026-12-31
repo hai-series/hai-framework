@@ -23,13 +23,8 @@ describe('管理台请求', () => {
     }))
     const options = { recoverSession: false }
     await apiFetch('/api/auth/login', { method: 'POST' }, options)
-    expect(transport).toHaveBeenLastCalledWith('/api/auth/login', expect.objectContaining({
-      method: 'POST',
-      headers: expect.any(Headers),
-    }), options)
+    expect(transport).toHaveBeenLastCalledWith('/api/auth/login', { method: 'POST' }, options)
     await apiFetch('/api/business')
-    expect(transport).toHaveBeenLastCalledWith('/api/business', expect.objectContaining({
-      headers: expect.any(Headers),
-    }), undefined)
+    expect(transport).toHaveBeenLastCalledWith('/api/business')
   })
 })

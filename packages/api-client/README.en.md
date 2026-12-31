@@ -24,6 +24,8 @@ The application reads runtime settings and passes the API address and options to
 
 ## Features
 
+Outgoing requests carry a child span's `traceparent`. Use `tracing.propagateHeaders` to allow specific correlation headers. `ApiRequestRecord` records `requestId` and `traceId` separately. Each token refresh, retry, and SSE reconnection has its own request ID and span. After a retry, the record’s `requestId` identifies the last attempt.
+
 Caller cancellation returns `CANCELLED`. A request deadline returns `TIMEOUT`. Observers can distinguish them by `errorCode`.
 
 | Task                                    | Entry point                   | Guide                                                                |

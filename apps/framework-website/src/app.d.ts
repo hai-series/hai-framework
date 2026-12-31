@@ -9,6 +9,7 @@ declare global {
     interface Locals {
       /** 请求 ID */
       requestId: string
+      traceId?: string
       /** 语言 */
       locale: string
     }

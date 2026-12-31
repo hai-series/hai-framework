@@ -3272,6 +3272,158 @@
     "constraint": "字符串"
   },
   {
+    "name": "HAI_CORE_TELEMETRY",
+    "module": "core",
+    "path": "core.telemetry",
+    "description": "Node OpenTelemetry 链路上报配置",
+    "value": "",
+    "constraint": "JSON 对象；整体覆盖时替换该节点"
+  },
+  {
+    "name": "HAI_CORE_TELEMETRY_ENABLED",
+    "module": "core",
+    "path": "core.telemetry.enabled",
+    "description": "是否启用 Node OTLP 链路上报，默认关闭",
+    "value": "false",
+    "constraint": "true | false"
+  },
+  {
+    "name": "HAI_CORE_TELEMETRY_ENDPOINT",
+    "module": "core",
+    "path": "core.telemetry.endpoint",
+    "description": "完整 OTLP HTTP 链路地址，含信号路径",
+    "value": "",
+    "constraint": "字符串；格式 uri"
+  },
+  {
+    "name": "HAI_CORE_TELEMETRY_PROTOCOL",
+    "module": "core",
+    "path": "core.telemetry.protocol",
+    "description": "OTLP HTTP 编码",
+    "value": "http/protobuf",
+    "constraint": "字符串；取值：http/protobuf | http/json"
+  },
+  {
+    "name": "HAI_CORE_TELEMETRY_SAMPLERATIO",
+    "module": "core",
+    "path": "core.telemetry.sampleRatio",
+    "description": "根 Span 采样比例，子 Span 跟随父级决定",
+    "value": "1",
+    "constraint": "数字；>= 0；<= 1"
+  },
+  {
+    "name": "HAI_CORE_TELEMETRY_SERVICENAME",
+    "module": "core",
+    "path": "core.telemetry.serviceName",
+    "description": "上报服务名，默认使用应用名称",
+    "value": "",
+    "constraint": "字符串；最小字符数 1"
+  },
+  {
+    "name": "HAI_CORE_TRACING",
+    "module": "core",
+    "path": "core.tracing",
+    "description": "HTTP 链路与受控关联头规则",
+    "value": "",
+    "constraint": "JSON 对象；整体覆盖时替换该节点"
+  },
+  {
+    "name": "HAI_CORE_TRACING_COMPATTRACEHEADERS",
+    "module": "core",
+    "path": "core.tracing.compatTraceHeaders",
+    "description": "主头缺失时按顺序读取的别名",
+    "value": "",
+    "constraint": "JSON 数组；索引可按 0、1、2 扩展；最多项数 8"
+  },
+  {
+    "name": "HAI_CORE_TRACING_COMPATTRACEHEADERS_0",
+    "module": "core",
+    "path": "core.tracing.compatTraceHeaders.0",
+    "description": "可回退读取的关联头名",
+    "value": "",
+    "constraint": "字符串；正则 ^[a-z][a-z0-9-]{0,63}$"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders",
+    "description": "允许传给下游的非敏感关联字段",
+    "value": "",
+    "constraint": "JSON 数组；索引可按 0、1、2 扩展；最多项数 16"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS_0",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders.0",
+    "description": "单个非敏感关联头规则",
+    "value": "",
+    "constraint": "JSON 对象；整体覆盖时替换该节点"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS_0_ALIASES",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders.0.aliases",
+    "description": "入站时可读取的别名",
+    "value": "",
+    "constraint": "JSON 数组；索引可按 0、1、2 扩展；最多项数 8"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS_0_ALIASES_0",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders.0.aliases.0",
+    "description": "可回退读取的关联头名",
+    "value": "",
+    "constraint": "字符串；正则 ^[a-z][a-z0-9-]{0,63}$"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS_0_ALLOWEDVALUES",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders.0.allowedValues",
+    "description": "仅接受列出的关联值",
+    "value": "",
+    "constraint": "JSON 数组；索引可按 0、1、2 扩展；最少项数 1"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS_0_ALLOWEDVALUES_0",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders.0.allowedValues.0",
+    "description": "允许的单个非敏感值",
+    "value": "",
+    "constraint": "字符串；正则 ^[\\x21-\\x2B\\x2D-\\x7E]{1,128}$"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS_0_HEADER",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders.0.header",
+    "description": "规范输出头名",
+    "value": "",
+    "constraint": "字符串；正则 ^[a-z][a-z0-9-]{0,63}$"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS_0_MAXLENGTH",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders.0.maxLength",
+    "description": "关联字段的最大长度，默认 128",
+    "value": "",
+    "constraint": "整数；>= 1；<= 128"
+  },
+  {
+    "name": "HAI_CORE_TRACING_PROPAGATEHEADERS_0_SPANATTRIBUTE",
+    "module": "core",
+    "path": "core.tracing.propagateHeaders.0.spanAttribute",
+    "description": "可选的非敏感 Span 属性名",
+    "value": "",
+    "constraint": "字符串；正则 ^[a-z][\\w.-]{0,63}$"
+  },
+  {
+    "name": "HAI_CORE_TRACING_TRACEHEADER",
+    "module": "core",
+    "path": "core.tracing.traceHeader",
+    "description": "网关关联号的主头名，独立于 W3C 链路编号",
+    "value": "",
+    "constraint": "字符串；正则 ^[a-z][a-z0-9-]{0,63}$"
+  },
+  {
     "name": "HAI_CORE_VERSION",
     "module": "core",
     "path": "core.version",
@@ -5180,7 +5332,7 @@
     "module": "kit",
     "path": "kit.cors.allowedHeaders",
     "description": "浏览器预检获准发送的请求头",
-    "value": "[\"Authorization\",\"Content-Type\",\"X-Requested-With\",\"X-Hai-Reauthentication\",\"X-Hai-Terminal\"]",
+    "value": "[\"Authorization\",\"Content-Type\",\"X-Requested-With\",\"X-Request-Id\",\"X-Request-Client\",\"X-Trace-Id\",\"traceparent\",\"tracestate\",\"X-Hai-Reauthentication\",\"X-Hai-Terminal\"]",
     "constraint": "JSON 数组；索引可按 0、1、2 扩展"
   },
   {
@@ -6696,6 +6848,14 @@
     "constraint": "字符串；按使用位置的校验规则填写"
   },
   {
+    "name": "OTEL_SDK_DISABLED",
+    "module": "runtime",
+    "path": "OTEL_SDK_DISABLED",
+    "description": "环境入口；使用位置 packages/core/src/functions/core-function-telemetry.node.ts",
+    "value": "",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
     "name": "PATH",
     "module": "runtime",
     "path": "PATH",
@@ -6988,7 +7148,7 @@
     "module": "serv",
     "path": "serv.cors.allowedHeaders",
     "description": "浏览器预检获准发送的请求头",
-    "value": "[\"Authorization\",\"Content-Type\",\"X-Requested-With\",\"X-Hai-Reauthentication\",\"X-Hai-Terminal\"]",
+    "value": "[\"Authorization\",\"Content-Type\",\"X-Requested-With\",\"X-Request-Id\",\"X-Request-Client\",\"X-Trace-Id\",\"traceparent\",\"tracestate\",\"X-Hai-Reauthentication\",\"X-Hai-Terminal\"]",
     "constraint": "JSON 数组；索引可按 0、1、2 扩展"
   },
   {
@@ -7005,6 +7165,30 @@
     "path": "HAI_SERV_CORS_ALLOWEDHEADERS_1",
     "description": "一个 HTTP 方法或响应、请求头名称",
     "value": "Content-Type",
+    "constraint": "字符串"
+  },
+  {
+    "name": "HAI_SERV_CORS_ALLOWEDHEADERS_10",
+    "module": "serv",
+    "path": "HAI_SERV_CORS_ALLOWEDHEADERS_10",
+    "description": "一个 HTTP 方法或响应、请求头名称",
+    "value": "X-Trace-Id",
+    "constraint": "字符串"
+  },
+  {
+    "name": "HAI_SERV_CORS_ALLOWEDHEADERS_11",
+    "module": "serv",
+    "path": "HAI_SERV_CORS_ALLOWEDHEADERS_11",
+    "description": "一个 HTTP 方法或响应、请求头名称",
+    "value": "traceparent",
+    "constraint": "字符串"
+  },
+  {
+    "name": "HAI_SERV_CORS_ALLOWEDHEADERS_12",
+    "module": "serv",
+    "path": "HAI_SERV_CORS_ALLOWEDHEADERS_12",
+    "description": "一个 HTTP 方法或响应、请求头名称",
+    "value": "tracestate",
     "constraint": "字符串"
   },
   {
@@ -7064,6 +7248,14 @@
     "constraint": "字符串"
   },
   {
+    "name": "HAI_SERV_CORS_ALLOWEDHEADERS_9",
+    "module": "serv",
+    "path": "HAI_SERV_CORS_ALLOWEDHEADERS_9",
+    "description": "一个 HTTP 方法或响应、请求头名称",
+    "value": "X-Request-Client",
+    "constraint": "字符串"
+  },
+  {
     "name": "HAI_SERV_CORS_CREDENTIALS",
     "module": "serv",
     "path": "serv.cors.credentials",
@@ -7101,6 +7293,14 @@
     "path": "HAI_SERV_CORS_EXPOSEDHEADERS_2",
     "description": "一个 HTTP 方法或响应、请求头名称",
     "value": "X-Hai-Transport",
+    "constraint": "字符串"
+  },
+  {
+    "name": "HAI_SERV_CORS_EXPOSEDHEADERS_3",
+    "module": "serv",
+    "path": "HAI_SERV_CORS_EXPOSEDHEADERS_3",
+    "description": "一个 HTTP 方法或响应、请求头名称",
+    "value": "X-Trace-Id",
     "constraint": "字符串"
   },
   {

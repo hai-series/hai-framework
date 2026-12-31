@@ -56,3 +56,20 @@ describe('core.init (browser)', () => {
     expect(() => unwatch()).not.toThrow()
   })
 })
+
+it('没有浏览器 SDK 时同步嵌套的调用共用链路，异步任务之间保持隔离', async () => {
+  const ids = await Promise.all(['first', 'second'].map(name => core.tracing.withSpan(name, {}, async () => {
+    const outer = core.context.get()
+    const headers = new Headers()
+    await core.tracing.client('GET', headers, undefined, async () => {
+      const current = core.context.get()
+      expect(current.traceId).toBe(outer.traceId)
+      expect(current.spanId).not.toBe(outer.spanId)
+      expect(headers.get('traceparent')).toBe(current.traceparent)
+      return new Response()
+    })
+    expect(core.context.get().traceId).toBeUndefined()
+    return outer.traceId
+  })))
+  expect(ids[0]).not.toBe(ids[1])
+})

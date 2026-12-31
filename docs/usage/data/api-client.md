@@ -73,8 +73,8 @@ TokenStorage 的读写方法与只用内存的验证示例见[适配器方法](.
   "success": false,
   "error": {
     "code": "hai:api-client:010",
-    "message": "内部错误 (traceId: request-42)",
-    "traceId": "request-42",
+    "message": "内部错误 (traceId: 4bf92f3577b34da6a3ce929d0e0e4736)",
+    "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
     "httpStatus": 500,
     "system": "hai",
     "module": "api-client"
@@ -90,7 +90,8 @@ TokenStorage 的读写方法与只用内存的验证示例见[适配器方法](.
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `requestId` | `string` | 调用关联 ID。沿用当前请求上下文中的 ID 或在客户端生成。收到有效的服务端关联 ID 后可以更新。 |
+| `requestId` | `string` | 最后一次发送的 HTTP 请求编号。重试时生成新编号。 |
+| `traceId` | 可选 `string` | 贯穿跨服务调用的 W3C 链路编号。 |
 | `procedure` | `string` | 契约中的操作路径，例如 `reports.get`。 |
 | `timestamp`、`duration` | `number` | 开始时间为 Unix 毫秒，调用耗时单位为毫秒。 |
 | `success`、`errorCode` | `boolean`、可选 `string` | 分别表示调用结果和可用的错误码。HTTP 200 的业务失败同样记为 `success: false`。 |
@@ -103,6 +104,7 @@ TokenStorage 的读写方法与只用内存的验证示例见[适配器方法](.
 ```json
 {
   "requestId": "request-42",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "procedure": "reports.get",
   "timestamp": 1779271200000,
   "duration": 18,

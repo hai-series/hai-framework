@@ -103,3 +103,10 @@ const haiHandle: Handle = async (input) => {
 }
 
 export const handle: Handle = kit.sequence(i18nHandle, haiHandle)
+
+process.once('sveltekit:shutdown', () => {
+  void core.telemetry.close().then((result) => {
+    if (!result.success)
+      core.logger.warn('Telemetry shutdown failed', { code: result.error.code })
+  })
+})

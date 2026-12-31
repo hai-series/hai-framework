@@ -70,11 +70,12 @@ it('撤销未确认时保留当前 Cookie，恢复后可以按同一凭据重试
     .mockResolvedValueOnce(core.ok(undefined))
   const request = event('held-session')
 
-  expect(await actions.logout(request)).toMatchObject({
+  const traceId = core.tracing.createTraceId()
+  expect(await core.context.run({ traceId }, () => actions.logout(request))).toMatchObject({
     status: 503,
     data: {
       error: 'logout-unconfirmed',
-      traceId: expect.any(String),
+      traceId,
     },
   })
   expect(request.cookies.delete).not.toHaveBeenCalled()

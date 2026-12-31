@@ -2,6 +2,28 @@
 import type { LogContext, LogObserver, LogRecord } from '../core-types.js'
 import { sanitize, sanitizeLogContext } from '../utils/core-util-sanitize.js'
 
+import { requestContext } from './core-function-context.js'
+
+/**
+ * 两端使用同一份日志字段清单，排除传播头、厂商状态、业务属性和观察器控制字段。
+ * @example 模块内部上下文
+ * ```ts
+ * const fields = requestLogContext()
+ * ```
+ */
+export function requestLogContext() {
+  const { requestId, traceId, spanId, scopeId, userId, jobId, correlationId } = requestContext.get()
+  return Object.fromEntries(Object.entries({
+    requestId,
+    traceId,
+    spanId,
+    scopeId,
+    userId,
+    jobId,
+    correlationId,
+  }).filter(([, value]) => value !== undefined))
+}
+
 const observers = new Set<LogObserver>()
 let emitting = false
 
@@ -61,8 +83,6 @@ export function emitLogRecord(record: LogRecord): void {
  */
 export function sanitizeLogFields(value: LogContext, paths: readonly string[]): LogContext {
   const result = sanitizeLogContext(value)
-  if (!result.traceId && result.requestId)
-    result.traceId = result.requestId
   for (const path of paths)
     redactPath(result, path.match(/\*|[^.[\]"']+/g) ?? [])
   return result

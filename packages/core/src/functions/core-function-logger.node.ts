@@ -13,7 +13,7 @@ import process from 'node:process'
 import pino from 'pino'
 import { sanitize } from '../utils/core-util-sanitize.js'
 import { requestContext } from './core-function-context.js'
-import { emitLogRecord, sanitizeLogFields } from './core-function-log-observer.js'
+import { emitLogRecord, requestLogContext, sanitizeLogFields } from './core-function-log-observer.js'
 
 // ESM 场景下通过 createRequire 复用 CommonJS 的 resolve 能力，用来探测可选依赖是否存在。
 const nodeRequire = createRequire(import.meta.url)
@@ -141,7 +141,7 @@ function wrapPino(resolvePino: () => pino.Logger, resolveContext: () => Record<s
     const context = sanitizeLogContext({
       ...resolveContext(),
       ...ctx,
-      ...requestContext.get(),
+      ...requestLogContext(),
     }) ?? {}
     message = sanitize.sanitizeText(message)
     output[level](context, message)

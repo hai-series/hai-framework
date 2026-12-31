@@ -156,9 +156,12 @@ it('在两个宿主使用同一契约，校验失败不会调用操作，未命�
     const endpoint = 'https://example.test/console/api/reports/preview'
     const invalid = await fetch(new Request(endpoint, { ...options, body: '{}' }))
     expect(invalid.status).toBe(400)
+    const traceId = invalid.headers.get('X-Trace-Id')
+    expect(traceId).toMatch(/^[a-f0-9]{32}$/)
+    expect(invalid.headers.get('X-Request-Id')).toBe('report-123')
     expect(await invalid.json()).toMatchObject({
       success: false,
-      error: { code: HaiCommonError.VALIDATION_ERROR.code, traceId: 'report-123' },
+      error: { code: HaiCommonError.VALIDATION_ERROR.code, traceId },
     })
     const valid = await fetch(new Request(endpoint, { ...options, body: '{"orderId":"ORD-4"}' }))
     expect(valid.status).toBe(200)

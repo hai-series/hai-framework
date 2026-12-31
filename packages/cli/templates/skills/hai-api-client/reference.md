@@ -2,6 +2,10 @@
 
 `@h-ai/api-client` 用共享 HTTP 契约提供带类型的调用。默认客户端包含 IAM、Storage 和 AI；应用可从与 Serv 或 Kit 共用的契约创建独立客户端。
 
+客户端在出站请求中注入子 Span 的 `traceparent`。用 `tracing.propagateHeaders` 限定业务关联头。`ApiRequestRecord` 分别记录 `requestId` 和 `traceId`。
+
+令牌刷新、重试和 SSE 重连会各自创建请求号和 Span。重试后，记录中的 `requestId` 指向最后一次请求。
+
 ## 使用步骤
 
 ### 1. 确定 API 地址和客户端所有者

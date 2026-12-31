@@ -24,6 +24,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
 
 ## 功能说明
 
+HTTP 审计中的 `requestId` 标识单次请求。跨服务检索使用 `traceId`，它来自当前 OpenTelemetry Span。
+
 `audit.list({ search })` 与 `audit.countByOutcome({ search })` 在数据库内检索资源名、动作和结果代码。关键词与范围、时间及其他精确条件同时生效。
 
 | 任务         | 调用入口              | 专节                                               |

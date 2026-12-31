@@ -278,7 +278,7 @@ export function createTransportRoutePreparer(
 }
 
 function failure(definition: HaiError | Omit<HaiError, 'message'>, message: string, context?: ServContext): Response {
-  const error = core.error.toPublic({ ...definition, message }, context?.requestId, context?.locale)
+  const error = core.error.toPublic({ ...definition, message }, context?.traceId, context?.locale)
   return Response.json({ success: false, error }, {
     status: error.httpStatus,
     headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },

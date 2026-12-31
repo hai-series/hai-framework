@@ -32,6 +32,8 @@ Kit 的请求访问、可信代理与限流均通过 `http` 配置。启用 `htt
 
 ## 功能说明
 
+`kit.createHandle` 把 `requestId` 和 `traceId` 分别写入 `event.locals`。`kit.client.create` 在同源请求中注入子 Span 的 `traceparent`。两端可配置 `tracing`。
+
 `kit.crud.define` 中将枚举字段设为 `filterable: true, filterMultiple: true` 即可使用多选。服务端用 `URLSearchParams.getAll()` 读取同名参数。
 
 用 `hint` 提前说明格式，`validation.message` 解释字段规则。需要关联字段时，`validation.validate(value, values)` 可读取当前草稿，返回具体错误文字或 `undefined`。 [字段规则与时间列](../../docs/usage/function/ui.md#crud-field-rules)

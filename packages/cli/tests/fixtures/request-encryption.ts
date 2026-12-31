@@ -18,9 +18,11 @@ test('generated Fullstack serves scoped plaintext endpoints and keeps other endp
   })
   const deniedBody = await denied.json()
   expect(denied.status()).toBe(403)
+  expect(denied.headers()['x-request-id']).toBe('fullstack-plain-denied')
+  expect(denied.headers()['x-trace-id']).toMatch(/^[a-f0-9]{32}$/)
   expect(deniedBody).toMatchObject({
     success: false,
-    error: { code: 'hai:common:104', traceId: 'fullstack-plain-denied' },
+    error: { code: 'hai:common:104', traceId: denied.headers()['x-trace-id'] },
   })
   const required = await request.get(`${origin}/api/v1/policy-required`)
   expect(required.status()).toBe(400)
@@ -28,10 +30,12 @@ test('generated Fullstack serves scoped plaintext endpoints and keeps other endp
     headers: { 'x-encrypted': 'true', 'x-request-id': 'fullstack-mode-mismatch' },
   })
   expect(mismatch.status()).toBe(400)
+  expect(mismatch.headers()['x-request-id']).toBe('fullstack-mode-mismatch')
+  expect(mismatch.headers()['x-trace-id']).toMatch(/^[a-f0-9]{32}$/)
   const mismatchBody = await mismatch.json()
   expect(mismatchBody).toMatchObject({
     success: false,
-    error: { traceId: 'fullstack-mode-mismatch' },
+    error: { traceId: mismatch.headers()['x-trace-id'] },
   })
   const directory = process.env.HAI_AUTH_EVIDENCE_DIR || testInfo.outputDir
   await mkdir(directory, { recursive: true })

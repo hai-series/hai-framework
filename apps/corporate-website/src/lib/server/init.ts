@@ -80,6 +80,10 @@ export async function initApp(): Promise<void> {
       },
       logging: { level: 'info' },
     })
+    rollback.push(() => core.telemetry.close())
+    const telemetry = await core.telemetry.init()
+    if (!telemetry.success)
+      throw new Error(telemetry.error.message)
 
     const dbValidation = core.config.validate('db', ReldbConfigSchema)
     if (!dbValidation.success) {

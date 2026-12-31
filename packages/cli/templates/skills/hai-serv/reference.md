@@ -4,6 +4,8 @@
 
 命名空间的公开类型是根入口的 `ServFunctions`。上下文、工厂与泛型 contract 实现器均通过 `serv.xx` 使用；应用可导出方法或整个命名空间并生成声明，不要为类型推导改用私有构建路径或导入内部函数。
 
+`serv.createApp({ tracing, … })` 为每次请求创建服务端 Span。`X-Request-Id` 标识本次请求，`X-Trace-Id` 与日志、错误和审计中的 `traceId` 一致。
+
 ## 运行环境
 
 > ⚠️ **服务端模块（Node.js 或满足同等 Node API 依赖的宿主）。** 浏览器端通过 `@h-ai/api-client` 调用由本模块暴露的 HTTP API。

@@ -29,7 +29,7 @@ export class TransportTimeError extends Error {
       },
     }))
     this.name = 'TransportTimeError'
-    if (traceId && /^[\w.:-]{1,128}$/.test(traceId))
+    if (core.tracing.isTraceId(traceId))
       this.traceId = traceId
   }
 }
@@ -75,12 +75,12 @@ export async function createTransportErrorResponse(
   }
   if (authenticated) {
     const request = core.context.get()
-    const traceId = request.traceId ?? request.requestId
+    const traceId = request.traceId
     const encryptedError = isTimeError
       ? {
           ...publicError,
           message: error.message,
-          traceId: traceId && /^[\w.:-]{1,128}$/.test(traceId)
+          traceId: core.tracing.isTraceId(traceId)
             ? traceId
             : error.traceId,
           details: { serverTime: error.serverTime },

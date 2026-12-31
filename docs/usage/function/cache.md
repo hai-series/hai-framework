@@ -10,6 +10,8 @@
 
 [数据服务接入](../development/data.md)
 
+Redis 错误诊断从活动 Span 关联 `traceId`。没有链路时省略此字段，`requestId` 只用于定位请求。
+
 <a id="module-dependencies"></a>
 
 ## 依赖

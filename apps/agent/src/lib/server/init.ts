@@ -73,6 +73,11 @@ export const runtime = core.module.createRuntime([
     close() {},
   },
   {
+    name: 'telemetry',
+    start: () => core.telemetry.init(),
+    close: () => core.telemetry.close(),
+  },
+  {
     name: 'reldb',
     async start() {
       const db = ReldbConfigSchema.parse(core.config.get('db'))

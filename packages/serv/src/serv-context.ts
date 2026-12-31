@@ -84,6 +84,7 @@ export interface ServContext {
   /** 仅由宿主可信上下文工厂赋值；不从请求头解析租户范围。 */
   readonly scopeId?: string
   readonly requestId: string
+  readonly traceId?: string
   readonly locale: string
   readonly ip?: string
   readonly userAgent?: string
@@ -236,6 +237,7 @@ export function parseRequestContext(input: CreateServContextInput): ServContext 
 
   return {
     requestId,
+    traceId: core.context.get().traceId,
     locale,
     ip,
     userAgent: headers.get(HEADER_USER_AGENT) ?? undefined,

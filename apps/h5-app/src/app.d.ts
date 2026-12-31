@@ -16,6 +16,7 @@ declare global {
     interface Locals {
       /** 请求 ID */
       requestId: string
+      traceId?: string
       /** 当前语言 */
       locale?: string
       /** 原始 Access Token（由 createHandle 注入） */

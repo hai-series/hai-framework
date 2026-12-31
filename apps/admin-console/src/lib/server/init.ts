@@ -93,6 +93,11 @@ const runtime = core.module.createRuntime([
     close: () => {},
   },
   {
+    name: 'telemetry',
+    start: () => core.telemetry.init(),
+    close: () => core.telemetry.close(),
+  },
+  {
     name: 'reldb',
     start: async () => {
       const config = core.config.getOrThrow<DbConfigInput>('db')

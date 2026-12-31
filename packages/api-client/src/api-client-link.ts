@@ -52,7 +52,8 @@ export function buildTokenManager(config: ApiClientConfig, transport: TransportC
       headers.set('accept-language', core.i18n.getGlobalLocale())
     headers.set('x-request-client', config.clientName ?? DEFAULT_CLIENT_NAME)
     new Headers(init?.headers).forEach((value, name) => headers.set(name, value))
-    return fetchFn(input, { ...init, headers })
+    headers.set('x-request-id', core.id.request())
+    return core.tracing.client(init?.method ?? 'POST', headers, config.tracing, () => fetchFn(input, { ...init, headers }))
   }
   const manager = createTokenManager(storage, refreshUrl, refreshFetch, config.auth.recoverSession ? undefined : config.auth.onRefreshFailed, config.auth.refreshTimeoutMs)
   if (config.auth.onTokenRefreshed) {
@@ -153,12 +154,16 @@ export function buildRawClient<TContract extends AnyContractRouter>(
       const authentication = tokenManager && typeof generation === 'number'
         ? { tokenManager, generation, autoRefresh: options.context.autoRefresh !== false }
         : undefined
-      const response = await fetchWithRefresh(authenticatedRequest, requestInit, config, authentication, transport, record, { isActive, reauthorize, responseSignal })
+      const response = await core.tracing.client(request.method, authenticatedRequest.headers, config.tracing, (traceId) => {
+        if (record)
+          record.traceId = traceId
+        return fetchWithRefresh(authenticatedRequest, requestInit, config, authentication, transport, record, { isActive, reauthorize, responseSignal })
+      })
       if (record) {
         record.status = response.status
-        const traceId = response.headers.get('x-trace-id') ?? response.headers.get('x-request-id')
-        if (traceId && /^[\w.:-]{1,128}$/.test(traceId))
-          record.requestId = traceId
+        const traceId = response.headers.get('x-trace-id')
+        if (core.tracing.isTraceId(traceId))
+          record.traceId = traceId
       }
       return response
     },
@@ -207,7 +212,7 @@ async function buildHeaders(
   return {
     ...Object.fromEntries(headers),
     'x-request-client': config.clientName ?? DEFAULT_CLIENT_NAME,
-    'x-request-id': getObservation(context)?.requestId ?? core.context.get().requestId ?? core.id.uuid(),
+    'x-request-id': getObservation(context)?.requestId ?? core.id.uuid(),
     ...(accessToken
       ? { authorization: `Bearer ${accessToken}` }
       : {}),

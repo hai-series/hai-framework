@@ -26,7 +26,7 @@ const success = {
 }
 const failure = {
   success: false,
-  error: { code: 503, message: 'internal detail', traceId: 'list-failure' },
+  error: { code: 503, message: 'internal detail', traceId: '0123456789abcdef0123456789abcdef' },
 }
 
 beforeEach(() => {

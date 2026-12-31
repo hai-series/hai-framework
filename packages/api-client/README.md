@@ -24,6 +24,8 @@ pnpm add @h-ai/api-client
 
 ## 功能说明
 
+客户端在出站请求中注入子 Span 的 `traceparent`。用 `tracing.propagateHeaders` 限定业务关联头。`ApiRequestRecord` 分别记录 `requestId` 和 `traceId`。 令牌刷新、重试和 SSE 重连会各自创建请求号和 Span。重试后，记录中的 `requestId` 指向最后一次请求。
+
 调用方主动中止返回 `CANCELLED`，请求超时返回 `TIMEOUT`。请求观察器可通过 `errorCode` 区分两者。
 
 | 任务                   | 调用入口                      | 专节                                                             |

@@ -6,6 +6,8 @@
 
 [订单运营台教程](../getting-started/serv.md)
 
+`serv.createApp({ tracing, … })` 为每次请求创建服务端 Span。`X-Request-Id` 标识本次请求，`X-Trace-Id` 与日志、错误和审计中的 `traceId` 一致。
+
 <a id="configuration-entry"></a>
 
 ## 配置入口

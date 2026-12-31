@@ -342,6 +342,7 @@
       "path": "operations/README.md",
       "children": [
         { "id": "operations-deployment", "title": "发布、验收与回退", "titles": { "en-US": "Release, verify and roll back", "ja-JP": "リリース・確認・ロールバック" }, "path": "operations/deployment.md" },
+        { "id": "operations-tracing", "title": "用 OpenTelemetry 追踪跨服务请求", "titles": { "en-US": "Trace requests across services with OpenTelemetry", "ja-JP": "OpenTelemetry でサービス間の要求を追跡する" }, "path": "operations/tracing.md" },
         { "id": "operations-feedback", "title": "跟进反馈与排查故障", "titles": { "en-US": "Triage feedback and incidents", "ja-JP": "フィードバックと障害を調べる" }, "path": "operations/feedback.md" },
         { "id": "operations-nodes", "title": "排空节点与核对任务", "titles": { "en-US": "Drain nodes and reconcile jobs", "ja-JP": "ノードのドレインと実行確認" }, "path": "operations/nodes.md" }
       ]

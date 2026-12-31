@@ -8,6 +8,8 @@
 
 `apiContract` は HTTP メソッド、パス、入力、出力を TypeScript で宣言します。`route` で個々のエンドポイントを定義し、`create` でアプリが公開するエンドポイントを組み合わせ、`pathOf` でエンドポイント定義からパスを取得します。Serv は契約を HTTP ルートに登録し、SvelteKit では Kit を使って同じ Schema を再利用できます。どちらのサービスも同じ型付きクライアントから呼び出せます。
 
+Serv と Kit は `HttpContractContext` に `traceId` と `requestId` を設定します。公開エラーの `traceId` は省略できます。指定する場合は 32 桁の小文字の 16 進数で、全桁がゼロの値は使えません。`requestId` は HTTP リクエストごとに使います。
+
 <a id="module-dependencies"></a>
 
 ## 依存関係

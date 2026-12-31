@@ -20,6 +20,8 @@ pnpm add -g @h-ai/cli@latest
 
 ## 配置清单
 
+生成的服务在 `config/_core.yml` 中配置 `tracing` 与 `telemetry`。默认传播 W3C 链路，上报默认关闭。 [分布式追踪](../../docs/usage/operations/tracing.md)
+
 命令行选项控制本次执行，工程中的 `hai.json` 保存构建与发布配置。
 
 生成工程的 `.env.example` 列出运行入口。带缓存的 SvelteKit 工程还列出共享状态的测试开关，生产部署须移除这些开关。

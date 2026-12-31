@@ -1414,6 +1414,10 @@ function generateEnvironmentReadme(pm: 'pnpm' | 'npm' | 'yarn', appType: AppType
 ${appType === 'mobile-app'
   ? '移动端只读取客户端所需的公开配置。将服务端凭据保留在 API 工程的私有环境中。'
   : '配置目录提供未启用模块的注释示例。接入新模块时，安装依赖、启用所需配置，再实现初始化、反序关闭和业务调用。生产环境按已启用模块接入共享服务，连接凭据通过私有环境注入。'}
+
+${appType === 'mobile-app'
+  ? 'API Client 自动发送 W3C 追踪头。用错误中的 `traceId` 查询服务端日志，`requestId` 仅标识一次 HTTP 请求。'
+  : '服务端自动接续 W3C 追踪头。用 `traceId` 关联日志和错误，`requestId` 标识单次 HTTP 请求。在服务端 `config/_core.yml` 的 `tracing` 中登记非敏感关联头。OpenTelemetry 上报默认关闭。启用 `telemetry.enabled` 后，用私有环境变量 `OTEL_EXPORTER_OTLP_ENDPOINT` 指定 Collector 地址。'}
 ${appType !== 'mobile-app' && TEMPLATE_FEATURES[appType].includes('iam')
   ? `
 接入 [LDAP 或 OAuth2](.agents/skills/hai-iam/reference.md#外部登录) 时，可在服务端 \`_iam.yml\` 中用 \`credentialRef\` 引用已授权的[服务凭证](.agents/skills/hai-credential/SKILL.md)。例如在 \`_credential.yml\` 保留 \`activeKeyId: v1\`，通过私有环境变量 \`HAI_CREDENTIAL_KEYS\` 提供密钥映射。保存凭证时用 \`keys.v1\` 加密，读取时按版本记录的 \`key_id\` 取密钥解密。直接管理凭证时在服务端项目安装 \`@h-ai/credential\`。移除旧密钥前，先用 \`credential.keyUsage()\` 统计各编号的引用，再按[重加密示例](.agents/skills/hai-credential/SKILL.md#更换凭证库加密密钥)处理历史版本并复查引用。

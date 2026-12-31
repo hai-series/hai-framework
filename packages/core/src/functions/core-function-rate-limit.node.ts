@@ -13,6 +13,7 @@ import { i18n } from '../i18n/core-i18n-utils.js'
 import { requiresSharedState } from '../utils/core-util-module.js'
 import { error } from './core-function-error.js'
 import { logger } from './core-function-logger.node.js'
+import { tracing } from './core-function-tracing.js'
 
 /** 构建产物的端到端测试也可显式使用进程内存储。 */
 function permitsMemory(): boolean {
@@ -268,14 +269,15 @@ export function createRateLimiter<T>(
 }
 
 function rateLimitResponse(failure: HaiError, requestId: string, headers = new Headers()): Response {
-  const safe = error.toPublic(failure, requestId)
+  const safe = error.toPublic(failure)
   const status = safe.httpStatus ?? 500
   const logContext = { traceId: safe.traceId, errorCode: safe.code, status }
   if (status >= 500)
     logger.getLogger().error('Rate limit check failed', { ...logContext, error: failure })
   else
     logger.getLogger().debug('Rate limit exceeded', logContext)
-  headers.set('X-Trace-Id', safe.traceId!)
+  for (const [key, value] of Object.entries(tracing.responseHeaders(safe.traceId!)))
+    headers.set(key, value)
   return Response.json({
     success: false,
     error: {
@@ -283,6 +285,6 @@ function rateLimitResponse(failure: HaiError, requestId: string, headers = new H
       code: String(safe.code),
       httpStatus: status,
     },
-    requestId: safe.traceId,
+    requestId,
   }, { status, headers })
 }

@@ -180,7 +180,9 @@ describe('ai.llm.generateObject', () => {
     })
 
     try {
-      const result = await core.context.run({ requestId: 'schema-validation' }, () => ai.llm.generateObject({
+      const requestId = 'schema-validation'
+      const traceId = core.tracing.createTraceId()
+      const result = await core.context.run({ requestId, traceId }, () => ai.llm.generateObject({
         schema,
         messages: [
           { role: 'user', content: '给出草稿' },
@@ -202,7 +204,7 @@ describe('ai.llm.generateObject', () => {
       expect(logs).toMatchObject([
         {
           level: 'error',
-          context: { code: HaiAIError.INTERNAL_ERROR.code, traceId: 'schema-validation' },
+          context: { code: HaiAIError.INTERNAL_ERROR.code, requestId, traceId },
         },
       ])
       expect(JSON.stringify(logs)).not.toContain(cause.message)

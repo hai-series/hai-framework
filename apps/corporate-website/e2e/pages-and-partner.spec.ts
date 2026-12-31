@@ -81,7 +81,7 @@ test.describe('Corporate pages and partner flow', () => {
       status: 401,
       json: {
         success: false,
-        error: { code: 'AUTH_FAILED', message: 'Private credential field details', traceId: 'partner-login-request' },
+        error: { code: 'AUTH_FAILED', message: 'Private credential field details', traceId: '7123456789abcdef0123456789abcdef' },
       },
     }))
     await page.goto('/partners/admin/login')
@@ -97,7 +97,7 @@ test.describe('Corporate pages and partner flow', () => {
       const notification = page.locator('.hai-toast-item[data-variant=error]')
       await expect(notification.locator('.hai-toast-message')).toHaveText('用户名或密码不正确，或账号状态异常。')
       await expect(notification.locator('code')).toHaveCount(0)
-      await expect(notification).not.toContainText('partner-login-request')
+      await expect(notification).not.toContainText('7123456789abcdef0123456789abcdef')
       await expect(notification).not.toContainText('AUTH_FAILED')
       await expect(notification).not.toContainText('Private')
       await expect(notification).toBeInViewport({ ratio: 1 })
@@ -111,7 +111,7 @@ test.describe('Corporate pages and partner flow', () => {
       await expect(diagnostics).toHaveAttribute('aria-expanded', 'false')
       await diagnostics.click()
       await expect(diagnostics).toHaveAttribute('aria-expanded', 'true')
-      await expect(notification.locator('code')).toHaveText('partner-login-request')
+      await expect(notification.locator('code')).toHaveText('7123456789abcdef0123456789abcdef')
       await expect(notification.getByText('联系客户支持或开发人员时，请提供此编号，便于定位相关记录。', { exact: true })).toBeVisible()
       await expect(notification).not.toContainText('Private')
       await expect(notification).toBeInViewport({ ratio: 1 })

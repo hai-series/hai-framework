@@ -6,6 +6,8 @@
 
 <a id="h-aiapi-client-ファイル設定"></a>
 
+送信時に子 Span の `traceparent` を設定します。`tracing.propagateHeaders` で関連ヘッダーを限定します。`ApiRequestRecord` は `requestId` と `traceId` を分けて記録します。
+
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み

@@ -10,6 +10,8 @@
 
 [ログインからログアウトまで](#browser-refresh) · [保存方法を選ぶ](#credentials) · [アプリ独自の API を呼ぶ](#custom-business-client)
 
+送信時に子 Span の `traceparent` を設定します。`tracing.propagateHeaders` で関連ヘッダーを限定します。`ApiRequestRecord` は `requestId` と `traceId` を分けて記録します。 トークン更新、再試行、SSE の再接続ごとに新しいリクエスト ID と Span を作成します。再試行後の記録の `requestId` は最後のリクエストを指します。 [OpenTelemetry でサービス間の要求を追跡する](../operations/tracing.ja.md)
+
 <a id="module-dependencies"></a>
 
 ## 依存関係
@@ -1247,7 +1249,8 @@ export async function checkHealth(origin: string) {
 
 | 記録の項目 | 観測できる内容 |
 | --- | --- |
-| `requestId`、`procedure` | 呼び出しの関連 ID と契約内の手続き名 |
+| `requestId`、`procedure` | 最後の HTTP リクエストの ID と契約内の手続き名 |
+| `traceId` | サービス間で共有する W3C トレース ID（任意） |
 | `timestamp`、`duration` | 開始時刻（Unix ミリ秒）と所要時間（ミリ秒） |
 | `success`、`attempts`、`errorCode` | 最終成否、業務リクエストの試行数、失敗時のコード（取得可能な場合） |
 | `method`、`url`、`status` | 取得できた場合の HTTP メソッド、URL、レスポンスステータス |

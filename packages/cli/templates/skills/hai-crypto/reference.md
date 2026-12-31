@@ -7,6 +7,8 @@
 
 空 POST 也发送空明文的认证封装；GET/HEAD 将封装放在 X-Hai-Transport 头，204/205/304/HEAD 等无正文响应也使用同名头承载认证封装。其它请求/响应在 JSON 正文承载封装并带 X-Encrypted: true。客户端必须关联原请求上下文和 HTTP status，缺标记、旧格式或认证失败一律 reject；明文接口由 Serv/Kit 路径规则 `encryption: disabled` 或宿主 `excludePaths` 显式允许；调用方同步选择普通请求，API Client/Kit 包装器使用自己的 `excludePaths`。CORS 须允许并暴露 X-Hai-Transport。握手公钥的真实性依赖 TLS，不替代 IAM 业务授权。
 
+传输校时错误通过 `TransportTimeError.traceId` 保留服务端链路编号，值为非全零的 32 位小写十六进制字符串。
+
 ## 运行环境
 
 传输客户端 `destroy()` 会取消并废弃在途握手；旧握手成功或失败都不能恢复状态或影响下一代握手。单请求取消仍只停止该请求的等待。

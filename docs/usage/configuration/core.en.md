@@ -8,6 +8,25 @@
 
 [Configuration API](../function/core.en.md#config-api)
 
+`core.tracing` propagates W3C context. On Node, `core.telemetry.init()` reads OTLP settings from `_core.yml`. Call `core.telemetry.close()` on shutdown. [Trace requests across services with OpenTelemetry](../operations/tracing.en.md)
+
+```yaml
+tracing:
+  traceHeader: X-Correlation-Id
+  compatTraceHeaders: [X-Gateway-Id]
+  propagateHeaders:
+    - header: X-Region
+      aliases: [X-Area]
+      maxLength: 16
+      allowedValues: [east, west]
+      spanAttribute: app.region
+telemetry:
+  enabled: true
+  serviceName: orders
+  protocol: http/protobuf
+  sampleRatio: 0.1
+```
+
 ## Configuration entry
 
 At Node startup, call `core.init({ configDir: './config' })` to read `config/_core.yml`. The validated settings are available under the name `core`. For example, `HAI_CORE_NAME` overrides the name in YAML.

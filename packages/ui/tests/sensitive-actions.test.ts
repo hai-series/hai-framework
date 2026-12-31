@@ -65,12 +65,12 @@ describe('通用敏感操作确认', () => {
 
   it('密码错误可在同一弹窗重试，成功证明只返回给原动作', async () => {
     const { actions, reauthenticate } = setup()
-    reauthenticate.mockResolvedValueOnce(core.err({ code: 'hai:iam:002', message: 'Private original-password detail', traceId: 'reauth-failed' }))
+    reauthenticate.mockResolvedValueOnce(core.err({ code: 'hai:iam:002', message: 'Private original-password detail', traceId: '0123456789abcdef0123456789abcdef' }))
     const pending = actions.authorize('orders.approve')
     expect(actions.open).toBe(true)
     expect(await actions.authorize('orders.approve')).toBeNull()
     await actions.submit('wrong')
-    expect(actions.error).toBe(`${uiM('auth_error_credentials')} (traceId: reauth-failed)`)
+    expect(actions.error).toBe(`${uiM('auth_error_credentials')} (traceId: 0123456789abcdef0123456789abcdef)`)
     expect(actions.open).toBe(true)
     await actions.submit('correct')
     expect(await pending).toBe('proof')

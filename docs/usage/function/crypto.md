@@ -8,6 +8,8 @@
 
 通过 SM2 加密与签名、SM3 摘要与 HMAC、SM4 内容加密和服务端密码哈希处理不同任务。HTTP 请求使用 transport 提供认证、防重放与容量约束；普通算法调用不代替业务授权。
 
+传输校时错误通过 `TransportTimeError.traceId` 保留服务端链路编号，值为非全零的 32 位小写十六进制字符串。
+
 <a id="module-dependencies"></a>
 
 ## 依赖

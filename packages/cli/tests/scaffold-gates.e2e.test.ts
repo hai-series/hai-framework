@@ -632,9 +632,11 @@ test('generated SvelteKit applies file policies, trusted socket identity and pat
     headers: { 'x-request-id': 'scaffold-policy-probe' },
   })
   expect(denied.status()).toBe(403)
+  expect(denied.headers()['x-request-id']).toBe('scaffold-policy-probe')
+  expect(denied.headers()['x-trace-id']).toMatch(/^[a-f0-9]{32}$/)
   expect(await denied.json()).toMatchObject({
     success: false,
-    error: { code: 'hai:common:104', traceId: 'scaffold-policy-probe' },
+    error: { code: 'hai:common:104', traceId: denied.headers()['x-trace-id'] },
   })
   const requiredWithoutProtocol = await request.get('./api/public/request-required')
   expect(requiredWithoutProtocol.status()).toBe(400)

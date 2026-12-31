@@ -6,6 +6,8 @@
 
 <a id="h-aiapi-client-文件配置"></a>
 
+客户端在出站请求中注入子 Span 的 `traceparent`。用 `tracing.propagateHeaders` 限定业务关联头。`ApiRequestRecord` 分别记录 `requestId` 和 `traceId`。
+
 <a id="configuration-entry"></a>
 
 ## 配置入口

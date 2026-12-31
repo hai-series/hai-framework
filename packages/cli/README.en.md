@@ -20,6 +20,8 @@ Use Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm `>=12.31.0`. Run `hai --
 
 ## Configuration Reference
 
+Generated services configure `tracing` and `telemetry` in `config/_core.yml`. W3C propagation is automatic. Trace export is off by default. [Distributed tracing](../../docs/usage/operations/tracing.en.md)
+
 Command-line flags configure the current run. The project’s `hai.json` stores build and deployment settings.
 
 Generated projects list runtime inputs in `.env.example`. SvelteKit projects with caching also list the shared-state test flags. Unset these flags before deployment.

@@ -6,6 +6,8 @@ Hai Framework 的静态官网与使用手册，使用 `@h-ai/ui`、公共主题�
 
 ## 页面与文档维护
 
+发布前在三种语言中检索 [OpenTelemetry](../../docs/usage/operations/tracing.md)，检查配置锚点、[AI 分账号建表](../../docs/usage/function/ai.md#schema-setup)和 [Runner 时间字段](../../docs/usage/data/runner.md)。GitHub Pages 仅托管静态产物，页面无需连接 Collector。
+
 - [设计规范](../../docs/usage/design/README.md)与 UI 组件并列，三语入口为 `/design/`、`/design/en/`、`/design/ja/`。原手册的三语设计章节保留静态入口，浏览器跳转时带上查询和锚点。独立目录使用 `navigation.json` 的 `design`，手册和首页章节使用 `sections`。两者共享搜索索引，结果只用新地址。构建时将[生成应用自带的规则原文](../../packages/cli/templates/skills/hai-ui-design/patterns.md)放入中文章节。规则只改这一份，并同步英日翻译。布局与交互示例在 `docs/usage/design/`，导航演示 `/ui/workspace-navigation/` 支持切换项数、形态、项目进度及手机抽屉。
 
 - 官网和手册的[页眉与页脚](public/hai.svg)及[浏览器标签页](public/favicon.svg)都使用完整的 Hai 字标。更新时从[品牌素材目录](../../assets/brand/)同步这两份 SVG，保留现有文件名和访问路径。

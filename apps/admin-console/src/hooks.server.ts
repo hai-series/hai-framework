@@ -17,7 +17,7 @@ import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
 import { paraglideMiddleware } from '#lib/paraglide/server.js'
 import { feedbackScope } from '#lib/server/feedback.js'
-import { initApp } from '#lib/server/init.js'
+import { closeApp, initApp } from '#lib/server/init.js'
 import { getAdminKitConfig } from '#lib/server/kit-config.js'
 
 // Vite 配置固定 paths.relative=false，HTTP 前缀不会随 SSR 页面深度改变。
@@ -167,7 +167,7 @@ export const handle: Handle = kit.sequence(i18nHandle, haiHandle)
 export const handleError: HandleServerError = ({ kind, error, event }) => {
   if (kind !== 'unknown')
     return
-  const publicError = core.error.toPublic({ ...HaiCommonError.INTERNAL_ERROR, message: '' }, event.locals.requestId, event.locals.locale)
+  const publicError = core.error.toPublic({ ...HaiCommonError.INTERNAL_ERROR, message: '' }, event.locals.traceId, event.locals.locale)
   core.logger.error('Request failed', {
     module: 'admin-console',
     scope: 'hooks',
@@ -181,3 +181,7 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
     code: String(publicError.code),
   }
 }
+
+process.once('sveltekit:shutdown', () => {
+  void closeApp().catch(() => core.logger.error('Application shutdown failed'))
+})

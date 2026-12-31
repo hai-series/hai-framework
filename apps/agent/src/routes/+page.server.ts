@@ -59,7 +59,7 @@ export const actions = {
     if (cookie) {
       const result = await iam.auth.logout(cookie)
       if (!result.success) {
-        const traceId = result.error.traceId ?? core.id.uuid()
+        const traceId = core.error.toPublic(result.error).traceId
         core.logger.error('Agent logout revocation not confirmed', { module: 'agent', traceId, errorCode: result.error.code })
         return fail(503, { error: 'logout-unconfirmed' as const, traceId })
       }

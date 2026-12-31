@@ -92,6 +92,8 @@ Retained outputs include script, design, editable storyboard Markdown, WAVs, sub
 
 ## Configuration
 
+Managed task and event timestamps and interaction deadlines are UTC strings. Use the current [Runner tables](../../docs/usage/data/runner.en.md) and [AI schema](../../docs/usage/function/ai.en.md#schema-setup) before starting. Match UI errors with server logs by [`traceId`](../../docs/usage/operations/tracing.en.md).
+
 For one-command startup, ports, runtime boundaries, and data flow, see [Docker Compose deployment](deploy/README.en.md).
 
 Keep private values in `.env.local`; process environment overrides matching fields. See [.env.example](.env.example) and [ACP configuration](../../docs/usage/configuration/ai.md#acp-接入与模型能力).

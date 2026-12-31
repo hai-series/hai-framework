@@ -6,6 +6,8 @@
 
 [注文運用コンソールのチュートリアル](../getting-started/create.ja.md)
 
+`kit.createHandle` は `event.locals` に `requestId` と `traceId` を別々に設定します。`kit.client.create` は同一オリジンの要求に子 Span の `traceparent` を注入します。両方で `tracing` を設定できます。
+
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み

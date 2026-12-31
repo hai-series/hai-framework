@@ -8,6 +8,8 @@
 
 Record who did what, the outcome, and the request ID on the server. Query, count, clean up, or archive events, and notify people when a rule reaches its threshold.
 
+In HTTP audit records, `requestId` identifies one request. Use `traceId` from the active OpenTelemetry span for cross-service queries.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies
@@ -129,7 +131,7 @@ Call `audit.log()` in application code after an order changes from `pending` to 
 | `category` | `'system' \| 'business' \| null` | Optional | Event category. AuditContext can also supply the default for the current operation. |
 | `outcome` | `'success' \| 'failure' \| 'denied' \| null` | Optional | Record the outcome of the operation. |
 | `severity` | `'info' \| 'warning' \| 'error' \| 'critical' \| null` | Optional | Mark event severity. |
-| `requestId / traceId / scopeId` | `string` | Optional | Trusted request, trace, and scope IDs in the event or context, each up to 256. Event inputs also accept null. |
+| `requestId / traceId / scopeId` | `string` | Optional | Request and scope IDs can contain up to 256 characters. The active span takes precedence on write. An explicit `traceId` must contain 32 lowercase hexadecimal digits, at least one nonzero. Event fields also accept null. |
 | `ipAddress / userAgent` | `string` | Optional | Trusted client address of up to 256 and User-Agent of up to 4096. Event inputs also accept null. |
 | `actorSnapshot / AuditContext.actor` | `AuditActorSnapshot \| null` | Optional | Capture the actor’s identity at event time. The object requires id and can include username, displayName, and roles. |
 | `capture.options.read` | `boolean` | `false` | Mark a read. If read capture is disabled, successful reads are skipped, while failures and denials can still be recorded. |

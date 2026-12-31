@@ -6,6 +6,8 @@
 
 [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md)
 
+`serv.createApp({ tracing, … })` はリクエストごとにサーバー Span を作成します。`X-Request-Id` は個別の要求を示し、`X-Trace-Id` はログ、エラー、監査の `traceId` と一致します。
+
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み

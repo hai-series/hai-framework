@@ -10,6 +10,8 @@ Serv 将共享 HTTP 契约与处理函数装配成 Node 应用。应用可挂载
 
 宿主可在 `serv.createApp` 注入 `readiness(signal)`。`/health` 检查存活，`/ready` 合并依赖和限流存储探测，失败返回 503，连续两次成功后恢复。
 
+`serv.createApp({ tracing, … })` 为每次请求创建服务端 Span。`X-Request-Id` 标识本次请求，`X-Trace-Id` 与日志、错误和审计中的 `traceId` 一致。 [用 OpenTelemetry 追踪跨服务请求](../operations/tracing.md)
+
 <a id="module-dependencies"></a>
 
 ## 依赖

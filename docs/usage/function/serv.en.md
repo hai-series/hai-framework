@@ -10,6 +10,8 @@ Serv combines shared HTTP contracts and handlers into a Node application. The ho
 
 Pass `readiness(signal)` to `serv.createApp`. `/health` reports liveness. `/ready` combines dependency and rate limit store probes, returns 503 on failure and recovers after two successes.
 
+`serv.createApp({ tracing, … })` starts a server span per request. `X-Request-Id` identifies the request. `X-Trace-Id` matches the trace in logs, errors and audit records. [Trace requests across services with OpenTelemetry](../operations/tracing.en.md)
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

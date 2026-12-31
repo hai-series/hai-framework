@@ -22,6 +22,8 @@ Connect RelDB, then initialize Feedback from `config/_feedback.yml` with the app
 
 ## Features
 
+Server log excerpts include `traceId` and `spanId` when a span is active. `requestId` excludes the current feedback request.
+
 Use `search` in `feedback.list` and `feedback.listMine` to match the original report body. Pass `startTime` (inclusive) and `endTime` (exclusive) as Unix milliseconds for the submission time. Pages and counts use the same filters within the caller’s access scope.
 
 Retry the same request with its original UUID. Use a new UUID after edits. Retention starts at the last activity recorded by the database.

@@ -32,6 +32,8 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 ## Features
 
+`ui.notifyError` and `ToastContainer` preserve the server's 32-character lowercase hexadecimal `traceId`. Users can reveal and copy it to look up the trace.
+
 [CrudPage](../../docs/usage/function/ui.en.md#crud-filters) lets you choose the heading and actions. Use `filterControl` for individual filters, `errorDisplay="inline"` for field errors and `Drawer.footer` for fixed actions. [GuideHost](../../docs/usage/function/ui.en.md#guide) supports account progress hooks.
 
 [Design guidelines](../../docs/usage/design/README.en.md) · [Layout examples](../../docs/usage/design/layouts.en.md) · [Interaction examples](../../docs/usage/design/interactions.en.md)

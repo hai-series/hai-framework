@@ -10,6 +10,8 @@
 
 [应用开发](../getting-started/develop.md)
 
+`core.tracing` 负责 W3C 上下文传播。`core.telemetry.init()` 在 Node 中按 `_core.yml` 启用 OTLP 上报，停机时调用 `core.telemetry.close()`。 [用 OpenTelemetry 追踪跨服务请求](../operations/tracing.md)
+
 <a id="module-dependencies"></a>
 
 ## 依赖
@@ -523,7 +525,7 @@ await core.context.run({ requestId: 'request-1', userId: 'user-1' }, async () =>
   // 等待约 1 毫秒，无业务数据，随后继续使用原请求上下文。
   await core.async.delay(1)
   // 无参数读取异步请求的当前上下文，包含传入的请求和用户 ID。
-  const current = core.context.get() // 包含 requestId: 'request-1'、traceId: 'request-1'、userId: 'user-1'；其他字段为 undefined。
+  const current = core.context.get() // 包含 requestId: 'request-1'、userId: 'user-1'；其他字段为 undefined。
   // 将恢复后的请求编号写入 info 日志，无业务数据。
   core.logger.info('Request continued', { requestId: current.requestId })
   return current.requestId
@@ -615,7 +617,7 @@ core.sanitize.sanitizeText('Request failed with a known private value', ['privat
 | --- | --- | --- | --- | --- |
 | `core.error.buildHaiErrorsDef(module, errorInfo, system?)` | 生成模块的稳定错误定义 | 必填 `module`、`errorInfo`（错误名 → `业务码:HTTP状态`）。`system` 默认 `hai`，是错误码第一段。 | 按键索引的错误定义 | `const errors = core.error.buildHaiErrorsDef('orders', { NOT_FOUND: '300:404' })` |
 | `core.error.buildHaiErrorInst(def, message, cause?, suggestion?)` | 给本次失败附上消息和诊断信息 | 必填错误定义 `def` 与公开提示 `message`。可选内部 `cause` 与处理建议 `suggestion`。 | `HaiError` | `const error = core.error.buildHaiErrorInst(errors.NOT_FOUND, 'Order not found')` |
-| `core.error.toPublic(error, traceId?, locale?)` | 准备可返回浏览器的错误 | `error` 必填。`traceId` 覆盖当前关联编号，`locale` 覆盖 5xx 通用提示使用的语言。 | 删除内部诊断字段的错误 | `core.error.toPublic(error, 'req-1')` |
+| `core.error.toPublic(error, traceId?, locale?)` | 准备可返回浏览器的错误 | `error` 必填。`traceId` 在没有活动链路时提供编号，`locale` 覆盖 5xx 通用提示使用的语言。 | 删除内部诊断字段的错误 | `core.error.toPublic(error, 'req-1')` |
 | `core.error.formatMessage(error)` | 生成带追踪编号的文案 | 必填 `error`，含消息字符串及可省略的 `traceId`。 | `string` | `core.error.formatMessage(error)` |
 | `core.ok(data)`、`core.err(errorOrDef, message?, cause?, suggestion?)` | 构造成功或失败结果 | `core.ok` 传成功 `data`。`core.err` 的 `errorOrDef` 必填，可为错误定义、完整 `HaiError` 或原生错误，可传 `message`、`cause`、`suggestion`。 | `HaiResult` 的对应分支 | `core.ok({ id: 'order-1' })`、`core.err(errors.NOT_FOUND, 'Order not found')` |
 
@@ -632,10 +634,10 @@ const OrderError = core.error.buildHaiErrorsDef('orders', { NOT_FOUND: '300:404'
 const failure = core.error.buildHaiErrorInst(OrderError.NOT_FOUND, core.i18n.coreM('core_errorNotFound', { locale: 'zh-CN' }))
 // failure：上面的错误定义加上 message: '资源不存在'。
 // 将内部错误和 request-1 转成可向外返回的错误，保留稳定标识与追踪编号。
-const publicError = core.error.toPublic(failure, 'request-1')
-// publicError：保留 code/httpStatus/system/module，增加 traceId: 'request-1'；
-// message 为 '资源不存在 (traceId: request-1)'。
-const message = core.error.formatMessage(publicError) // '资源不存在 (traceId: request-1)'，编号不会重复追加。
+const publicError = core.error.toPublic(failure, '0123456789abcdef0123456789abcdef')
+// publicError：保留 code/httpStatus/system/module，增加 traceId: '0123456789abcdef0123456789abcdef'；
+// message 为 '资源不存在 (traceId: 0123456789abcdef0123456789abcdef)'。
+const message = core.error.formatMessage(publicError) // '资源不存在 (traceId: 0123456789abcdef0123456789abcdef)'，编号不会重复追加。
 // 用内部失败和已格式化提示记录订单不可用，无业务返回值。
 core.logger.warn('Order unavailable', { error: failure, publicMessage: message })
 ```
@@ -676,7 +678,7 @@ if (!failed.success)
   core.logger.warn('Calculation rejected', { code: failed.error.code })
 ```
 
-返回 HTTP 错误或显示页面提示前，应用可以调用 `core.error.toPublic(error, traceId?, locale?)`。它把服务器错误（5xx）换成当前语言的通用提示，并从可显示的错误消息中清理已知凭据。追踪编号优先取传入值，再取本次请求的 `traceId` / `requestId`，最后检查 `error.traceId`。这几处都没有编号时会生成一个。`core.error.formatMessage()` 把编号加到消息里，同一个编号只显示一次。
+返回 HTTP 错误或显示页面提示前，应用可以调用 `core.error.toPublic(error, traceId?, locale?)`。它把服务器错误（5xx）换成当前语言的通用提示，并从可显示的错误消息中清理已知凭据。追踪编号优先取当前活动链路，然后检查显式参数和错误对象里的合法编号。均缺失时生成一个新编号。`core.error.formatMessage()` 把编号加到消息里，同一个编号只显示一次。
 
 `cause` 和普通 `ext` 留给服务器诊断。HTTP 400 或 422 的表单校验错误可返回 `field` 和 `message`，让页面指出要修改的输入。应用也可以通过 `publicExt` 指定要额外返回的值，应先检查这些值是否可以让用户看到。Core 会处理其中的已知凭据字段，客户端收到这些值的位置是 `error.ext`。
 
@@ -1355,7 +1357,7 @@ for (const requestId of ['request-1', 'request-2', 'request-3']) {
 | `core.id.generate(length?)` | 生成随机 ID | 可选 ID 字符数 `length`，默认 `21`。 | `string` | `core.id.generate(8)` |
 | `core.id.short()` | 生成固定长度短 ID | 无参数 | `string` | `core.id.short()` |
 | `core.id.withPrefix(prefix, length?)` | 给随机 ID 加上业务前缀 | 必填前缀字符串 `prefix`。`length` 为前缀之后的随机字符数，默认 `21`。 | `string` | `core.id.withPrefix('order_')` |
-| `core.id.trace()` | 生成以 trace- 开头的追踪编号 | 无参数 | `string` | `core.id.trace()` |
+| `core.id.trace()` | 生成 32 位小写十六进制追踪编号 | 无参数 | `string` | `core.id.trace()` |
 | `core.id.request()` | 生成以 req- 开头的请求编号 | 无参数 | `string` | `core.id.request()` |
 | `core.id.uuid()` | 生成 UUID v4，缺安全随机源会抛错 | 无参数 | `string` | `core.id.uuid()` |
 | `core.id.isValidUUID(uuid)` | 检查 UUID v4 的格式 | 必填待校验的 UUID 字符串 `uuid`。 | `boolean` | `core.id.isValidUUID('550e8400-e29b-41d4-a716-446655440000')` |
@@ -1370,7 +1372,7 @@ import { core } from '@h-ai/core'
 core.id.generate() // 如 'V1StGXR8_Z5jdHi6B-myT'，默认 21 字符；generate(8) 返回 8 字符。
 const shortId = core.id.short() // 如 'V1StGXR8_Z'，10 字符。
 core.id.withPrefix('order_') // 如 'order_V1StGXR8_Z5jdHi6B-myT'，前缀后接 21 字符。
-core.id.trace() // 如 'trace-V1StGXR8_Z5jdHi6B-myT'。
+core.id.trace() // 如 '0123456789abcdef0123456789abcdef'。
 core.id.request() // 如 'req-V1StGXR8_Z5jdHi6B-myT'。
 const uuid = core.id.uuid() // 如 '550e8400-e29b-41d4-a716-446655440000'，UUID v4。
 core.id.isValidUUID(uuid) // true。

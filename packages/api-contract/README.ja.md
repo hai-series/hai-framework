@@ -22,6 +22,8 @@ pnpm add @h-ai/api-contract zod@^4
 
 ## 機能
 
+Serv と Kit は `HttpContractContext` に `traceId` と `requestId` を設定します。公開エラーの `traceId` は省略できます。指定する場合は 32 桁の小文字の 16 進数で、全桁がゼロの値は使えません。`requestId` は HTTP リクエストごとに使います。
+
 `FeedbackListInputSchema` は `search` と Unix ミリ秒の `startTime`、`endTime` を受け付けます。両方を指定するときは開始を終了より前にします。
 
 | 操作                       | 入口                               | 詳細                                                                   |

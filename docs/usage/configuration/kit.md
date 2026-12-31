@@ -6,6 +6,8 @@
 
 [订单运营台教程](../getting-started/create.md)
 
+`kit.createHandle` 把 `requestId` 和 `traceId` 分别写入 `event.locals`。`kit.client.create` 在同源请求中注入子 Span 的 `traceparent`。两端可配置 `tracing`。
+
 <a id="configuration-entry"></a>
 
 ## 配置入口

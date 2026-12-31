@@ -29,14 +29,15 @@ describe('datapipe 生成路由', () => {
     const response = await post(body)
 
     expect(response.status).toBe(400)
-    expect(response.headers.get('X-Trace-Id')).toBe(requestId)
+    const traceId = response.headers.get('X-Trace-Id')
+    expect(traceId).toMatch(/^[a-f0-9]{32}$/)
     expect(await response.json()).toMatchObject({
       success: false,
       requestId,
       error: {
         code: HaiCommonError.INVALID_REQUEST.code,
         message: expect.stringContaining('content is required'),
-        traceId: requestId,
+        traceId,
       },
     })
   })
@@ -85,7 +86,8 @@ describe('datapipe 生成路由', () => {
       const body = await response.json()
 
       expect(response.status).toBe(status)
-      expect(response.headers.get('X-Trace-Id')).toBe(requestId)
+      const traceId = response.headers.get('X-Trace-Id')
+      expect(traceId).toMatch(/^[a-f0-9]{32}$/)
       expect(body).toMatchObject({
         success: false,
         requestId,
@@ -93,7 +95,7 @@ describe('datapipe 生成路由', () => {
           code: definition.code,
           httpStatus: status,
           message: expect.stringContaining(publicMessage),
-          traceId: requestId,
+          traceId,
         },
       })
       expect(JSON.stringify(body)).not.toContain(internalDetails)

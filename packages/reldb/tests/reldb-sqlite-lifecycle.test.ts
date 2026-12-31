@@ -308,7 +308,7 @@ describe('sQLite resource ownership', { concurrent: false }, () => {
       const tx = begun.data
       const inserted = await tx.execute('INSERT INTO child (pid) VALUES (?)', [1])
       const queued = reldb.sql.get('SELECT pid FROM child')
-      const committed = await core.context.run({ requestId: 'sqlite-cleanup' }, () => tx.commit())
+      const committed = await core.context.run({ requestId: 'sqlite-cleanup', traceId: '0123456789abcdef0123456789abcdef' }, () => tx.commit())
       expect(inserted.success).toBe(true)
       expect(committed).toMatchObject({
         success: false,
@@ -331,7 +331,7 @@ describe('sQLite resource ownership', { concurrent: false }, () => {
       expect(records).toMatchObject([
         {
           level: 'error',
-          traceId: 'sqlite-cleanup',
+          traceId: '0123456789abcdef0123456789abcdef',
           errorCode: HaiReldbError.TRANSACTION_FAILED.code,
         },
       ])

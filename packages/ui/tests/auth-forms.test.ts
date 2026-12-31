@@ -137,7 +137,7 @@ describe('authentication form extensions and agreements', () => {
             code: 'hai:iam:002',
             message: 'Private provider detail',
             httpStatus: 401,
-            traceId: 'oauth-start',
+            traceId: '0123456789abcdef0123456789abcdef',
           }),
           loginWithOAuth2: action,
           register: action,
@@ -154,7 +154,7 @@ describe('authentication form extensions and agreements', () => {
       button.click()
       await vi.waitFor(() => expect(ui.toast.items).toHaveLength(1))
       expect(ui.toast.items[0].message).toContain('用户名或密码不正确')
-      expect(ui.toast.items[0].traceId).toBe('oauth-start')
+      expect(ui.toast.items[0].traceId).toBe('0123456789abcdef0123456789abcdef')
       expect(button.disabled).toBe(false)
       expect(onauthenticated).not.toHaveBeenCalled()
     }
@@ -173,13 +173,13 @@ describe('authentication form extensions and agreements', () => {
         code: 'hai:iam:034',
         message: 'Private policy detail',
         httpStatus: 400,
-        traceId: 'renew-same',
+        traceId: '0323456789abcdef0123456789abcdef',
       }))
       .mockResolvedValueOnce(core.err({
         code: 'hai:iam:002',
         message: 'Original password wrong',
         httpStatus: 401,
-        traceId: 'renew-credentials',
+        traceId: '0223456789abcdef0123456789abcdef',
       }))
     const onauthenticated = vi.fn()
     const component = mount(AuthPanel, {
@@ -218,7 +218,7 @@ describe('authentication form extensions and agreements', () => {
       input('#confirm-password', 'InitialPassword123!')
       target.querySelector('form')!.requestSubmit()
       await vi.waitFor(() => expect(ui.toast.items.some(item => item.message.includes('新密码不能与当前密码相同'))).toBe(true))
-      expect(ui.toast.items.at(-1)?.traceId).toBe('renew-same')
+      expect(ui.toast.items.at(-1)?.traceId).toBe('0323456789abcdef0123456789abcdef')
       expect(target.querySelector('.alert-error')).toBeNull()
       expect(target.textContent).not.toContain('Private')
       expect(onauthenticated).not.toHaveBeenCalled()

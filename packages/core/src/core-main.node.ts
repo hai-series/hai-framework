@@ -5,13 +5,15 @@
  * @module core-main.node
  */
 
-import type { CoreOptions, NodeCoreFunctions } from './core-types.js'
+import type { CoreConfig, CoreOptions, NodeCoreFunctions } from './core-types.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createCore } from './core-main.js'
 import { access } from './functions/core-function-access.node.js'
 import { config, loadStartupConfig } from './functions/core-function-config.node.js'
 import { installRequestContext } from './functions/core-function-context.js'
 import { logger } from './functions/core-function-logger.node.js'
+import { ensureContextManager, telemetry } from './functions/core-function-telemetry.node.js'
+import { configureTracing } from './functions/core-function-tracing.js'
 import { worker } from './functions/core-function-worker.node.js'
 import { installRequestLocales } from './i18n/core-i18n-utils.js'
 import { constantTimeEqual } from './utils/core-util-string.node.js'
@@ -19,6 +21,7 @@ import { constantTimeEqual } from './utils/core-util-string.node.js'
 // 请求语言跨 await 保持隔离，避免并行 SSR 修改另一个请求的默认语言。
 installRequestLocales(new AsyncLocalStorage())
 installRequestContext(new AsyncLocalStorage())
+configureTracing(undefined, ensureContextManager)
 
 // ─── Core 实例 ───
 
@@ -45,6 +48,7 @@ function createNodeCore(): NodeCoreFunctions {
     ...baseCore,
     /** Node 专属的可信地址、策略文件读取与已编译访问检查。 */
     access,
+    telemetry,
     worker,
     string: {
       ...baseCore.string,
@@ -98,6 +102,7 @@ function initCore(options: CoreOptions = {}): void {
     logger.configure(options.logging)
   }
   loadStartupConfig(options, logger)
+  configureTracing(config.get<CoreConfig>('core')?.tracing, ensureContextManager)
 
   const duration = Date.now() - startTime
   logger.info(`[core] Initialized (${duration}ms)`)

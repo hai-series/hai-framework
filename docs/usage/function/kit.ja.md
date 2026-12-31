@@ -8,6 +8,8 @@
 
 [注文運用コンソールのチュートリアル](../getting-started/kit.ja.md)
 
+`kit.createHandle` は `event.locals` に `requestId` と `traceId` を別々に設定します。`kit.client.create` は同一オリジンの要求に子 Span の `traceparent` を注入します。両方で `tracing` を設定できます。 [OpenTelemetry でサービス間の要求を追跡する](../operations/tracing.ja.md)
+
 <a id="module-dependencies"></a>
 
 ## 依存関係

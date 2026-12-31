@@ -60,10 +60,10 @@ describe('core.id', () => {
     expect(id.length).toBe(2 + 10)
   })
 
-  it('trace/request 应该包含固定前缀且后缀唯一', () => {
+  it('链路 ID 使用 32 位小写十六进制，请求 ID 单独使用 req- 前缀', () => {
     const traceId = core.id.trace()
-    expect(traceId.startsWith('trace-')).toBe(true)
-    expect(traceId.length).toBeGreaterThan(6)
+    expect(traceId).toMatch(/^[a-f0-9]{32}$/)
+    expect(traceId).not.toBe('0'.repeat(32))
 
     const reqId = core.id.request()
     expect(reqId.startsWith('req-')).toBe(true)

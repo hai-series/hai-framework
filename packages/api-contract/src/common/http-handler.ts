@@ -11,6 +11,8 @@ import type { HttpSession, Logger, RequestAccessCheck } from '@h-ai/core'
  */
 export interface HttpContractContext {
   readonly requestId: string
+  /** 当前 W3C 链路 ID。 */
+  readonly traceId?: string
   readonly locale?: string
   readonly ip?: string
   readonly userAgent?: string

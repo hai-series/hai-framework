@@ -32,6 +32,8 @@ pnpm add @h-ai/ui
 
 ## 功能说明
 
+`ui.notifyError` 与 `ToastContainer` 保留服务端的 32 位小写十六进制 `traceId`，用户可展开并复制它来查询整条链路。
+
 用 [CrudPage](../../docs/usage/function/ui.md#crud-filters) 控制标题、说明和操作。用 `filterControl` 定制单个筛选项，`errorDisplay="inline"` 把校验提示放在字段旁，`Drawer.footer` 固定保存按钮。[GuideHost](../../docs/usage/function/ui.md#guide) 可按账号加载和回写导览进度。
 
 [设计规范](../../docs/usage/design/README.md) · [布局实例](../../docs/usage/design/layouts.md) · [交互实例](../../docs/usage/design/interactions.md)

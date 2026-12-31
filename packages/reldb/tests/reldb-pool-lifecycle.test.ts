@@ -137,7 +137,7 @@ describe.each(['postgresql', 'mysql'] as const)('%s pool lifecycle', (backend) =
       else {
         const records: unknown[] = []
         const stop = core.logger.observe(record => records.push(record))
-        const result = await core.context.run({ requestId: 'pool-tx-probe' }, async () => {
+        const result = await core.context.run({ requestId: 'pool-tx-probe', traceId: '0123456789abcdef0123456789abcdef' }, async () => {
           try {
             return operation === 'batch'
               ? await reldb.sql.batch(rollback
@@ -157,15 +157,15 @@ describe.each(['postgresql', 'mysql'] as const)('%s pool lifecycle', (backend) =
           expect(result).toMatchObject({
             error: {
               code: HaiReldbError.QUERY_FAILED.code,
-              traceId: 'pool-tx-probe',
+              traceId: '0123456789abcdef0123456789abcdef',
               ext: {
-                cleanupError: { code: HaiReldbError.TRANSACTION_FAILED.code, traceId: 'pool-tx-probe' },
+                cleanupError: { code: HaiReldbError.TRANSACTION_FAILED.code, traceId: '0123456789abcdef0123456789abcdef' },
               },
             },
           })
           expect(records).toContainEqual(expect.objectContaining({
             level: 'error',
-            context: expect.objectContaining({ traceId: 'pool-tx-probe', errorCode: HaiReldbError.TRANSACTION_FAILED.code }),
+            context: expect.objectContaining({ traceId: '0123456789abcdef0123456789abcdef', errorCode: HaiReldbError.TRANSACTION_FAILED.code }),
           }))
           expect(JSON.stringify([records, result])).not.toContain('injected transaction command failure')
         }

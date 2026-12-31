@@ -64,12 +64,12 @@ describe('authentication error localization', () => {
       code,
       message,
       httpStatus: 400,
-      traceId: 'clock-login',
+      traceId: '0123456789abcdef0123456789abcdef',
       cause: { transportCode: 'hai:crypto:071' },
     })
     const id = ui.toast.error(formatted)
     try {
-      expect(ui.toast.items.find(item => item.id === id)).toMatchObject({ message, traceId: 'clock-login' })
+      expect(ui.toast.items.find(item => item.id === id)).toMatchObject({ message, traceId: '0123456789abcdef0123456789abcdef' })
     }
     finally {
       ui.toast.remove(id)
@@ -79,6 +79,6 @@ describe('authentication error localization', () => {
 
   it('重新本地化认证错误后仍在末尾保留 traceId', () => {
     setUILocale('en-US')
-    expect(ui.authErrorMessage({ code: 'hai:iam:002', message: '密码错误', traceId: 'req-login' })).toBe('Username or password is incorrect, or the account is unavailable. (traceId: req-login)')
+    expect(ui.authErrorMessage({ code: 'hai:iam:002', message: '密码错误', traceId: '0223456789abcdef0123456789abcdef' })).toBe('Username or password is incorrect, or the account is unavailable. (traceId: 0223456789abcdef0123456789abcdef)')
   })
 })

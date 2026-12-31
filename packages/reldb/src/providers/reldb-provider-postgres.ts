@@ -114,7 +114,7 @@ export function createPostgresProvider(): ReldbProvider {
       disconnected = true
       logger.warn('PostgreSQL borrowed connection lost', {
         errorCode: HaiReldbError.TRANSACTION_FAILED.code,
-        traceId: core.context.get().traceId ?? core.context.get().requestId ?? core.id.uuid(),
+        traceId: core.context.get().traceId ?? core.tracing.createTraceId(),
       })
     }
     client.on('error', onDisconnect)

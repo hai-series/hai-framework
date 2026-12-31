@@ -171,7 +171,7 @@ describe('auth-store', () => {
         code: 'hai:iam:002',
         message: 'Private account field',
         httpStatus: 401,
-        traceId: 'desktop-auth',
+        traceId: '3123456789abcdef0123456789abcdef',
       },
     })
     const store = await import('../src/lib/auth-store.svelte.js')
@@ -180,19 +180,19 @@ describe('auth-store', () => {
       : store.register({ username: 'alice', password: 'example' })
     const credentials = await authenticate()
     expect(credentials).toMatch(/用户名或密码不正确|Username or password is incorrect/)
-    expect(credentials).toContain('traceId: desktop-auth')
+    expect(credentials).toContain('traceId: 3123456789abcdef0123456789abcdef')
     action.mockResolvedValueOnce({
       success: false,
       error: {
         code: 'app:unknown',
         message: 'Private database detail',
         httpStatus: 500,
-        traceId: 'desktop-internal',
+        traceId: '4123456789abcdef0123456789abcdef',
       },
     })
     const unknown = await authenticate()
     expect(unknown).not.toContain('Private')
-    expect(unknown).toContain('traceId: desktop-internal')
+    expect(unknown).toContain('traceId: 4123456789abcdef0123456789abcdef')
     expect(setTokens).not.toHaveBeenCalled()
   })
 

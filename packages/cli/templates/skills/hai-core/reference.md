@@ -2,6 +2,10 @@
 
 > `@h-ai/core` 是 hai-framework 的基础模块，提供配置管理、结构化日志、国际化、HaiResult 错误模型、Zod 校验错误本地化与模块生命周期工具。所有其他模块均依赖 core。
 
+`core.tracing` 负责 W3C 上下文传播。`core.telemetry.init()` 在 Node 中按 `_core.yml` 启用 OTLP 上报，停机时调用 `core.telemetry.close()`。
+
+网关编号用 `tracing.traceHeader`。只为非敏感字段配置 `propagateHeaders`、`allowedValues` 和 `spanAttribute`。自定义 HTTP 调用在 `core.tracing.withSpan` 内用 `core.tracing.injectTraceHeaders(headers)` 注入子 Span。不能把 `requestId`、会话或上游编号写成 `traceId`。上报使用标准 `OTEL_EXPORTER_OTLP_ENDPOINT` 或完整 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`，凭据仅放服务端环境。
+
 ## 运行环境
 
 **Node.js + 浏览器双端可用。** 构建工具自动选择正确入口（`package.json` exports 条件导出）。
@@ -325,7 +329,7 @@ if (!result.success) {
 | `generate`     | `(size?: number) => string`             | nanoid（默认 21 字符）        |
 | `short`        | `() => string`                          | 10 字符短 ID                  |
 | `withPrefix`   | `(prefix: string, length?: number) => string` | 带前缀的 nanoid               |
-| `trace`        | `() => string`                          | `trace-` 前缀 ID              |
+| `trace`        | `() => string`                          | 32 位小写十六进制 ID              |
 | `request`      | `() => string`                          | `req-` 前缀 ID                |
 | `uuid`         | `() => string`                          | UUID v4                       |
 | `isValidUUID`  | `(value: string) => boolean`            | 校验 UUID 格式                |
@@ -335,7 +339,7 @@ if (!result.success) {
 const id = core.id.generate()          // 'V1StGXR_Z5j3eK4uA9b8c'
 const shortId = core.id.short()        // 10 字符
 const prefixed = core.id.withPrefix('order_') // 'order_V1StGXR...'
-const traceId = core.id.trace()        // 'trace-V1StGXR...'
+const traceId = core.id.trace()        // '0123456789abcdef0123456789abcdef'
 const reqId = core.id.request()        // 'req-V1StGXR...'
 const uuid = core.id.uuid()            // UUID v4
 

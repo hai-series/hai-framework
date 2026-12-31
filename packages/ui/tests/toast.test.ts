@@ -42,8 +42,8 @@ describe('toastState', () => {
     toast.add({ message: `${' '.repeat(262144)}操作失败`, duration: 0 })
     expect(toast.items[0].message).toBe('操作失败')
     expect(performance.now() - start).toBeLessThan(1000)
-    toast.add({ message: '失败 (traceId: first) \t(traceId: second)；请重试', duration: 0 })
-    expect(toast.items[1]).toMatchObject({ message: '失败；请重试', traceId: 'first' })
+    toast.add({ message: '失败 (traceId: 0123456789abcdef0123456789abcdef) \t(traceId: 0723456789abcdef0123456789abcdef)；请重试', duration: 0 })
+    expect(toast.items[1]).toMatchObject({ message: '失败；请重试', traceId: '0123456789abcdef0123456789abcdef' })
   })
 
   it('应该移除 Toast', () => {
@@ -153,12 +153,12 @@ describe('toastState', () => {
 
   it('兼容已有格式且保留恢复建议，显式编号优先且拒绝非法编号', () => {
     toast.add({
-      message: '提交失败 (traceId: request-1)；请稍后重试',
-      traceId: 'request-2',
+      message: '提交失败 (traceId: 0323456789abcdef0123456789abcdef)；请稍后重试',
+      traceId: '0423456789abcdef0123456789abcdef',
       variant: 'warning',
       duration: 0,
     })
-    expect(toast.items[0]).toMatchObject({ message: '提交失败；请稍后重试', traceId: 'request-2' })
+    expect(toast.items[0]).toMatchObject({ message: '提交失败；请稍后重试', traceId: '0423456789abcdef0123456789abcdef' })
     toast.add({ message: '请求失败', traceId: '<script>private</script>' })
     expect(toast.items[1].traceId).toBeUndefined()
   })
@@ -228,10 +228,10 @@ describe('toast notify helpers', () => {
       code: 'hai:feedback:004',
       message: '反馈已更新，请刷新后重试',
       httpStatus: 409,
-      traceId: 'request-feedback-1',
+      traceId: '0623456789abcdef0123456789abcdef',
     }
     mod.notifyError(new Error('Feedback callback failed', { cause }), '操作失败')
-    expect(mod.toast.items[0]).toMatchObject({ message: '反馈已更新，请刷新后重试', traceId: 'request-feedback-1' })
+    expect(mod.toast.items[0]).toMatchObject({ message: '反馈已更新，请刷新后重试', traceId: '0623456789abcdef0123456789abcdef' })
   })
 
   it('服务端错误用 debug 关联，浏览器本地异常保留 error 诊断', async () => {
@@ -243,11 +243,11 @@ describe('toast notify helpers', () => {
         code: 'app:failed',
         message: 'Private server detail',
         httpStatus: 500,
-        traceId: 'server-trace',
+        traceId: '0823456789abcdef0123456789abcdef',
       })
       expect(error).not.toHaveBeenCalled()
-      expect(debug).toHaveBeenCalledWith('User operation failed', { errorCode: 'app:failed', status: 500, traceId: 'server-trace' })
-      expect(mod.toast.items[0].traceId).toBe('server-trace')
+      expect(debug).toHaveBeenCalledWith('User operation failed', { errorCode: 'app:failed', status: 500, traceId: '0823456789abcdef0123456789abcdef' })
+      expect(mod.toast.items[0].traceId).toBe('0823456789abcdef0123456789abcdef')
       const local = new Error('Local error')
       mod.notifyError(local)
       expect(error).toHaveBeenCalledWith('User operation failed', expect.objectContaining({ error: local }))
@@ -264,11 +264,11 @@ describe('toast notify helpers', () => {
         code: 'app:db',
         message: 'SQL private statement',
         httpStatus: 500,
-        traceId: 'request-db-1',
+        traceId: '0523456789abcdef0123456789abcdef',
       },
     }), '操作失败')
     expect(mod.toast.items[0].message).not.toContain('SQL')
-    expect(mod.toast.items[0].traceId).toBe('request-db-1')
+    expect(mod.toast.items[0].traceId).toBe('0523456789abcdef0123456789abcdef')
     const circular = new Error('Private detail')
     circular.cause = circular
     const message = mod.errorMessage(circular, '请联系管理员')
@@ -281,13 +281,13 @@ describe('toast notify helpers', () => {
   })
 
   it('异常即使携带 traceId 仍隐藏原文，只保留关联编号', () => {
-    mod.notifyError(new Error('SQL private details (traceId: req-api)'), '保存失败')
-    expect(mod.toast.items[0]).toMatchObject({ message: '保存失败', traceId: 'req-api' })
+    mod.notifyError(new Error('SQL private details (traceId: 0223456789abcdef0123456789abcdef)'), '保存失败')
+    expect(mod.toast.items[0]).toMatchObject({ message: '保存失败', traceId: '0223456789abcdef0123456789abcdef' })
   })
 
   it('安全的本地化字符串保留 traceId 且不重复追加', () => {
-    mod.notifyError('请求失败 (traceId: req-api)', '兜底')
-    expect(mod.toast.items[0]).toMatchObject({ message: '请求失败', traceId: 'req-api' })
+    mod.notifyError('请求失败 (traceId: 0223456789abcdef0123456789abcdef)', '兜底')
+    expect(mod.toast.items[0]).toMatchObject({ message: '请求失败', traceId: '0223456789abcdef0123456789abcdef' })
   })
 
   it('notifyInfo 与 notifyWarning 变体正确', () => {

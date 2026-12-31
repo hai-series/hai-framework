@@ -4,6 +4,8 @@
 
 内存 KV 在到期时间点即失效。整数计数器拒绝 null/boolean/array、非整数增量和安全整数溢出，失败不修改原值；Hash 的 `__proto__` / `constructor` 名称按普通字段保留。
 
+Redis 错误诊断从活动 Span 关联 `traceId`。没有链路时省略此字段，`requestId` 只用于定位请求。
+
 ## 运行环境
 
 > ⚠️ **服务端模块（Node.js only）。** 浏览器通过服务端接口使用依赖缓存的功能，例如 IAM 会话。

@@ -306,7 +306,8 @@ describe('createKitClient - 传输加密', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     const [url, init] = fetchSpy.mock.calls[0]!
-    expect(url).toBe('/api/upload')
+    expect(String(url)).toBe('http://localhost/api/upload')
+    expect(init.mode).toBe('same-origin')
     expect(init.body).toBe(formData)
 
     const headers = new Headers(init.headers)
@@ -368,7 +369,8 @@ describe('createKitClient - 传输加密', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     const [url, init] = fetchSpy.mock.calls[0]!
-    expect(url).toBe('/api/public/health')
+    expect(String(url)).toBe('http://localhost/api/public/health')
+    expect(init.mode).toBe('same-origin')
 
     const headers = new Headers(init.headers)
     expect(headers.has(crypto.transport.protocol.CLIENT_ID_HEADER)).toBe(false)

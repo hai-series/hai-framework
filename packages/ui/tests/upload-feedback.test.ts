@@ -21,7 +21,7 @@ it.each(['avatar', 'image', 'file'])('%s 上传失败统一 Toast，隐藏原始
   URL.revokeObjectURL = vi.fn()
   const target = document.body.appendChild(document.createElement('div'))
   const uploadHandler = vi.fn(async () => {
-    throw new Error('Private storage details (traceId: upload-request)')
+    throw new Error('Private storage details (traceId: 0223456789abcdef0123456789abcdef)')
   })
   const onerror = vi.fn()
   const props = { uploadHandler, onerror }
@@ -39,10 +39,10 @@ it.each(['avatar', 'image', 'file'])('%s 上传失败统一 Toast，隐藏原始
       configurable: true,
     })
     input.dispatchEvent(new Event('change', { bubbles: true }))
-    await vi.waitFor(() => expect(ui.toast.items.at(-1)).toMatchObject({ message: '上传失败', traceId: 'upload-request' }))
+    await vi.waitFor(() => expect(ui.toast.items.at(-1)).toMatchObject({ message: '上传失败', traceId: '0223456789abcdef0123456789abcdef' }))
     expect(ui.toast.items).toHaveLength(1)
     expect(target.textContent).not.toContain('Private storage')
-    expect(onerror).toHaveBeenCalledWith('上传失败 (traceId: upload-request)')
+    expect(onerror).toHaveBeenCalledWith('上传失败 (traceId: 0223456789abcdef0123456789abcdef)')
     expect(input.disabled).toBe(false)
     ui.toast.clear()
     if (kind === 'file')
@@ -239,7 +239,7 @@ it('完成回调抛错时保留上传结果，提示业务处理失败但不允�
   const uploadHandler = vi.fn(async () => ({ url: '/done' }))
   const onerror = vi.fn()
   const onupload = vi.fn(() => {
-    throw new Error('Private callback details (traceId: callback-request)')
+    throw new Error('Private callback details (traceId: 0123456789abcdef0123456789abcdef)')
   })
   const component = mount(FileUpload, {
     target,
@@ -251,7 +251,7 @@ it('完成回调抛错时保留上传结果，提示业务处理失败但不允�
     ])
     await vi.waitFor(() => expect(onerror).toHaveBeenCalledOnce())
     flushSync()
-    expect(onerror).toHaveBeenCalledWith('文件已上传，后续处理失败 (traceId: callback-request)')
+    expect(onerror).toHaveBeenCalledWith('文件已上传，后续处理失败 (traceId: 0123456789abcdef0123456789abcdef)')
     expect(onupload).toHaveBeenCalledWith(expect.objectContaining({ response: '/done', state: 'success' }))
     expect(target.querySelector(`[aria-label="${uiM('file_upload_retry')}"]`)).toBeNull()
     await component.upload()

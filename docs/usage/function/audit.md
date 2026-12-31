@@ -8,6 +8,8 @@
 
 在服务端记录操作人、动作、结果和请求编号。可按条件查询、统计、清理或归档记录，也可在事件达到阈值时发送告警。
 
+HTTP 审计中的 `requestId` 标识单次请求。跨服务检索使用 `traceId`，它来自当前 OpenTelemetry Span。
+
 <a id="module-dependencies"></a>
 
 ## 依赖
@@ -134,7 +136,7 @@ finally {
 | `category` | `'system' \| 'business' \| null` | 可省略 | 事件类别。AuditContext 也可为当前操作提供默认分类。 |
 | `outcome` | `'success' \| 'failure' \| 'denied' \| null` | 可省略 | 记录业务操作的结果。 |
 | `severity` | `'info' \| 'warning' \| 'error' \| 'critical' \| null` | 可省略 | 标记事件等级。 |
-| `requestId / traceId / scopeId` | `string` | 可省略 | 在事件或上下文提供可信请求、链路和业务范围标识，长度最多 256。事件输入也接受 null。 |
+| `requestId / traceId / scopeId` | `string` | 可省略 | 事件中的请求编号和业务范围标识最长 256 字符。写入时优先使用当前 Span。显式传入的 `traceId` 必须是 32 位小写十六进制数且不能全零。事件字段也接受 null。 |
 | `ipAddress / userAgent` | `string` | 可省略 | 可信客户端地址长度最多 256，User-Agent 最多 4096。事件输入也接受 null。 |
 | `actorSnapshot / AuditContext.actor` | `AuditActorSnapshot \| null` | 可省略 | 记录当时身份。对象必须包含 id，可附 username、displayName、roles。 |
 | `capture.options.read` | `boolean` | `false` | 标记读取操作。配置不采集读取时，成功读取会跳过，而失败和拒绝可继续记录。 |

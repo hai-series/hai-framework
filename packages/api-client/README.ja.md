@@ -24,6 +24,8 @@ pnpm add @h-ai/api-client
 
 ## 機能
 
+送信時に子 Span の `traceparent` を設定します。`tracing.propagateHeaders` で関連ヘッダーを限定します。`ApiRequestRecord` は `requestId` と `traceId` を分けて記録します。 トークン更新、再試行、SSE の再接続ごとに新しいリクエスト ID と Span を作成します。再試行後の記録の `requestId` は最後のリクエストを指します。
+
 呼び出し側の中断は `CANCELLED`、期限超過は `TIMEOUT` です。監視側は `errorCode` で判別できます。
 
 | 操作                                   | 入口                          | 詳細                                                                  |

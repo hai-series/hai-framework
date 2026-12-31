@@ -1,17 +1,18 @@
+import type { Handle } from '@sveltejs/kit/hooks'
 /**
  * =============================================================================
  * framework-website - Server Hooks
  * =============================================================================
  */
 
-import type { Handle } from '@sveltejs/kit/hooks'
+import process from 'node:process'
 import { resolve } from '$app/paths'
 import { core } from '@h-ai/core'
 import { kit, KitConfigSchema } from '@h-ai/kit'
 import { docLocaleStrategy, siteLocale } from '#lib/doc-links.js'
 import { defineCustomServerStrategy } from '#lib/paraglide/runtime.js'
 import { paraglideMiddleware } from '#lib/paraglide/server.js'
-import { initApp } from '#lib/server/init.js'
+import { closeApp, initApp } from '#lib/server/init.js'
 
 // =============================================================================
 // 应用初始化
@@ -113,3 +114,7 @@ export const handle = kit.sequence(
   i18nHandle,
   haiHandle,
 )
+
+process.once('sveltekit:shutdown', () => {
+  void closeApp().catch(() => core.logger.error('Application shutdown failed'))
+})

@@ -383,11 +383,12 @@ describe.skipIf(!enabled)('generated route runtime gates', () => {
       body: JSON.stringify({ content: '  ' }),
     })
     expect(rejected.status).toBe(400)
-    expect(rejected.headers.get('x-trace-id')).toBe(requestId)
+    const traceId = rejected.headers.get('x-trace-id')
+    expect(traceId).toMatch(/^[a-f0-9]{32}$/)
     expect(await rejected.json()).toMatchObject({
       success: false,
       requestId,
-      error: { code: HaiCommonError.INVALID_REQUEST.code, traceId: requestId },
+      error: { code: HaiCommonError.INVALID_REQUEST.code, traceId },
     })
   }, 180_000)
 

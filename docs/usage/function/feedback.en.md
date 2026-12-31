@@ -10,6 +10,8 @@
 
 Use Feedback to store the original report and its thread. Set up the service, then use the [workflow](#feedback-workflow) to verify submission and processing.
 
+Server log excerpts include `traceId` and `spanId` when a span is active. `requestId` excludes the current feedback request.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

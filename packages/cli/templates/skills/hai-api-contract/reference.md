@@ -2,6 +2,8 @@
 
 `@h-ai/api-contract` 定义 HTTP 操作的路径、方法及 Zod 输入输出。应用使用同一份定义装配服务或创建客户端。
 
+Serv 和 Kit 在 `HttpContractContext` 中提供 `traceId` 和 `requestId`。公共错误的 `traceId` 可省略，填写时必须是 32 位小写十六进制数且不能全为零。一次 HTTP 请求的 `requestId` 不能替代它。
+
 ## 运行环境
 
 服务端、浏览器和测试可从 `@h-ai/api-contract` 导入契约和 Schema。只消费内置契约时安装此包即可。应用使用 `z` 声明自己的输入输出时，在共享契约包同时安装 `zod` v4。契约在导入时构造，无需调用 `init` 或 `close`。

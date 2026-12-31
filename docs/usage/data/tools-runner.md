@@ -117,9 +117,9 @@ Tools Runner 不建自己的表，也没有自己的缓存键。它把每次工�
     "type": "tool-error",
     "error": {
       "code": "hai:tools:024",
-      "message": "Tool execution is not authorized (traceId: demo-sum-42)",
+      "message": "Tool execution is not authorized (traceId: 4bf92f3577b34da6a3ce929d0e0e4736)",
       "httpStatus": 403,
-      "traceId": "demo-sum-42"
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
     }
   },
   "createdAt": 1767225600000

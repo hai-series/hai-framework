@@ -13,7 +13,7 @@ describe('非 2xx HTTP 失败包络', () => {
       baseUrl: 'https://service.test',
       fetch: async () => Response.json({
         success: false,
-        error: { code: 'app:retry', message: '请刷新后重试', traceId: 'server-request-1' },
+        error: { code: 'app:retry', message: '请刷新后重试', traceId: '0123456789abcdef0123456789abcdef' },
       }, { status }),
     })).success).toBe(true)
     try {
@@ -23,8 +23,8 @@ describe('非 2xx HTTP 失败包络', () => {
         error: {
           code: 'app:retry',
           httpStatus: status,
-          traceId: 'server-request-1',
-          message: '请刷新后重试 (traceId: server-request-1)',
+          traceId: '0123456789abcdef0123456789abcdef',
+          message: '请刷新后重试 (traceId: 0123456789abcdef0123456789abcdef)',
         },
       })
     }
@@ -42,7 +42,7 @@ describe('非 2xx HTTP 失败包络', () => {
           httpStatus: 400,
           message: 'PRIVATE_DATABASE_DIAGNOSTIC',
           cause: { sql: 'PRIVATE_SQL' },
-          traceId: 'server-request-2',
+          traceId: '0223456789abcdef0123456789abcdef',
         },
       }, { status: 500 }),
     })).success).toBe(true)
@@ -50,7 +50,7 @@ describe('非 2xx HTTP 失败包络', () => {
       const result = await client.save()
       expect(result).toMatchObject({
         success: false,
-        error: { code: 'app:database', httpStatus: 500, traceId: 'server-request-2' },
+        error: { code: 'app:database', httpStatus: 500, traceId: '0223456789abcdef0123456789abcdef' },
       })
       expect(JSON.stringify(result)).not.toContain('PRIVATE_')
     }

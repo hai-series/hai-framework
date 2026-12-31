@@ -115,7 +115,7 @@ export function createTransportMiddleware(
         return Response.json(core.err({
           ...HaiCommonError.VALIDATION_ERROR,
           message: servM('serv_transportPlaintextRequired'),
-          traceId: core.context.get().traceId ?? core.context.get().requestId,
+          traceId: core.context.get().traceId,
         }), { status: 400 })
       }
       return next()

@@ -6,6 +6,25 @@
 
 <a id="core-配置"></a>
 
+`core.tracing` 负责 W3C 上下文传播。`core.telemetry.init()` 在 Node 中按 `_core.yml` 启用 OTLP 上报，停机时调用 `core.telemetry.close()`。 [用 OpenTelemetry 追踪跨服务请求](../operations/tracing.md)
+
+```yaml
+tracing:
+  traceHeader: X-Correlation-Id
+  compatTraceHeaders: [X-Gateway-Id]
+  propagateHeaders:
+    - header: X-Region
+      aliases: [X-Area]
+      maxLength: 16
+      allowedValues: [east, west]
+      spanAttribute: app.region
+telemetry:
+  enabled: true
+  serviceName: orders
+  protocol: http/protobuf
+  sampleRatio: 0.1
+```
+
 <a id="configuration-entry"></a>
 
 ## 配置入口

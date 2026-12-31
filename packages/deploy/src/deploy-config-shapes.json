@@ -60,6 +60,117 @@
           }
         }
       },
+      "tracing": {
+        "description": "HTTP 链路与受控关联头规则",
+        "type": "object",
+        "properties": {
+          "traceHeader": {
+            "description": "网关关联号的主头名，独立于 W3C 链路编号",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "compatTraceHeaders": {
+            "description": "主头缺失时按顺序读取的别名",
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}$",
+              "description": "可回退读取的关联头名"
+            }
+          },
+          "propagateHeaders": {
+            "description": "允许传给下游的非敏感关联字段",
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                  "description": "规范输出头名"
+                },
+                "aliases": {
+                  "description": "入站时可读取的别名",
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                    "description": "可回退读取的关联头名"
+                  }
+                },
+                "allowedValues": {
+                  "description": "仅接受列出的关联值",
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[\\x21-\\x2B\\x2D-\\x7E]{1,128}$",
+                    "description": "允许的单个非敏感值"
+                  }
+                },
+                "maxLength": {
+                  "description": "关联字段的最大长度，默认 128",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 128
+                },
+                "spanAttribute": {
+                  "description": "可选的非敏感 Span 属性名",
+                  "type": "string",
+                  "pattern": "^[a-z][\\w.-]{0,63}$"
+                }
+              },
+              "required": [
+                "header"
+              ],
+              "additionalProperties": false,
+              "description": "单个非敏感关联头规则"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "telemetry": {
+        "description": "Node OpenTelemetry 链路上报配置",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "description": "是否启用 Node OTLP 链路上报，默认关闭",
+            "type": "boolean"
+          },
+          "serviceName": {
+            "description": "上报服务名，默认使用应用名称",
+            "type": "string",
+            "minLength": 1
+          },
+          "endpoint": {
+            "description": "完整 OTLP HTTP 链路地址，含信号路径",
+            "type": "string",
+            "format": "uri"
+          },
+          "protocol": {
+            "default": "http/protobuf",
+            "description": "OTLP HTTP 编码",
+            "type": "string",
+            "enum": [
+              "http/protobuf",
+              "http/json"
+            ]
+          },
+          "sampleRatio": {
+            "default": 1,
+            "description": "根 Span 采样比例，子 Span 跟随父级决定",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "defaultLocale": {
         "default": "zh-CN",
         "type": "string"
@@ -6109,6 +6220,11 @@
                   "Authorization",
                   "Content-Type",
                   "X-Requested-With",
+                  "X-Request-Id",
+                  "X-Request-Client",
+                  "X-Trace-Id",
+                  "traceparent",
+                  "tracestate",
                   "X-Hai-Reauthentication",
                   "X-Hai-Terminal"
                 ],
@@ -6775,6 +6891,11 @@
                   "Authorization",
                   "Content-Type",
                   "X-Requested-With",
+                  "X-Request-Id",
+                  "X-Request-Client",
+                  "X-Trace-Id",
+                  "traceparent",
+                  "tracestate",
                   "X-Hai-Reauthentication",
                   "X-Hai-Terminal"
                 ],

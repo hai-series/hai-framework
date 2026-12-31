@@ -109,7 +109,7 @@ export function error(
   requestId?: string,
   details?: unknown,
 ): Response {
-  const safe = core.error.toPublic({ code, message, httpStatus: status }, requestId)
+  const safe = core.error.toPublic({ code, message, httpStatus: status })
   const safeStatus = safe.httpStatus ?? 500
   const logContext = { traceId: safe.traceId, errorCode: safe.code, status: safeStatus }
   if (safeStatus >= 500) {
@@ -132,12 +132,17 @@ export function error(
         ? core.sanitize.sanitizeSensitiveFields(details)
         : undefined,
     },
-    requestId: safe.traceId,
+    requestId: requestId && /^[\w.:-]{1,128}$/.test(requestId)
+      ? requestId
+      : core.context.get().requestId,
   }
 
   return new Response(JSON.stringify(response), {
     status: safeStatus,
-    headers: { 'Content-Type': 'application/json', 'X-Trace-Id': safe.traceId! },
+    headers: {
+      'Content-Type': 'application/json',
+      ...core.tracing.responseHeaders(safe.traceId!),
+    },
   })
 }
 
@@ -353,7 +358,7 @@ export function fromError(
   haiError: HaiError,
   requestId?: string,
 ): Response {
-  const safe = core.error.toPublic(haiError, requestId)
+  const safe = core.error.toPublic(haiError)
   const logContext = { traceId: safe.traceId, errorCode: safe.code, status: safe.httpStatus }
   if ((safe.httpStatus ?? 500) >= 500)
     core.logger.error('API operation failed', { ...logContext, error: haiError })
@@ -367,10 +372,15 @@ export function fromError(
       code: String(safe.code),
       httpStatus: safe.httpStatus ?? 500,
     },
-    requestId: safe.traceId,
+    requestId: requestId && /^[\w.:-]{1,128}$/.test(requestId)
+      ? requestId
+      : core.context.get().requestId,
   }
   return new Response(JSON.stringify(response), {
     status: safe.httpStatus ?? 500,
-    headers: { 'Content-Type': 'application/json', 'X-Trace-Id': safe.traceId! },
+    headers: {
+      'Content-Type': 'application/json',
+      ...core.tracing.responseHeaders(safe.traceId!),
+    },
   })
 }

@@ -10,6 +10,8 @@
 
 Feedback は最初の問題票とその後の会話を保存します。サービスを接続し、[全体の流れ](#feedback-workflow)で送信と対応を確認します。
 
+サーバーログの抜粋には有効な Span の `traceId` と `spanId` が含まれます。今回のフィードバック要求は `requestId` で除外します。
+
 <a id="module-dependencies"></a>
 
 ## 依存関係

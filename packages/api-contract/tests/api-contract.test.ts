@@ -3,6 +3,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 import {
   apiContract,
+  HaiErrorSchema,
   IamCurrentUserSchema,
   IamLoginInputSchema,
   IamTokenPairSchema,
@@ -11,6 +12,23 @@ import {
 } from '../src/index.js'
 
 describe('@h-ai/api-contract', () => {
+  it('公共错误可省略追踪号，提供时必须为非全零的 W3C 链路 ID', () => {
+    const error = { code: 404, message: 'Order not found' }
+    expect(HaiErrorSchema.safeParse(error).success).toBe(true)
+    expect(HaiErrorSchema.safeParse({
+      ...error,
+      traceId: 'a'.repeat(32),
+    }).success).toBe(true)
+    for (const traceId of [
+      '0'.repeat(32),
+      'A'.repeat(32),
+      'req-123',
+      'a'.repeat(31),
+    ]) {
+      expect(HaiErrorSchema.safeParse({ ...error, traceId }).success).toBe(false)
+    }
+  })
+
   it('分页元数据拒绝负总数、零页码和非整数，允许空页', () => {
     const schema = apiContract.paginatedSchema(z.string())
     const empty = {

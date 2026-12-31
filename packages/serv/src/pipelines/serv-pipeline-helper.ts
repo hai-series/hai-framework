@@ -46,8 +46,8 @@ export function buildHaiErrorBody(def: ServErrorBodyDef, message: string) {
     success: false as const,
     error: {
       code: def.code,
-      message: core.error.formatMessage({ message, traceId: core.context.get().traceId ?? core.context.get().requestId }),
-      traceId: core.context.get().traceId ?? core.context.get().requestId,
+      message: core.error.formatMessage({ message, traceId: core.context.get().traceId }),
+      traceId: core.context.get().traceId,
       httpStatus: def.httpStatus,
       system: def.system,
       module: def.module,
@@ -76,7 +76,7 @@ export function mapHaiError<TInput, TOutput>(handler: ServProcedureHandler<TInpu
       ? { id: options.context.session.userId, username: options.context.session.username, roles: options.context.session.roles }
       : null,
     requestId: options.context.requestId,
-    traceId: options.context.requestId,
+    traceId: core.context.get().traceId ?? options.context.traceId,
     scopeId: options.context.scopeId,
     ipAddress: options.context.ip,
     userAgent: options.context.userAgent?.slice(0, 4096),
@@ -115,7 +115,7 @@ export function mapHaiError<TInput, TOutput>(handler: ServProcedureHandler<TInpu
         await capture(200)
         return result
       }
-      const error = core.error.toPublic(result.error, options.context.requestId, options.context.locale)
+      const error = core.error.toPublic(result.error, options.context.traceId, options.context.locale)
       const status = error.httpStatus ?? 500
       await capture(status, error.code)
       const logContext = { traceId: error.traceId, errorCode: error.code, status }
@@ -130,7 +130,7 @@ export function mapHaiError<TInput, TOutput>(handler: ServProcedureHandler<TInpu
       const safe = core.error.toPublic({
         ...HaiCommonError.INTERNAL_ERROR,
         message: servM('serv_errorInternal', { locale: options.context.locale }),
-      }, options.context.requestId, options.context.locale)
+      }, options.context.traceId, options.context.locale)
       options.context.logger.error('Procedure threw an exception', { traceId: safe.traceId, error })
       await capture(500, HaiCommonError.INTERNAL_ERROR.code)
       return core.err(safe)

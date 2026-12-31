@@ -2,6 +2,8 @@
 
 Deploy a Hai application to its target environment, verify the release, and use deployment receipts and business records to decide how to recover from a failure.
 
+[Trace requests across services with OpenTelemetry](tracing.en.md)
+
 ## Deploy and verify
 
 These steps apply to applications with Deploy enabled and a `deploy` script.

@@ -93,19 +93,20 @@ describe('访问令牌校验失败的 HTTP 边界', () => {
       const response = await app.request('/api/v1/protected', {
         headers: {
           'authorization': 'Bearer access-fixture',
+          'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01',
           'x-request-id': 'verification-fixture',
           'x-hai-locale': 'en-US',
         },
       })
       expect(response.status).toBe(expected)
-      expect(response.headers.get('x-trace-id')).toBe('verification-fixture')
+      expect(response.headers.get('x-trace-id')).toBe('0123456789abcdef0123456789abcdef')
       expect(await response.json()).toEqual({
         success: false,
         error: {
           ...HaiCommonError.INTERNAL_ERROR,
           httpStatus: expected,
-          traceId: 'verification-fixture',
-          message: 'Internal error (traceId: verification-fixture)',
+          traceId: '0123456789abcdef0123456789abcdef',
+          message: 'Internal error (traceId: 0123456789abcdef0123456789abcdef)',
         },
       })
     }
@@ -176,14 +177,14 @@ describe('访问令牌校验失败的 HTTP 边界', () => {
       })
       try {
         const response = await client.encryptedFetch('https://service.test/api/v1/protected', {
-          headers: { 'authorization': 'Bearer access-fixture', 'x-request-id': 'encrypted-verification' },
+          headers: { 'authorization': 'Bearer access-fixture', 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'encrypted-verification' },
         })
         expect(response.status).toBe(503)
         expect(responses.at(-1)?.get(crypto.transport.protocol.ENCRYPTED_HEADER)).toBe(crypto.transport.protocol.ENCRYPTED_HEADER_VALUE)
-        expect(response.headers.get('x-trace-id')).toBe('encrypted-verification')
+        expect(response.headers.get('x-trace-id')).toBe('0123456789abcdef0123456789abcdef')
         expect(await response.json()).toMatchObject({
           success: false,
-          error: { code: HaiCommonError.INTERNAL_ERROR.code, httpStatus: 503, traceId: 'encrypted-verification' },
+          error: { code: HaiCommonError.INTERNAL_ERROR.code, httpStatus: 503, traceId: '0123456789abcdef0123456789abcdef' },
         })
         expect(handler).not.toHaveBeenCalled()
       }

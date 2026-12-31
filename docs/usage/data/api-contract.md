@@ -77,7 +77,7 @@ API 契约在共享代码中定义每个 HTTP 操作以及它的请求和响应�
     "code": "hai:common:101",
     "message": "Forbidden",
     "httpStatus": 403,
-    "traceId": "request-42"
+    "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
   }
 }
 ```
@@ -86,7 +86,7 @@ API 契约在共享代码中定义每个 HTTP 操作以及它的请求和响应�
 | --- | --- |
 | `HaiResult<T>` 成功 | `success: true` 后读取路由声明的 `data`。使用 `voidResultSchema` 的接口成功时没有业务数据，例如删除文件的 JSON 正文为 `{ "success": true }`。 |
 | `HaiResult<T>` 失败 | `success: false` 后读取 `error`。 |
-| `HaiErrorSchema` | `code` 为字符串或数字，`message` 为字符串。可选字段有 `traceId`（最多 128 字符）、`httpStatus`、`system`、`module`、`cause`、`suggestion` 和 `ext`。具体对外公开哪些诊断由宿主管理。 |
+| `HaiErrorSchema` | `code` 为字符串或数字，`message` 为字符串。可选字段有 `traceId`（32 位小写十六进制且非全零）、`httpStatus`、`system`、`module`、`cause`、`suggestion` 和 `ext`。具体对外公开哪些诊断由宿主管理。 |
 | 其他响应 | 自定义端点可声明裸值或流。渠道回执遵循自身协议，例如支付宝通知成功时返回纯文本 `success`。 [自定义客户端响应](../function/api-client.md#custom-response-results) · [支付宝回执](../function/payment.md#alipay-notification-ack) |
 
 <a id="storage-dates"></a>

@@ -236,6 +236,7 @@ describe.each(['sqlite', 'postgresql', 'mysql'] as const)('audit 跨库读取契
   })
 
   it('查询标识精确区分大小写、重音及末尾空格', async () => {
+    const traceId = core.tracing.createTraceId()
     for (const userId of [
       'Scope-A',
       'scope-A',
@@ -247,7 +248,9 @@ describe.each(['sqlite', 'postgresql', 'mysql'] as const)('audit 跨库读取契
         actorSnapshot: { id: userId },
         scopeId: userId,
         requestId: userId,
-        traceId: userId,
+        traceId: userId === 'Scope-A'
+          ? traceId
+          : core.tracing.createTraceId(),
         action: userId.trim(),
         resource: 'scope-test',
       })
@@ -256,7 +259,7 @@ describe.each(['sqlite', 'postgresql', 'mysql'] as const)('audit 跨库读取契
     for (const condition of [
       { scopeId: 'Scope-A' },
       { requestId: 'Scope-A' },
-      { traceId: 'Scope-A' },
+      { traceId },
       { userId: 'Scope-A' },
     ]) {
       expect(await audit.list({ ...condition, resource: 'scope-test' })).toMatchObject({
@@ -264,7 +267,7 @@ describe.each(['sqlite', 'postgresql', 'mysql'] as const)('audit 跨库读取契
         data: {
           total: 1,
           items: [
-            { userId: 'Scope-A' },
+            { userId: 'Scope-A', traceId },
           ],
         },
       })
@@ -360,10 +363,11 @@ describe.each(['sqlite', 'postgresql', 'mysql'] as const)('audit 跨库读取契
         actorSnapshot: { id: text },
         ipAddress: text,
         requestId: text,
-        traceId: text,
+        traceId: core.tracing.createTraceId(),
         scopeId: text,
         userAgent,
       }
+      expect(await audit.log({ ...fields, traceId: text })).toMatchObject({ success: false })
       expect(await audit.log(fields)).toMatchObject({ success: true, data: fields })
       expect(await audit.list({ requestId: text })).toMatchObject({
         success: true,

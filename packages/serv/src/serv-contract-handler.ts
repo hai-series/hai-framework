@@ -232,9 +232,9 @@ async function localizeValidationResponse(response: Response, context: ServConte
     return response
 
   const issues = payload.data.issues
-  const { locale, requestId } = context
+  const { locale } = context
   const errors = localizeZodError({ issues }, locale)
-  const traceId = core.context.get().traceId ?? requestId
+  const traceId = core.context.get().traceId ?? core.tracing.createTraceId()
   // 与 `validateInputOrFail` 一致，客户端从 `error.cause` 读取字段错误。
   const body: ServValidationFailureBody = {
     success: false,

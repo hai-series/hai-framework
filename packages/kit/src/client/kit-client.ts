@@ -53,6 +53,8 @@ export interface ClientTransportConfig {
  *```
  */
 export interface KitClientConfig {
+  /** 覆盖本客户端或服务的关联头白名单。默认继承 core.tracing 配置。 */
+  readonly tracing?: import('@h-ai/core').HttpTracingConfig
   /** 标准鉴别明确失效时原地登录原用户；成功才对被拒绝的请求重试一次。 */
   recoverSession?: () => Promise<boolean>
   /** 会话终端分组，默认web；服务端按终端与全局配额共同限制。 */
@@ -387,10 +389,10 @@ export function createKitClient(config: KitClientConfig = {}): KitClient {
     const headers = new Headers(init.headers ?? request?.headers)
     headers.set('x-hai-terminal', config.terminalType ?? 'web')
     const suppliedId = headers.get('x-request-id')
-    const traceId = suppliedId && /^[\w.:-]{1,128}$/.test(suppliedId)
+    const requestId = suppliedId && /^[\w.:-]{1,128}$/.test(suppliedId)
       ? suppliedId
       : core.id.uuid()
-    headers.set('x-request-id', traceId)
+    headers.set('x-request-id', requestId)
     // 仅检查元数据，不构建/读取 Request，确保透传上传的流与浏览器边界保持可用。
     const canUseTransport = request && init.body === undefined
       ? canUseTransportForRequest({ method, headers, body: request.body })
@@ -432,16 +434,32 @@ export function createKitClient(config: KitClientConfig = {}): KitClient {
       : input, fetchInit))
 
     async function send(operation: () => Promise<Response>): Promise<Response> {
-      try {
-        const response = await operation()
-        if (!response.ok)
-          core.logger.error('HTTP request failed', { traceId: response.headers.get('x-trace-id') ?? response.headers.get('x-request-id') ?? traceId, method, status: response.status })
-        return response
+      const trusted = transportOrigin !== 'null' && requestUrl.origin === transportOrigin && (init.mode ?? request?.mode) !== 'no-cors'
+      const invoke = async (traceId?: string) => {
+        try {
+          const response = await operation()
+          if (!response.ok) {
+            const remote = response.headers.get('x-trace-id')
+            core.logger.error('HTTP request failed', {
+              requestId,
+              traceId: core.tracing.isTraceId(remote)
+                ? remote
+                : traceId,
+              method,
+              status: response.status,
+            })
+          }
+          return response
+        }
+        catch (error) {
+          core.logger.error('HTTP transport failed', { requestId, traceId, method, error })
+          throw error
+        }
       }
-      catch (error) {
-        core.logger.error('HTTP transport failed', { traceId, method, error })
-        throw error
-      }
+      if (!trusted)
+        return invoke()
+      fetchInit.mode = 'same-origin'
+      return core.tracing.client(method, headers, config.tracing, invoke)
     }
   }
 
@@ -485,6 +503,7 @@ export function createKitClient(config: KitClientConfig = {}): KitClient {
           retry.headers.set('x-hai-reauthentication', ticket)
       }
       // 认证动作本身必须传 recoverSession:false，避免错误密码再次等待自己。
+      retry.headers.delete('x-request-id')
       return performFetch(retry, requestUrl)
     },
     get ready() { return !transportClient || transportClient.ready() },

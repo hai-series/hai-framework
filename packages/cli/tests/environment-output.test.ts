@@ -53,6 +53,7 @@ async function expectProfiles(envRoot: string, configRoot: string): Promise<void
     for (const [key, value] of Object.entries(values))
       vi.stubEnv(key, value)
     const config = CoreConfigSchema.parse(loadConfigText('core', yaml))
+    expect(config.telemetry).toMatchObject({ enabled: false, protocol: 'http/protobuf', sampleRatio: 1 })
     expect(config.env).toBe(environment)
     expect(config.logging?.level).toBe(level)
     expect(config).not.toHaveProperty('debug')
@@ -199,6 +200,10 @@ describe.skipIf(process.env.HAI_CLI_RUN_ENV_OUTPUT_GATES !== '1')('built environ
     const env = await readFile(path.join(appType === 'api'
       ? service
       : project, '.env.example'), 'utf8')
+    const readme = await readFile(path.join(project, 'README.md'), 'utf8')
+    expect(readme).toContain('OTEL_EXPORTER_OTLP_ENDPOINT')
+    expect(env).toContain('HAI_CORE_TELEMETRY_ENABLED')
+    expect(env).toContain('HAI_CORE_TRACING_PROPAGATEHEADERS_0_HEADER')
     expect(env).toContain('HAI_AI_ACP_AGENTS_0_ID')
     expect(env).toContain('HAI_AI_ACP_WORKSPACES_0_ID')
     expect(env).toContain('HAI_AI_LLM_MODELS_0_CAPABILITIES_CONTEXTWINDOW')

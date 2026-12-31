@@ -6,6 +6,8 @@
 
 [値と有効秒数を設定](#values) · [同時書き込みを調整](#locks) · [Redis から再開](#redis-replay)
 
+Redis の診断には有効な Span の `traceId` があれば記録します。`requestId` は個別の要求を識別します。
+
 <a id="module-dependencies"></a>
 
 ## 依存関係

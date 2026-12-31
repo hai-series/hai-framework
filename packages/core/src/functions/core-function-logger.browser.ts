@@ -10,7 +10,7 @@ import type { LogContext, LogFormat, Logger, LoggerFunctions, LoggerOptions, Log
 import log from 'loglevel'
 import { sanitize as sanitizeUtils } from '../utils/core-util-sanitize.js'
 import { requestContext } from './core-function-context.js'
-import { emitLogRecord, sanitizeLogFields } from './core-function-log-observer.js'
+import { emitLogRecord, requestLogContext, sanitizeLogFields } from './core-function-log-observer.js'
 
 // ─── 全局配置 ───
 
@@ -168,7 +168,7 @@ function wrapLoglevel(resolveLogger: (level: LogLevel) => log.Logger | undefined
     const context = sanitizeLogContext({
       ...resolveContext(),
       ...ctx,
-      ...requestContext.get(),
+      ...requestLogContext(),
     }) ?? {}
     message = sanitizeUtils.sanitizeText(message)
     const format = resolveFormat()

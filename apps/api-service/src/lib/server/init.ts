@@ -101,6 +101,9 @@ async function doInit(): Promise<void> {
     logging: { level: 'info' },
   })
 
+  const telemetry = await core.telemetry.init()
+  if (!telemetry.success)
+    throw new Error(telemetry.error.message)
   const servValidation = core.config.validate('serv', ServConfigSchema)
   if (!servValidation.success) {
     throw new Error(`Serv config invalid: ${servValidation.error.message}`)
@@ -282,6 +285,10 @@ async function cleanupModules(): Promise<void> {
       () => crypto.close(),
     ])
   }
+  closers.push([
+    'telemetry',
+    () => core.telemetry.close(),
+  ])
   for (const [name, close] of closers) {
     try {
       const result = await close()

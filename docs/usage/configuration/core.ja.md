@@ -8,6 +8,25 @@
 
 [設定 API](../function/core.ja.md#config-api)
 
+`core.tracing` は W3C コンテキストを伝播します。Node の `core.telemetry.init()` は `_core.yml` の OTLP 設定を使います。終了時に `core.telemetry.close()` を呼びます。 [OpenTelemetry でサービス間の要求を追跡する](../operations/tracing.ja.md)
+
+```yaml
+tracing:
+  traceHeader: X-Correlation-Id
+  compatTraceHeaders: [X-Gateway-Id]
+  propagateHeaders:
+    - header: X-Region
+      aliases: [X-Area]
+      maxLength: 16
+      allowedValues: [east, west]
+      spanAttribute: app.region
+telemetry:
+  enabled: true
+  serviceName: orders
+  protocol: http/protobuf
+  sampleRatio: 0.1
+```
+
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み

@@ -4,6 +4,8 @@
 
 [Quick start](../function/api-client.en.md#quick-start) · [API reference](../function/api-client.en.md#api-reference) · [Data structures](../data/api-client.en.md) · [Settings and owners](#configuration-fields)
 
+Outgoing requests carry a child span's `traceparent`. Use `tracing.propagateHeaders` to allow specific correlation headers. `ApiRequestRecord` records `requestId` and `traceId` separately.
+
 <a id="h-aiapi-client-file-configuration"></a>
 
 ## Configuration entry

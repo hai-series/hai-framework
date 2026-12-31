@@ -3,6 +3,7 @@ import type { TokenManager } from './api-client-auth.js'
 import type { MutableRequestRecord } from './api-client-procedure.js'
 import type { ApiClientConfig } from './api-client-types.js'
 import { apiContract, HaiErrorSchema, IamSessionErrorCodeSchema } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
 import { ORPCError } from '@orpc/client'
 import { apiClientM } from './api-client-i18n.js'
 
@@ -167,9 +168,15 @@ export async function fetchWithRefresh(
       return response
     if (currentToken)
       headers.set('authorization', `Bearer ${currentToken}`)
-    if (observation)
+    // 一次逻辑调用可以产生多个 HTTP 请求。观察记录指向最后一次发送。
+    const requestId = core.id.request()
+    headers.set('x-request-id', requestId)
+    if (observation) {
+      observation.requestId = requestId
       observation.attempts++
-    return fetchWithTimeout(new Request(retryRequest, { headers }), init, config, transport, responseSignal)
+    }
+    return core.tracing.client(request.method, headers, config.tracing, () =>
+      fetchWithTimeout(new Request(retryRequest, { headers }), init, config, transport, responseSignal))
   }
 
   // 登录失败必须保留原始错误；refresh 本身也不能再次触发自动刷新。

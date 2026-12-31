@@ -125,6 +125,8 @@ export interface CreateServAppOptions<
   TContract extends AnyContractRouter,
   TProcedures extends Router<AnyContractRouter, ServContext>,
 > {
+  /** 覆盖本客户端或服务的关联头白名单。默认继承 core.tracing 配置。 */
+  readonly tracing?: import('@h-ai/core').HttpTracingConfig
   /** 关键依赖就绪探测，返回 false、抛错或超过 1 秒均返回 503。 */
   readonly readiness?: (signal: AbortSignal) => Promise<boolean>
   readonly contract: TContract
@@ -403,7 +405,7 @@ export function createApp<
   // 使用每次派发的宿主上下文，Fetch Request 可被外部调用反复派发。
   const requestAuditContexts = new WeakMap<HonoContext, AuditContext>()
   app.onError((error, c) => {
-    const traceId = core.context.get().traceId ?? core.context.get().requestId ?? resolveRequestId(c.req.header('x-request-id') ?? null)
+    const traceId = core.context.get().traceId ?? core.tracing.createTraceId()
     const verificationFailed = error instanceof ServAuthVerificationError
     const status = verificationFailed ? error.httpStatus : 500
     core.logger.error(verificationFailed ? error.message : 'HTTP handler failed', {
@@ -423,42 +425,41 @@ export function createApp<
   // 请求的语言沿异步处理链传递，模块错误消息不依赖共享的进程默认语言。
   app.use('*', async (c, next) => {
     const requestId = resolveRequestId(c.req.header('x-request-id') ?? null)
-    await core.context.run({
-      requestId,
-      userId: undefined,
-      scopeId: undefined,
-      jobId: undefined,
-    }, () => core.i18n.runWithLocale(resolveRequestLocale(c.req.raw.headers), () => audit.withContext({
-      actor: null,
-      requestId,
-      traceId: requestId,
-      scopeId: undefined,
-      ipAddress: resolveIp(c.req.raw, readRemoteAddress(c.env)),
-      userAgent: c.req.header('user-agent')?.slice(0, 4096),
-    }, async () => {
-      await next()
-      // 契约校验、协议或中间件拒绝不会进入 procedure；按 HTTP 状态补齐这些事件。
-      if (audit.isInitialized && c.res.status >= 400) {
-        const trusted = requestAuditContexts.get(c)
-        const recorded = await audit.capture({
-          action: 'http.reject',
-          // Hono 5 在 next() 返回后恢复中间件索引，取最后匹配的路由模板，避免记录实际路径参数。
-          resource: routePath(c, -1) || 'unmatched',
-          category: 'system',
-          actorSnapshot: trusted?.actor ?? null,
-          userId: trusted?.actor?.id ?? null,
-          scopeId: trusted?.scopeId,
-          outcome: [401, 403, 423, 429].includes(c.res.status)
-            ? 'denied'
-            : 'failure',
-          details: { method: c.req.method, status: c.res.status },
-        })
-        if (!recorded.success)
-          core.logger.error('HTTP rejection audit failed', { requestId, error: recorded.error })
-      }
-    })))
-    c.header('x-request-id', requestId)
-    c.header('x-trace-id', requestId)
+    await core.tracing.server(c.req.raw, requestId, options.tracing, async (traceId) => {
+      await core.i18n.runWithLocale(resolveRequestLocale(c.req.raw.headers), () => audit.withContext({
+        actor: null,
+        requestId,
+        traceId,
+        scopeId: undefined,
+        ipAddress: resolveIp(c.req.raw, readRemoteAddress(c.env)),
+        userAgent: c.req.header('user-agent')?.slice(0, 4096),
+      }, async () => {
+        await next()
+        // 契约校验、协议或中间件拒绝不会进入 procedure；按 HTTP 状态补齐这些事件。
+        if (audit.isInitialized && c.res.status >= 400) {
+          const trusted = requestAuditContexts.get(c)
+          const recorded = await audit.capture({
+            action: 'http.reject',
+            // Hono 5 在 next() 返回后恢复中间件索引，取最后匹配的路由模板，避免记录实际路径参数。
+            resource: routePath(c, -1) || 'unmatched',
+            category: 'system',
+            actorSnapshot: trusted?.actor ?? null,
+            userId: trusted?.actor?.id ?? null,
+            scopeId: trusted?.scopeId,
+            outcome: [401, 403, 423, 429].includes(c.res.status)
+              ? 'denied'
+              : 'failure',
+            details: { method: c.req.method, status: c.res.status },
+          })
+          if (!recorded.success)
+            core.logger.error('HTTP rejection audit failed', { requestId, error: recorded.error })
+        }
+      }))
+      c.header('x-request-id', requestId)
+      for (const [key, value] of Object.entries(core.tracing.responseHeaders(traceId, options.tracing)))
+        c.header(key, value)
+      return c.res
+    })
   })
   // 缺失路由也返回标准 JSON，保持 404 并允许统一传输加密。
   app.notFound(c => c.json(buildHaiErrorBody(
@@ -549,7 +550,7 @@ export function createApp<
   }
   // CORS 保持在加密外层，为策略拒绝也补齐响应头；预检只执行策略，不执行业务处理器。
   if (options.cors) {
-    const checkCors = core.access.createCors(options.cors)
+    const checkCors = core.access.createCors({ ...options.cors, tracing: options.tracing })
     app.use('*', async (c, next) => {
       const cors = checkCors(c.req.raw)
       if (!cors)

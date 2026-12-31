@@ -8,6 +8,8 @@
 
 [UI コンポーネント](https://framework.hai-infra.com/ui/ja/) · [レイアウト](https://framework.hai-infra.com/ui/ja/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/ja/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/ja/page-layout/) · [設定の読み込み](../configuration/ui.ja.md#configuration-fields) · [ブラウザーの保存領域](../data/ui.ja.md#browser-storage)
 
+`ui.notifyError` と `ToastContainer` はサーバーの 32 桁の小文字 16 進数 `traceId` を保持します。詳細を開いてコピーし、トレースを検索できます。 [OpenTelemetry でサービス間の要求を追跡する](../operations/tracing.ja.md)
+
 <a id="module-dependencies"></a>
 
 ## 依存関係

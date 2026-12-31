@@ -6,6 +6,8 @@
 
 [Create an orders table](#schema) · [Read a page of rows](#sql) · [Commit or roll back by result](#transactions)
 
+Query and transaction errors use the current trace ID when available. Use `traceId` to match sanitized logs with error responses and `requestId` for individual HTTP requests.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

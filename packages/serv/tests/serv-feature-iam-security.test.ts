@@ -6,7 +6,6 @@ import { apiClient } from '@h-ai/api-client'
 import { apiContract } from '@h-ai/api-contract'
 import { audit } from '@h-ai/audit'
 import { cache } from '@h-ai/cache'
-import { core } from '@h-ai/core'
 import { HaiIamError, iam } from '@h-ai/iam'
 import { reldb } from '@h-ai/reldb'
 import { pbkdf2, solveChallenge } from 'altcha/lib'
@@ -116,9 +115,15 @@ it('真实 HTTP 生成并核对轻量挑战，客户端映射不丢证明且重�
 
 it('真实 HTTP 拒绝事件携带已验证身份、可信连接地址和关联编号', async () => {
   await signInAdmin()
-  const auditRequestId = `audit-http-${crypto.randomUUID()}`
-  await core.context.run({ requestId: auditRequestId }, async () => {
+  // 对照客户端实际发出的请求编号，核验同一次调用在服务端的审计记录。
+  let auditRequestId = ''
+  const unsubscribe = client.observeRequests((record) => {
+    if (record.procedure === 'iam.roles.create')
+      auditRequestId = record.requestId
+  })
+  try {
     expect(await client.iam.roles.create({ code: 'forbidden-role', name: 'Forbidden role' })).toMatchObject({ success: false })
+    expect(auditRequestId).not.toBe('')
     const logs = await audit.list({ requestId: auditRequestId, action: 'request.execute' })
     expect(logs).toMatchObject({
       success: true,
@@ -142,7 +147,10 @@ it('真实 HTTP 拒绝事件携带已验证身份、可信连接地址和关联�
       expect(logs.data.items[0]!.ipAddress).toMatch(/127\.0\.0\.1/)
       expect(logs.data.items[0]!.details).not.toContain(password)
     }
-  })
+  }
+  finally {
+    unsubscribe()
+  }
 })
 
 it('拒绝请求的审计资源保留路由模板，不包含路径参数', async () => {

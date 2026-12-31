@@ -25,7 +25,7 @@ describe('logical request observations', () => {
           code: 'app:failed',
           message: 'private server detail',
           httpStatus: 500,
-          traceId: 'server-request-1',
+          traceId: '0123456789abcdef0123456789abcdef',
         },
       }))
       .mockRejectedValueOnce(new TypeError('private request address', {
@@ -36,11 +36,11 @@ describe('logical request observations', () => {
       const server = await client.task({ token: 'private-input' })
       expect(server).toMatchObject({
         success: false,
-        error: { traceId: 'server-request-1' },
+        error: { traceId: '0123456789abcdef0123456789abcdef' },
       })
       expect(error).not.toHaveBeenCalled()
       expect(debug).toHaveBeenCalledWith('API request failed', expect.objectContaining({
-        traceId: 'server-request-1',
+        traceId: '0123456789abcdef0123456789abcdef',
         status: 500,
         errorCode: 'app:failed',
       }))
@@ -85,8 +85,9 @@ describe('logical request observations', () => {
       const result = await client.task({ token: 'private-body-token' })
       expect(result.success).toBe(false)
       if (!result.success) {
-        expect(result.error.traceId).toBe(requestId)
-        expect(result.error.message).toBe(`Denied (traceId: ${requestId})`)
+        expect(result.error.traceId).toBe(records[0].traceId)
+        expect(result.error.traceId).not.toBe(requestId)
+        expect(result.error.message).toBe(`Denied (traceId: ${records[0].traceId})`)
       }
       expect(records).toHaveLength(1)
       expect(records[0]).toMatchObject({
@@ -118,12 +119,14 @@ describe('logical request observations', () => {
     await storage.setRefreshToken('refresh-only')
     const records: ApiRequestRecord[] = []
     const ids: string[] = []
+    const contexts: string[] = []
     let attempts = 0
     expect((await client.init({
       baseUrl: 'https://service.test/api',
       auth: { storage },
-      fetch: async (input) => {
-        const request = new Request(input)
+      fetch: async (input, init) => {
+        const request = new Request(input, init)
+        contexts.push(request.headers.get('traceparent') ?? '')
         if (request.url.endsWith('/auth/refresh')) {
           return Response.json({
             success: true,
@@ -148,8 +151,11 @@ describe('logical request observations', () => {
     try {
       expect((await client.task({ token: 'private-body-token' })).success).toBe(true)
       expect(records).toHaveLength(1)
-      expect(records[0]).toMatchObject({ attempts: 2, success: true, requestId: ids[0] })
-      expect(ids).toEqual([ids[0], ids[0]])
+      expect(records[0]).toMatchObject({ attempts: 2, success: true, requestId: ids[1] })
+      expect(new Set(ids).size).toBe(2)
+      expect(new Set(contexts).size).toBe(3)
+      for (const parent of contexts)
+        expect(parent.split('-')[1]).toBe(records[0].traceId)
     }
     finally {
       stop()

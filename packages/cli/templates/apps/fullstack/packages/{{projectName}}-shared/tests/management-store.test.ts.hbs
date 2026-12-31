@@ -107,13 +107,13 @@ describe('management session and request ownership', () => {
           : code === 'hai:iam:999'
             ? 500
             : 400,
-        traceId: 'password-failure',
+        traceId: '0123456789abcdef0123456789abcdef',
       },
     })
     const store = createStore()
     store.user = member
     await store.changePassword({ oldPassword: 'CurrentPassword123!', newPassword: 'NewPassword123!', confirmPassword: 'NewPassword123!' })
-    expect(store.error).toContain('traceId: password-failure')
+    expect(store.error).toContain('traceId: 0123456789abcdef0123456789abcdef')
     expect(store.error).not.toContain('Private')
     expect(store.error).not.toBe(m.session_expired())
     expect(store.user?.id).toBe(member.id)
@@ -167,7 +167,7 @@ describe('management session and request ownership', () => {
         code: 'hai:iam:999',
         httpStatus: 500,
         message: 'Private password reset detail',
-        traceId: 'reset-failure',
+        traceId: '0223456789abcdef0123456789abcdef',
       },
     })
     const store = createStore()
@@ -176,7 +176,7 @@ describe('management session and request ownership', () => {
     expect(store.user?.id).toBe(administrator.id)
     expect(api.auth.clear).not.toHaveBeenCalled()
     expect(store.error).not.toContain('Private')
-    expect(store.error).toContain('traceId: reset-failure')
+    expect(store.error).toContain('traceId: 0223456789abcdef0123456789abcdef')
   })
 
   it('a successful self reset clears local authentication after the server confirms revocation', async () => {

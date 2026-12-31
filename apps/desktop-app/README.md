@@ -16,6 +16,8 @@ hai Agent Framework 的桌面端示例 — **Tauri v2 + Svelte 5 + Vite**，通�
 
 ## 使用入门
 
+桌面端通过 API Client 发送 W3C 追踪头。用户可提供错误提示中的 `traceId` 供服务端检索。Collector 凭据留在服务端。 [分布式追踪配置与验证](../../docs/usage/operations/tracing.md)
+
 ### 技术栈
 
 - **Tauri v2** — 跨平台原生外壳（Rust + WebView）

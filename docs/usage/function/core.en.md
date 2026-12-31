@@ -8,6 +8,8 @@
 
 <a id="core-api-reference"></a>
 
+`core.tracing` propagates W3C context. On Node, `core.telemetry.init()` reads OTLP settings from `_core.yml`. Call `core.telemetry.close()` on shutdown. [Trace requests across services with OpenTelemetry](../operations/tracing.en.md)
+
 <a id="module-dependencies"></a>
 
 ## Dependencies
@@ -250,7 +252,7 @@ Define domain errors, build complete diagnostics and safe public responses, and 
 | --- | --- | --- | --- | --- |
 | `core.error.buildHaiErrorsDef(module, errorInfo, system?)` | Define stable module error codes | Required `module` and `errorInfo`, which maps error names to `businessCode:httpStatus`. `system` defaults to `hai` and starts each code. | Error definitions | `const errors = core.error.buildHaiErrorsDef('orders', { NOT_FOUND: '300:404' })` |
 | `core.error.buildHaiErrorInst(def, message, cause?, suggestion?)` | Attach a message to a failure | Required error definition `def` and public `message`. Optional internal `cause` and recovery `suggestion`. | `HaiError` | `const error = core.error.buildHaiErrorInst(errors.NOT_FOUND, 'Order not found')` |
-| `core.error.toPublic(error, traceId?, locale?)` | Prepare an error for a client | Required `error`. Optional `traceId` overrides the request correlation ID. Optional `locale` selects the generic 5xx message language. | Public error | `core.error.toPublic(error, 'req-1')` |
+| `core.error.toPublic(error, traceId?, locale?)` | Prepare an error for a client | Required `error`. Optional `traceId` supplies an ID outside an active trace. Optional `locale` selects the generic 5xx message language. | Public error | `core.error.toPublic(error, 'req-1')` |
 | `core.error.formatMessage(error)` | Format the visible message | Required `error` object with a message string and optional `traceId`. | `string` | `core.error.formatMessage(error)` |
 | `core.ok(data)`, `core.err(errorOrDef, message?, cause?, suggestion?)` | Construct a business result | Pass success `data` to `core.ok`. `core.err` requires `errorOrDef`, an error definition, `HaiError`, or native error, and accepts optional `message`, `cause`, and `suggestion`. | `HaiResult` | `core.ok({ id: 'order-1' })`, `core.err(errors.NOT_FOUND, 'Order not found')` |
 
@@ -788,7 +790,7 @@ Generate business, request and trace IDs, and check external formats. IDs are no
 | `core.id.generate(length?)` | Generate a random ID | Optional ID length in characters, default `21`. | `string` | `core.id.generate(8)` |
 | `core.id.short()` | Generate a short ID with 10 characters | None | `string` | `core.id.short()` |
 | `core.id.withPrefix(prefix, length?)` | Add a business prefix to a random ID | Required prefix string `prefix`. `length` counts the random suffix characters, default `21`. | `string` | `core.id.withPrefix('order_')` |
-| `core.id.trace()` | Generate a trace ID with the trace- prefix | None | `string` | `core.id.trace()` |
+| `core.id.trace()` | Generate a 32-character lowercase hexadecimal trace ID | None | `string` | `core.id.trace()` |
 | `core.id.request()` | Generate a request ID with the req- prefix | None | `string` | `core.id.request()` |
 | `core.id.uuid()` | Generate UUID v4; throws when secure randomness is unavailable | None | `string` | `core.id.uuid()` |
 | `core.id.isValidUUID(uuid)` | Check the UUID v4 format | Required UUID string `uuid` to validate. | `boolean` | `core.id.isValidUUID('550e8400-e29b-41d4-a716-446655440000')` |

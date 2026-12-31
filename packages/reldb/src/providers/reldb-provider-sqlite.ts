@@ -334,7 +334,7 @@ export function createSqliteProvider(): ReldbProvider {
           unusableEngine = txEngine
           ready = false
           logger.error('SQLite transaction cleanup failed; connection disabled', {
-            traceId: core.context.get().traceId ?? core.context.get().requestId,
+            traceId: core.context.get().traceId,
             errorCode: HaiReldbError.TRANSACTION_FAILED.code,
           })
           throw new AggregateError([error, cleanupError], String(error), { cause: error })

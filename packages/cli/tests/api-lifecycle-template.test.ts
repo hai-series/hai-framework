@@ -24,6 +24,7 @@ function instantiate(features: Record<string, boolean>, a2a = false, apikey = fa
   const cacheClose = vi.fn(async () => ({ success: true }))
   const clients = new Map<string, { init: () => Promise<{ success: boolean }>, close: () => Promise<{ success: boolean }> }>()
   for (const name of [
+    'telemetry',
     'ai',
     'iam',
     'reach',
@@ -51,6 +52,7 @@ function instantiate(features: Record<string, boolean>, a2a = false, apikey = fa
           core: {
             err: core.err,
             module: core.module,
+            telemetry: clients.get('telemetry'),
             init: () => undefined,
             logger: {
               info: vi.fn(),
@@ -120,9 +122,11 @@ describe('generated API lifecycle', () => {
       crypto: true,
     },
   ])('renders and closes selected feature branches %j', async (features) => {
-    const { application } = instantiate(features)
+    const { application, clients } = instantiate(features)
     await application.initApp()
+    expect(clients.get('telemetry')!.init).toHaveBeenCalledOnce()
     await application.closeApp()
+    expect(clients.get('telemetry')!.close).toHaveBeenCalledOnce()
   })
 
   it.each([

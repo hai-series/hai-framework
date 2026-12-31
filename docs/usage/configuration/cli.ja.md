@@ -4,6 +4,8 @@
 
 [最小例](../function/cli.ja.md#quick-start) · [API 一覧](../function/cli.ja.md#api-reference) · [データ構造](../data/cli.ja.md) · [設定項目と担当](#configuration-fields)
 
+生成したサービスは `config/_core.yml` の `tracing` と `telemetry` を使います。W3C ヘッダーは自動で伝播し、トレースの送信は既定で無効です。 [分散トレーシング](../operations/tracing.ja.md)
+
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み

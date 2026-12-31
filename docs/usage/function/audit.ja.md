@@ -8,6 +8,8 @@
 
 サーバーで操作主体、操作、結果、リクエスト ID を記録します。イベントの照会、集計、削除、アーカイブができ、しきい値に達したときに通知できます。
 
+HTTP 監査の `requestId` は個々の要求を識別します。サービス横断の検索には現在の OpenTelemetry Span の `traceId` を使います。
+
 <a id="module-dependencies"></a>
 
 ## 依存関係
@@ -133,7 +135,7 @@ finally {
 | `category` | `'system' \| 'business' \| null` | 任意 | イベント分類。AuditContext から現在の操作の既定値も設定できます。 |
 | `outcome` | `'success' \| 'failure' \| 'denied' \| null` | 任意 | 操作の結果を記録。 |
 | `severity` | `'info' \| 'warning' \| 'error' \| 'critical' \| null` | 任意 | イベントの重大度を記録。 |
-| `requestId / traceId / scopeId` | `string` | 任意 | イベントまたはコンテキストの信頼できるリクエスト、トレース、範囲 ID。各最大 256。イベント入力では null も可。 |
+| `requestId / traceId / scopeId` | `string` | 任意 | リクエスト ID と範囲 ID は最大 256 文字です。書き込みでは現在の Span が優先されます。明示する `traceId` は 32 桁の小文字の 16 進数で、全桁がゼロの値は使えません。イベントの入力では null も使えます。 |
 | `ipAddress / userAgent` | `string` | 任意 | 信頼できるクライアントアドレスは最大 256、User-Agent は最大 4096。イベント入力では null も可。 |
 | `actorSnapshot / AuditContext.actor` | `AuditActorSnapshot \| null` | 任意 | イベント時の操作主体。オブジェクトには id が必須で、username、displayName、roles は任意。 |
 | `capture.options.read` | `boolean` | `false` | 読み取り操作として指定。読み取り収集が無効なら成功した読み取りは省略し、失敗と拒否は記録できます。 |

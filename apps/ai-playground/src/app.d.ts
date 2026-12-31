@@ -12,6 +12,7 @@ declare global {
 
     interface Locals {
       requestId: string
+      traceId?: string
       locale: string
       playgroundOwner: string
     }

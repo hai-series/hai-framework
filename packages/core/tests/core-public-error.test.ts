@@ -18,14 +18,14 @@ describe('public errors and diagnostics', () => {
       cause: new Error('private backend'),
     }, 'unknown-status')
     expect(safe.httpStatus).toBe(500)
-    expect(safe.traceId).toBe('unknown-status')
+    expect(core.tracing.isTraceId(safe.traceId)).toBe(true)
     expect(safe.cause).toBeUndefined()
     expect(JSON.stringify(safe)).not.toContain('private')
     expect(JSON.stringify(safe)).not.toContain('SELECT')
   })
 
   it.each([400, 401, 403, 404, 409, 422, 429])('明确业务状态 %s 保留安全本地化提示', (httpStatus) => {
-    expect(core.error.toPublic({ code: 'business', message: '请检查输入', httpStatus }, 'business-error')).toMatchObject({ httpStatus, message: '请检查输入 (traceId: business-error)' })
+    expect(core.error.toPublic({ code: 'business', message: '请检查输入', httpStatus }, '0123456789abcdef0123456789abcdef')).toMatchObject({ httpStatus, message: '请检查输入 (traceId: 0123456789abcdef0123456789abcdef)' })
   })
   it('内部细节只留日志，公共提示本地化且包含相同 traceId', () => {
     core.i18n.setGlobalLocale('zh-CN')
@@ -44,7 +44,10 @@ describe('public errors and diagnostics', () => {
           cause,
           ext: { query: 'internal' },
         })
-        expect(safe).toMatchObject({ message: '内部错误 (traceId: request-detail)', traceId: 'request-detail' })
+        expect(safe).toMatchObject({
+          message: `内部错误 (traceId: ${safe.traceId})`,
+          traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
+        })
         expect(safe).not.toHaveProperty('cause')
         expect(safe).not.toHaveProperty('ext')
         expect(core.error.formatMessage(safe)).toBe(safe.message)

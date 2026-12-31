@@ -30,7 +30,7 @@ export const HaiErrorSchema = z.object({
     z.number(),
   ]),
   message: z.string(),
-  traceId: z.string().max(128).optional(),
+  traceId: z.string().regex(/^(?!0{32}$)[a-f0-9]{32}$/).optional(),
   httpStatus: z.number().optional(),
   system: z.string().optional(),
   module: z.string().optional(),

@@ -55,6 +55,7 @@ async function cleanup(): Promise<void> {
       : []),
     vecdb,
     reldb,
+    core.telemetry,
   ]) {
     try {
       const result = await module.close()
@@ -140,6 +141,9 @@ async function initialize(): Promise<void> {
     await mkdir(dirname(dbConfig.data.database), { recursive: true })
   cleanupPending = true
   try {
+    const telemetry = await core.telemetry.init()
+    if (!telemetry.success)
+      throw new Error(telemetry.error.message)
     const database = await reldb.init(dbConfig.data)
     if (!database.success)
       throw new Error(`Database initialization failed: ${database.error.message}`)

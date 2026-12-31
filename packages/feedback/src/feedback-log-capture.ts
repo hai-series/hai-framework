@@ -52,7 +52,7 @@ export function startFeedbackLogCapture({ limits, capture }: FeedbackLimits) {
 
   const stop = core.logger.observe((record) => {
     // 只采用请求实际上下文，不采用日志调用方临时附加的标识。
-    const { scopeId, userId, requestId } = core.context.get()
+    const { scopeId, userId, requestId, traceId, spanId } = core.context.get()
     if (!scopeId || !userId || !requestId || scopeId.length > 128 || userId.length > 128 || requestId.length > 128)
       return
     const timestamp = Date.now()
@@ -60,6 +60,8 @@ export function startFeedbackLogCapture({ limits, capture }: FeedbackLimits) {
       timestamp,
       level: record.level,
       requestId,
+      traceId,
+      spanId,
       message: core.sanitize.sanitizeText(record.message.slice(0, 4096)).slice(0, 2048),
     })
     const bytes = Buffer.byteLength(line) + 1

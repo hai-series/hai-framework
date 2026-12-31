@@ -71,7 +71,7 @@ export async function runPooledTransaction<T>(ops: {
       return ops.failure(error)
 
     // 保留原操作的失败及追踪编号；清理诊断只携带错误码，避免将驱动原文暴露给调用方。
-    const traceId = result.error.traceId ?? core.context.get().traceId ?? core.context.get().requestId ?? core.id.uuid()
+    const traceId = result.error.traceId ?? core.context.get().traceId ?? core.tracing.createTraceId()
     const cleanupError = {
       ...HaiReldbError.TRANSACTION_FAILED,
       message: reldbM('reldb_txFailed'),

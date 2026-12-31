@@ -8,6 +8,8 @@
 
 [Orders Console tutorial](../getting-started/kit.en.md)
 
+`kit.createHandle` stores separate `requestId` and `traceId` values in `event.locals`. `kit.client.create` injects the child span's `traceparent` on same-origin requests. Both accept `tracing`. [Trace requests across services with OpenTelemetry](../operations/tracing.en.md)
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

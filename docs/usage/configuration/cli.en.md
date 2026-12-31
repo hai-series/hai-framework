@@ -4,6 +4,8 @@
 
 [Quick start](../function/cli.en.md#quick-start) · [API reference](../function/cli.en.md#api-reference) · [Data structures](../data/cli.en.md) · [Settings and owners](#configuration-fields)
 
+Generated services configure `tracing` and `telemetry` in `config/_core.yml`. W3C propagation is automatic. Trace export is off by default. [Distributed tracing](../operations/tracing.en.md)
+
 <a id="configuration-entry"></a>
 
 ## Configuration sources

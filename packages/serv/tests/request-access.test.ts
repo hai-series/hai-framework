@@ -224,15 +224,15 @@ it('路径可关闭或强制加密，明文仍受 IP/时间约束，配置冲突
       success: true,
       data: { ip: '198.51.100.10' },
     })
-    const denied = await request('203.0.113.10', { 'x-request-id': 'plain-denied' })
+    const denied = await request('203.0.113.10', { 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'plain-denied' })
     expect(denied.status).toBe(403)
     expect(await denied.json()).toMatchObject({
-      error: { code: 'hai:common:104', traceId: 'plain-denied' },
+      error: { code: 'hai:common:104', traceId: '0123456789abcdef0123456789abcdef' },
     })
-    const mismatch = await request(undefined, { 'x-encrypted': 'true', 'x-request-id': 'plain-mismatch' })
+    const mismatch = await request(undefined, { 'x-encrypted': 'true', 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'plain-mismatch' })
     expect(mismatch.status).toBe(400)
     expect(await mismatch.json()).toMatchObject({
-      error: { code: HaiCommonError.VALIDATION_ERROR.code, traceId: 'plain-mismatch' },
+      error: { code: HaiCommonError.VALIDATION_ERROR.code, traceId: '0123456789abcdef0123456789abcdef' },
     })
     expect((await app.request('/health')).status).toBe(400)
     const protectedResponse = await client.encryptedFetch('https://example.test/health')
@@ -327,13 +327,13 @@ it('策略拒绝保持真正的加密响应，客户端可读取原因和追踪�
   })
   try {
     const response = await client.encryptedFetch('https://example.test/api/v1/external', {
-      headers: { 'origin': 'https://client.test', 'x-request-id': 'access-request-1' },
+      headers: { 'origin': 'https://client.test', 'traceparent': '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01', 'x-request-id': 'access-request-1' },
     })
     expect(response.status).toBe(403)
     expect(encryptedDenial).toBe(true)
     expect(await response.json()).toMatchObject({
       success: false,
-      error: { code: 'hai:common:104', traceId: 'access-request-1' },
+      error: { code: 'hai:common:104', traceId: '0123456789abcdef0123456789abcdef' },
     })
   }
   finally {

@@ -392,7 +392,7 @@ function databaseDiagnostic(error: HaiError, phase = 'transaction') {
       ? 'transaction'
       : phase,
     databaseErrorCode: database.code,
-    traceId: typeof traceId === 'string' && /^[\w.:-]{1,128}$/.test(traceId)
+    traceId: core.tracing.isTraceId(traceId)
       ? traceId
       : undefined,
   }

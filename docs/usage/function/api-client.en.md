@@ -8,6 +8,8 @@
 
 Import `apiClient` to call the standard IAM, Storage, and AI endpoints. It is both the default client and the place to create a separate client. Use `apiClient.iam.auth.currentUser()` with the default client. In a snippet that declares `const client = apiClient.create(contract)`, `client` is the name given to that new instance. See [when to create a separate client](#client-lifecycle).
 
+Outgoing requests carry a child span's `traceparent`. Use `tracing.propagateHeaders` to allow specific correlation headers. `ApiRequestRecord` records `requestId` and `traceId` separately. Each token refresh, retry, and SSE reconnection has its own request ID and span. After a retry, the record’s `requestId` identifies the last attempt. [Trace requests across services with OpenTelemetry](../operations/tracing.en.md)
+
 <a id="module-dependencies"></a>
 
 ## Dependencies
@@ -1136,7 +1138,7 @@ Use observations to match a failure to its procedure, elapsed time, and request 
 | --- | --- | --- | --- | --- |
 | `client.observeRequests(observer)` | Subscribe to settled logical request outcomes. | Required synchronous `observer(record: ApiRequestRecord)`. | Unsubscribe function. Close also removes subscriptions. Observer errors do not alter the request result. | `const unsubscribe = client.observeRequests(record => collect(record))` |
 
-The record has `requestId`, `procedure`, `timestamp` (Unix milliseconds), `duration` (milliseconds), `success`, and `attempts`. It may also contain `errorCode`, `method`, `url`, and HTTP `status`. A request with zero attempts or no available HTTP response can omit `status`. An HTTP 200 carrying a failed `HaiResult` reports `success: false`. For a stream, the outcome describes stream setup.
+The record has `requestId`, `procedure`, `timestamp` (Unix milliseconds), `duration` (milliseconds), `success`, and `attempts`. It may also contain `traceId`, `errorCode`, `method`, `url`, and HTTP `status`. A request with zero attempts or no available HTTP response can omit `status`. An HTTP 200 carrying a failed `HaiResult` reports `success: false`. For a stream, the outcome describes stream setup.
 
 #### Scenario: Capture the outcome of a public policy request
 

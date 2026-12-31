@@ -218,7 +218,7 @@ describe('api-client transport', () => {
         success: false,
         error: {
           code: HaiApiClientError.VALIDATION_FAILED.code,
-          traceId: 'clock-api',
+          traceId: expect.stringMatching(/^[0-9a-f]{32}$/),
           cause: {
             transportCode: HaiCryptoError.TRANSPORT_TIME_INVALID.code,
             serverTime: expect.any(Number),

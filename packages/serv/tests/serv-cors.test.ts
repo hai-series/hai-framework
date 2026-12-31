@@ -88,7 +88,7 @@ describe('serv.cors', () => {
   it.each([
     {
       allowedHeaders: ['Content-Type', 'X-Widget-Id'],
-      expected: 'content-type, x-widget-id',
+      expected: 'content-type, x-widget-id, traceparent, tracestate, x-request-id, x-trace-id',
     },
     { allowedHeaders: [], expected: null },
   ])('预检使用显式请求头列表 $allowedHeaders', async ({ allowedHeaders, expected }) => {

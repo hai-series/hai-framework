@@ -10,6 +10,8 @@ Serv は共有 HTTP 契約とハンドラーを Node アプリにまとめます
 
 `serv.createApp` に `readiness(signal)` を渡せます。`/health` は生存確認、`/ready` は依存先とレート制限ストアの確認です。失敗時は 503 を返し、連続 2 回成功すると復帰します。
 
+`serv.createApp({ tracing, … })` はリクエストごとにサーバー Span を作成します。`X-Request-Id` は個別の要求を示し、`X-Trace-Id` はログ、エラー、監査の `traceId` と一致します。 [OpenTelemetry でサービス間の要求を追跡する](../operations/tracing.ja.md)
+
 <a id="module-dependencies"></a>
 
 ## 依存関係
