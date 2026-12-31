@@ -16,6 +16,8 @@
 
 認証オプションとコールバックを含む実装例は、[ブラウザーのセッション更新](../function/api-client.ja.md#browser-refresh)と[同じ利用者での再ログイン](../function/api-client.ja.md#recover-session)を参照してください。
 
+`auth.refreshTimeoutMs` の既定値は 10000 ミリ秒です。認証情報の読み取りから更新レスポンスの本文を読み終えるまでが対象です。タイムアウト時は認証情報を保持し、後から届いた結果を破棄します。
+
 <a id="configuration-fields"></a>
 
 <a id="configuration-sources"></a>

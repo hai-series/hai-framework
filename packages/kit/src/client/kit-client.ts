@@ -247,21 +247,16 @@ export function installBrowserTransportFetch(transportConfig?: ClientTransportCo
     const requestUrl = new URL(request.url, origin)
     const headers = new Headers(request.headers)
 
+    // 合并 init 时正文已经移交给 request，透传也必须使用合并后的请求。
     if (!shouldUseTransportForUrl(requestUrl, {
       origin,
       keyExchangePath,
       excludePaths: transportConfig.excludePaths,
       basePath,
       contractApiPrefix,
-    })) {
-      return originalFetch(input, init)
+    }) || headers.has(crypto.transport.protocol.CLIENT_ID_HEADER) || !canUseTransportForRequest(request)) {
+      return originalFetch(request)
     }
-
-    if (headers.has(crypto.transport.protocol.CLIENT_ID_HEADER))
-      return originalFetch(input, init)
-
-    if (!canUseTransportForRequest(request))
-      return originalFetch(input, init)
 
     return transportClient.encryptedFetch(request)
   }

@@ -16,6 +16,8 @@
 
 浏览器登录、刷新失败回调和原地恢复的完整配置见[刷新会话](../function/api-client.md#browser-refresh)和[恢复同一用户](../function/api-client.md#recover-session)。
 
+`auth.refreshTimeoutMs` 默认 10000 毫秒，涵盖从读取凭据到读完刷新响应的时间。超时保留凭据，丢弃迟到的结果。
+
 <a id="configuration-fields"></a>
 
 <a id="configuration-sources"></a>

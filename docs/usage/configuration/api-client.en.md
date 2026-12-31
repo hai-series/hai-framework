@@ -14,6 +14,8 @@ Outgoing requests carry a child span's `traceparent`. Use `tracing.propagateHead
 
 See [browser session refresh](../function/api-client.en.md#browser-refresh) and [same-user recovery](../function/api-client.en.md#recover-session) for complete authentication options and callbacks.
 
+`auth.refreshTimeoutMs` defaults to 10000 ms and covers the time from reading credentials through reading the refresh response body. On timeout the client retains the credentials and discards late results.
+
 <a id="configuration-fields"></a>
 
 <a id="configuration-sources"></a>

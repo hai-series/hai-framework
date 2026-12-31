@@ -32,6 +32,7 @@ import type { TokenPair, TokenStorage } from './api-client-types.js'
 import { HaiErrorSchema } from '@h-ai/api-contract'
 import { core } from '@h-ai/core'
 import { z } from 'zod'
+import { waitForRequest } from './api-client-request.js'
 
 const logger = core.logger.child({ module: 'api-client', scope: 'auth' })
 
@@ -154,7 +155,7 @@ type RefreshCallback = (tokens: TokenPair) => void
  * @param refreshEndpointUrl - baseUrl 与 refreshPath 组合后的完整 URL。
  * @param fetchFn - 实际 fetch；Cookie 模式发送凭据，普通模式发送 JSON refreshToken。
  * @param onRefreshFailed - 当前代际明确失效后的同步通知。
- * @param refreshTimeoutMs - fetch 中断超时毫秒数；依赖 fetch 实现响应 signal。
+ * @param refreshTimeoutMs - 从读取凭据到读完刷新响应的等待上限，单位毫秒。
  * @returns 内部管理器；不要绕过它直接更新已绑定的 storage。
  *
  * @example 模块内部上下文
@@ -341,24 +342,24 @@ export function createTokenManager(
    * ```
    */
   async function doRefresh(refreshGeneration: number, controller: AbortController): Promise<TokenPair | null> {
-    // 登录/退出可能正在异步落盘，刷新只能读取其完成后的凭据。
-    await storageMutation
-    if (refreshGeneration !== generation || storageBlocked)
-      return null
-    const refreshToken = await storage.getRefreshToken()
-    if (refreshGeneration !== generation)
-      return null
-    if (!refreshToken) {
-      sessionInvalid = true
-      logger.debug('Token refresh skipped, no refresh token available')
-      onRefreshFailed?.()
-      return null
-    }
-
-    logger.debug('Refreshing token')
-    // 超时保护：避免 refresh 接口挂死时 dedup Promise 永不 resolve，连带所有等待者 hang。
+    // 读取原生凭据、生成请求头和读取响应共用一个期限，避免任一环节阻塞所有等待者。
     const timeoutId = setTimeout(() => controller.abort(), refreshTimeoutMs)
     try {
+      // 登录或退出可能正在异步落盘，刷新只能读取其完成后的凭据。
+      await waitForRequest(controller.signal, () => storageMutation)
+      if (refreshGeneration !== generation || storageBlocked)
+        return null
+      const refreshToken = await waitForRequest(controller.signal, () => storage.getRefreshToken())
+      if (refreshGeneration !== generation)
+        return null
+      if (!refreshToken) {
+        sessionInvalid = true
+        logger.debug('Token refresh skipped, no refresh token available')
+        onRefreshFailed?.()
+        return null
+      }
+
+      logger.debug('Refreshing token')
       // httpOnly cookie 模式：浏览器自动发送 Cookie，请求体无需携带 refreshToken；
       // 同时设置 credentials:'include' 以支持跨域 Cookie 发送。
       const useHttpOnlyCookie = refreshToken === HTTPONLY_COOKIE_SENTINEL
@@ -373,13 +374,16 @@ export function createTokenManager(
       if (!useHttpOnlyCookie) {
         requestInit.headers = { 'Content-Type': 'application/json' }
       }
-      const response = await fetchFn(refreshEndpointUrl, requestInit)
+      const response = await waitForRequest(controller.signal, () => fetchFn(refreshEndpointUrl, requestInit))
       if (refreshGeneration !== generation)
         return null
 
       const body = response.ok
-        ? await response.json() as { success?: unknown, error?: unknown, data?: unknown } | null
+        ? await waitForRequest(controller.signal, () => response.json()) as { success?: unknown, error?: unknown, data?: unknown } | null
         : undefined
+      // 响应已完整到达，令牌落盘仍按原有队列顺序完成，不能在一对凭据之间打断。
+      controller.signal.throwIfAborted()
+      clearTimeout(timeoutId)
       if (refreshGeneration !== generation)
         return null
 

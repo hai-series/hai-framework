@@ -163,7 +163,10 @@ async function initialize(): Promise<void> {
       headers: native
         ? { 'x-hai-token-transport': 'body' }
         : {},
-      auth: { storage },
+      auth: {
+        storage,
+        terminalType: native ? 'app' : 'web',
+      },
       ...(transport
         ? { transport }
         : {}),
@@ -191,7 +194,10 @@ async function initialize(): Promise<void> {
     headers: native
       ? { 'x-hai-token-transport': 'body' }
       : {},
-    auth: { storage },
+    auth: {
+      storage,
+      terminalType: native ? 'app' : 'web',
+    },
   })
   if (!result.success)
     throw new Error(result.error.message, { cause: result.error })

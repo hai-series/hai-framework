@@ -47,6 +47,86 @@ describe('apiClient.tokenStorage.memory', () => {
 })
 
 describe('createTokenManager', () => {
+  it('读取刷新凭据超时也能解除去重，迟到的读取不能发起请求', async () => {
+    vi.useFakeTimers()
+    const read = deferred<string>()
+    try {
+      const storage = apiClient.tokenStorage.memory()
+      await storage.setRefreshToken('original')
+      vi.spyOn(storage, 'getRefreshToken').mockReturnValueOnce(read.promise)
+      const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+        success: true,
+        data: tokenPair('next'),
+      }))
+      const manager = createTokenManager(storage, 'https://api.test.com/auth/refresh', request, undefined, 20)
+      const completed = vi.fn()
+      const pending = manager.refresh().then(completed)
+      await vi.advanceTimersByTimeAsync(21)
+      expect(completed).toHaveBeenCalledWith(null)
+      expect(await manager.refresh()).toEqual(tokenPair('next'))
+      read.resolve('old')
+      await pending
+      await vi.advanceTimersByTimeAsync(0)
+      expect(request).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      read.resolve('old')
+      vi.useRealTimers()
+    }
+  })
+
+  it.each(['fetch', 'json'])('刷新 %s 忽略取消时仍按时释放等待者且拒收迟到结果', async (stage) => {
+    vi.useFakeTimers()
+    const late = deferred<void>()
+    try {
+      const storage = apiClient.tokenStorage.memory()
+      await storage.setRefreshToken('original')
+      const request = vi.fn<typeof fetch>().mockImplementationOnce(async () => {
+        const response = Response.json({
+          success: true,
+          data: tokenPair('late'),
+        })
+        if (stage === 'fetch') {
+          await late.promise
+        }
+        else {
+          vi.spyOn(response, 'json').mockImplementation(async () => {
+            await late.promise
+            return {
+              success: true,
+              data: tokenPair('late'),
+            }
+          })
+        }
+        return response
+      }).mockResolvedValueOnce(Response.json({
+        success: true,
+        data: tokenPair('next'),
+      }))
+      const failed = vi.fn()
+      const manager = createTokenManager(storage, 'https://api.test.com/auth/refresh', request, failed, 20)
+      const completed = vi.fn()
+      const pending = Promise.all([
+        manager.refresh(),
+        manager.refresh(),
+      ]).then(completed)
+      await vi.advanceTimersByTimeAsync(21)
+      expect(request).toHaveBeenCalledTimes(1)
+      expect(completed).toHaveBeenCalledWith([null, null])
+      expect(await storage.getRefreshToken()).toBe('original')
+      expect(failed).not.toHaveBeenCalled()
+      expect(await manager.refresh()).toEqual(tokenPair('next'))
+      late.resolve()
+      await pending
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await storage.getRefreshToken()).toBe('next-refresh')
+    }
+    finally {
+      late.resolve()
+      vi.useRealTimers()
+    }
+  })
+
   it('替换账号时未提供 refreshToken 不保留旧账号的刷新凭据', async () => {
     const storage = apiClient.tokenStorage.memory()
     await storage.setRefreshToken('old-account-refresh')

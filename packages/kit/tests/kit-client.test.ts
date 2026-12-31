@@ -641,6 +641,33 @@ describe('installBrowserTransportFetch', () => {
     expect(await response.text()).toBe('<html>ok</html>')
   })
 
+  it.each([
+    { excludePaths: [] },
+    {
+      excludePaths: ['/api/auth/profile/avatar'],
+    },
+  ])('可重试上传经过浏览器全局包装后正文仍可读取 %j', async ({ excludePaths }) => {
+    const url = 'http://localhost/api/auth/profile/avatar'
+    const body = new FormData()
+    body.set('file', new Blob(['avatar'], { type: 'image/png' }), 'avatar.png')
+    setDocumentCookie('hai_csrf=upload-csrf')
+    const send = vi.fn<typeof fetch>(async (input, init) => {
+      const request = new Request(input, init)
+      expect(request.headers.get('X-CSRF-Token')).toBe('upload-csrf')
+      const file = (await request.formData()).get('file')
+      expect(file).toBeInstanceOf(Blob)
+      expect(file instanceof Blob && await file.text()).toBe('avatar')
+      return new Response('ok')
+    })
+    stubBrowserFetch(send)
+    kit.client.installBrowserTransportFetch({ crypto, excludePaths })
+    const client = kit.client.create({
+      recoverSession: async () => false,
+    })
+    expect((await client.apiFetch(url, { method: 'POST', body })).ok).toBe(true)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it('multipart 上传请求保持原样透传', async () => {
     const formData = new FormData()
     formData.append('file', new Blob(['avatar'], { type: 'image/png' }), 'avatar.png')

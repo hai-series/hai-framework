@@ -47,6 +47,8 @@ export function buildTokenManager(config: ApiClientConfig, transport: TransportC
     const configured = typeof config.headers === 'function'
       ? await config.headers()
       : config.headers ?? {}
+    // 异步请求头可能在刷新超时后才返回，不能再启动传输。
+    init?.signal?.throwIfAborted()
     const headers = new Headers(configured)
     if (!headers.has('accept-language'))
       headers.set('accept-language', core.i18n.getGlobalLocale())

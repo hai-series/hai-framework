@@ -128,12 +128,18 @@ function instantiate(options: { encrypted?: boolean, transport?: string, native?
 }
 
 describe('generated mobile crypto transport', () => {
-  it.each([false, true])('selects the platform token storage and refresh channel (native=%s)', async (native) => {
-    const fixture = instantiate({ native })
+  it.each([
+    { native: true, encrypted: true },
+    { native: false, encrypted: true },
+    { native: true, encrypted: false },
+    { native: false, encrypted: false },
+  ])('selects the terminal, token storage and refresh channel %j', async ({ native, encrypted }) => {
+    const fixture = instantiate({ native, encrypted })
     await fixture.application.initApi()
     expect(fixture.client.init.mock.calls[0]?.[0]).toMatchObject({
       clientName: 'hai-mobile-app',
       auth: {
+        terminalType: native ? 'app' : 'web',
         storage: {
           kind: native ? 'native' : 'httpOnlyCookie',
         },

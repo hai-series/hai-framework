@@ -19,6 +19,43 @@ function denied(code = 'hai:iam:105') {
 }
 
 describe('in-place session recovery', () => {
+  it('刷新等待异步请求头超时后不再发起刷新或重放写入', async () => {
+    const client = apiClient.create(contract)
+    const storage = apiClient.tokenStorage.memory()
+    await storage.setRefreshToken('existing-refresh')
+    const headers = Promise.withResolvers<Record<string, string>>()
+    const started = Promise.withResolvers<void>()
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => denied())
+    try {
+      const initialized = await client.init({
+        baseUrl: 'https://app.test/api',
+        fetch,
+        headers: async () => {
+          if (fetch.mock.calls.length === 0)
+            return {}
+          started.resolve()
+          return headers.promise
+        },
+        auth: { storage, refreshTimeoutMs: 25 },
+      })
+      expect(initialized.success).toBe(true)
+      const result = client.save({ draft: 'original' })
+      await started.promise
+      expect(await result).toMatchObject({
+        success: false,
+        error: { code: 'hai:iam:105' },
+      })
+      headers.resolve({})
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(await storage.getRefreshToken()).toBe('existing-refresh')
+    }
+    finally {
+      headers.resolve({})
+      await client.close()
+    }
+  })
+
   it.each(['memory', 'cookie'] as const)('%s 刷新限流保留会话，后续请求成功轮换后只重发一次', async (mode) => {
     const client = apiClient.create(contract)
     const storage = mode === 'cookie'

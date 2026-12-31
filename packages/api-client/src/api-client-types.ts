@@ -194,9 +194,8 @@ export interface AuthConfig {
   /** 刷新接口路径，相对于 `baseUrl`，默认 `/auth/refresh`。 */
   readonly refreshPath?: string
   /**
-   * 刷新请求超时（ms），默认 10_000。
-   * 避免 refresh 接口上游挂死时所有 dedup 调用方一起 hang。
-   * 超时后按现有 transient 失败处理（不清 token，下次请求可重试）。
+   * 从读取凭据到读完刷新响应的等待上限（毫秒），默认 10_000。
+   * 超时保留凭据并丢弃迟到的结果，下次请求可重试。已开始的成对凭据写入不被打断。
    */
   readonly refreshTimeoutMs?: number
   /** 刷新成功回调，用于同步状态（例如多 Tab 广播）。 */

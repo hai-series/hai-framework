@@ -185,7 +185,7 @@ export function stopAccountApi() {
 | --- | --- |
 | `storage` | 选择上面的适配器。默认 Cookie；Node.js/SSR 每个实例单独创建内存，原生可注入平台适配器。 |
 | `refreshPath` | 默认 `/auth/refresh`，加在 `baseUrl` 后。配置成服务端实际挂载的路径。 |
-| `refreshTimeoutMs` | 默认 `10000` 毫秒。限制一次刷新等待时间。网络出错、限流或刷新超时会保留凭据，后续请求可再次尝试。 |
+| `refreshTimeoutMs` | 默认 `10000` 毫秒。刷新等待上限涵盖凭据读取、异步请求头、请求和响应正文。超时后丢弃迟到的响应，不重发原请求。网络出错、限流或刷新超时会保留凭据，后续请求可再次尝试。 |
 | `terminalType` | 默认 `web`。另有 `app`、`desktop`、`api`。见[会话分组](#terminal-type)。 |
 | `onTokenRefreshed` | 适合应用启动时就确定的同步回调。在凭据刷新并写入成功后执行，例如更新界面的有效期。页面自己的订阅可以用 `apiClient.auth.onTokenRefreshed()`。 |
 | `onRefreshFailed` | 未配置 `recoverSession` 时，可在刷新明确失败后提示重新登录，例如刷新返回 401、存储无刷新令牌或收到无法使用的刷新数据。 |

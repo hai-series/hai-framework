@@ -119,7 +119,7 @@ SSR では認証情報とストレージをリクエストごとに用意しま�
 | `storage` | `TokenStorage`、既定 `apiClient.tokenStorage.httpOnlyCookie()` | トークンの保存先。Node.js や SSR ではリクエストごとに選ぶ | `storage: apiClient.tokenStorage.memory()` で SSR リクエストの資格情報を分離する |
 | `terminalType` | `'web' / 'app' / 'desktop' / 'api'`、既定 `web` | `x-hai-terminal` に送る IAM のセッション区分。許可する区分はホストの設定で決まる | `terminalType: 'app'` で Capacitor のセッションをアプリ用に分類する |
 | `refreshPath` | `string`、既定 `/auth/refresh` | `baseUrl` の API 接頭辞の下にある更新エンドポイント | `refreshPath: '/auth/refresh'` と `baseUrl: '/api/v1'` で `/api/v1/auth/refresh` を呼ぶ |
-| `refreshTimeoutMs` | `number`、既定 10,000 ミリ秒 | 更新の待機期限。期限超過時も資格情報を保持する | `refreshTimeoutMs: 8000` で更新待ちを 8 秒に制限する |
+| `refreshTimeoutMs` | `number`、既定 10,000 ミリ秒 | 資格情報の読み込み、非同期ヘッダー、更新リクエスト、応答本文の待機期限。期限を過ぎると資格情報を保持し、遅れて届いた応答を破棄して元のリクエストの再送を止める | `refreshTimeoutMs: 8000` で更新待ちを 8 秒に制限する |
 | `onTokenRefreshed` | `(tokens: TokenPair) => void`、省略可 | 新しいトークンを書き込んだ後に呼ぶ同期コールバック | `onTokenRefreshed: tokens => updateExpiry(tokens.expiresIn)` で有効期間の表示を更新する |
 | `onRefreshFailed` | `() => void`、省略可 | `recoverSession` が未設定で、更新の明示的な失敗や資格情報の欠落を処理するときの通知 | `onRefreshFailed: showSignIn` でサインイン画面への切り替えをアプリに通知する |
 | `recoverSession` | `() => Promise<boolean>`、省略可 | 同じ利用者で再ログインし、新しい資格情報を書き込んだ後に `true`。キャンセルや失敗では `false` | [同じ利用者での再ログイン](#recover-session)で中断した画面の操作を引き継ぐ |

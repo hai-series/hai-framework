@@ -65,6 +65,8 @@ export async function loadAuthPolicy(baseUrl: string) {
 
 浏览器 Cookie 模式自动发送 `credentials: 'include'`。跨域服务端允许指定的页面 Origin 和凭据，Cookie 属性应与部署域名匹配。使用 Serv 的后端在 `serv.createApp` 选项中提供 `auth: { iam }` 和 `refreshCookie: {}`，浏览器调用配置中的刷新路径。Node.js SSR 的全局 Fetch 不带浏览器的 Cookie jar，入站身份由应用按请求注入。
 
+登录前按宿主设置 `auth.terminalType`。Capacitor 原生端使用 `app`，Tauri 原生端使用 `desktop`，浏览器预览使用 `web`。该值决定会话限额分组。
+
 同一 Serv 同时服务浏览器和原生应用时，两端沿用项目的 `refreshCookie.nativeTokenTransport` 约定。独立 `mobile-app` 配合 `api` 使用 `clientName: 'hai-mobile-app'`，Fullstack 移动端使用 `<项目名>-app`。仅在原生宿主设置 `headers: { 'x-hai-token-transport': 'body' }` 和 `auth.storage: capacitor.createTokenStorage()`。服务端同时核对请求标记、客户端名称和允许的原生 Origin。`auth.terminalType` 只设置 `x-hai-terminal`，不能单独切换刷新方式。浏览器保留 Cookie 流程。原生应用安装对应的安全存储插件，分别验证登录、重启后刷新和退出。
 
 跨域接入时按独立 `api` 模板合并 CORS 请求头。在 YAML 的允许列表上补齐 `x-request-client`、`x-hai-terminal`、`x-hai-token-transport` 和 `x-hai-reauthentication`，保留授权、内容类型和自定义头。Web 配置明确的页面 Origin 并允许凭据，原生来源填入 `cors.nativeOrigins`。分别检查 OPTIONS、登录、重启后刷新和退出。Web 的刷新凭据仅由浏览器 Cookie 管理，原生应用从安全存储读取并通过请求体续期。Serv 刷新 Cookie 使用 `SameSite=Strict`。Web 页面与 API 应同站部署，例如同协议同主机的不同端口。跨站部署可通过站内反向代理转发 API。

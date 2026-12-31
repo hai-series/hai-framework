@@ -102,6 +102,36 @@ test.describe('Transport enabled E2E', () => {
     await loginViaUi(page)
   })
 
+  test('默认管理员可保存及清空显示名，上传头像保留未提交的草稿', async ({ page }) => {
+    await loginViaUi(page)
+    await page.goto('/admin/profile')
+    await waitForHydration(page)
+    const profile = page.locator('.user-profile')
+    const name = profile.locator('input[name=displayName]')
+    await expect(profile.locator('input[name=email]')).toHaveValue('admin@example.invalid')
+    for (const value of ['Saved Name', '']) {
+      await name.fill(value)
+      const [saved] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/api/auth/profile') && response.request().method() === 'PUT'),
+        profile.locator('button[type=submit]').click(),
+      ])
+      expect(saved.ok()).toBe(true)
+      await expect(page.locator('.hai-toast-item[data-variant="success"]').first()).toBeVisible()
+      await page.reload()
+      await waitForHydration(page)
+      await expect(name).toHaveValue(value)
+    }
+    await name.fill('Unsaved draft')
+    const [uploaded] = await Promise.all([
+      page.waitForResponse(response => response.url().includes('/api/auth/profile/avatar') && response.request().method() === 'POST'),
+      profile.locator('input[type=file]').setInputFiles('static/favicon.png'),
+    ])
+    expect(uploaded.ok()).toBe(true)
+    await expect(profile.locator('.avatar img')).toHaveCount(1)
+    await expect(page.locator('.hai-toast-item[data-variant="success"]').first()).toBeVisible()
+    await expect(name).toHaveValue('Unsaved draft')
+  })
+
   test('renews transport before SvelteKit navigation after idle', async ({ page }) => {
     await loginViaUi(page)
     await page.getByTestId('admin-primary').locator('a[href="/admin/iam/users"]').click()
