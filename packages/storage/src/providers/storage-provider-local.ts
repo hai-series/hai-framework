@@ -164,15 +164,13 @@ function calculateEtag(stat: fs.Stats | fs.BigIntStats): string {
   return `"${stat.size.toString(16)}-${modified.toString(16)}"`
 }
 
-/** 内容由独立临时文件发布；rename/link 不改变这些身份字段，不能使用发布时会变化的 ctime。 */
+/** 仅使用临时文件发布前后都稳定的字段。NTFS 可能让同名新文件继承旧文件的创建时间。 */
 function metadataGeneration(stat: fs.BigIntStats): string {
-  return crypto.createHash('sha256').update([
-    stat.dev,
-    stat.ino,
-    stat.birthtimeNs,
-    stat.mtimeNs,
-    stat.size,
-  ].join(':')).digest('hex')
+  const identity = [stat.dev, stat.ino]
+  if (process.platform !== 'win32')
+    identity.push(stat.birthtimeNs)
+  identity.push(stat.mtimeNs, stat.size)
+  return crypto.createHash('sha256').update(identity.join(':')).digest('hex')
 }
 
 /** Windows 从临时硬链接打开后立即移除链接，使正文流不会阻止原键的原子覆盖。 */
@@ -204,7 +202,7 @@ async function openReadHandle(filePath: string): Promise<fsp.FileHandle> {
     handle = await fsp.open(temporaryPath, flags)
     // Windows 没有 O_NOFOLLOW，必须与创建链接前的源文件版本比较。
     const opened = await handle.stat({ bigint: true })
-    if (!opened.isFile() || metadataGeneration(source) !== metadataGeneration(opened))
+    if (!opened.isFile() || opened.birthtimeNs !== source.birthtimeNs || metadataGeneration(source) !== metadataGeneration(opened))
       throw createInvalidPathError()
     await removeReadLink()
     return handle

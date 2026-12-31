@@ -18,7 +18,7 @@
 - CRUD 卡片可独立指定展示字段。管理台和 CLI 模板统一按变化字段保存。角色编辑只保存描述时，其他人已修改的角色名和权限会保留。
 - IAM 统一联系方式的存储、登录和找回规则。账号删除、角色关联清理和 API Key 清理在同一事务提交。并发换头像和删除账号按实际写入顺序取得应清理的原文件。
 - 个人资料和偏好按字段更新。保存时直接返回提交结果，未改的旧字段不会阻塞其他字段的格式校验。管理台注册冲突保留字段名，账号读取失败保留错误状态。头像由专用接口管理。CLI 生成的 Fullstack 项目也执行同一套规则。
-- 修复[本地存储](docs/usage/data/storage.md)并发覆盖、复制和删除同一文件时遗留旧元数据的问题。本地写入和复制在调用时固定自定义元数据，保证写入与回执一致。上传流仍可并行，同一进程内按目标路径依次提交。已有文件格式不变，不自动清理历史残留。
+- 修复[本地存储](docs/usage/data/storage.md)并发覆盖、复制和删除同一文件时遗留旧元数据的问题。本地写入和复制在调用时固定自定义元数据，保证写入与回执一致。上传流仍可并行，同一进程内按目标路径依次提交。Windows 本地存储调整了元数据文件名，升级前需导出旧对象。其他平台与 S3 保持原样，不自动清理历史残留。
 - API 客户端的 `auth.refreshTimeoutMs` 默认 10 秒，覆盖读取凭据到读完响应。超时保留凭据，丢弃迟到的结果。Kit 透传合并后的请求，保留请求正文。
 - 移动端和桌面端原生登录分别使用 `app` 和 `desktop` 的会话限额，浏览器预览使用 `web`。升级后请核对各终端的并发登录限制。
 - 官网完善 51 组设计对照示例的交互，示例应用、文档和 CLI 模板统一使用 Hai 品牌图标。工作区和模板使用 pnpm 12.31.0，桌面应用与模板的 Tauri JS API 和 Rust 库统一到 2.12 系列。
@@ -37,6 +37,7 @@
 | 头像 | 普通资料更新可传 `avatar` 或 `avatarUrl` | 从资料请求中移除这两个字段。管理台使用 `POST /api/auth/profile/avatar`，Fullstack 使用 `POST /profile/avatar`（相对 API 前缀）。服务端上传后调用 `iam.user.replaceAvatar(id, url, { accessToken })`，代传由管理端鉴权。成功后只回收原账号托管的旧文件。 |
 | 删除账号 | `iam.user.deleteUser(id)` 成功无数据，开发版另有 `deleteUserWithAvatar` | 统一使用 `iam.user.deleteUser(id)`，先检查 `result.success`，再读取 `result.data.previousAvatarUrl`。移除旧方法和 `HaiResult<void>` 假设。不要将原头像地址转发给 HTTP 调用方。 |
 | Svelte 表单 | 编辑处理器读取完整记录，开发版 CRUD 可选 `changedFieldsOnly` | 移除选项。更新接口接受局部字段，保留未提交项。新建仍提交全部可写字段。`UserProfileSubmitData` 各字段可选，宿主去掉重复的差异计算。未修改时不会触发保存回调，主动清空仍触发。 |
+| Windows 本地存储 | 元数据文件名包含创建时间的摘要，同名重建时可能找不到元数据 | 从摘要中移除创建时间。停写并备份旧目录，用旧版导出对象键、正文、`contentType` 和 `metadata`，再用新版 `storage.file.put` 写入新目录。按[迁移步骤](docs/usage/data/storage.md#windows-metadata)核对 `head`、`get` 后切换。回退时恢复旧版和原目录并核对新增写入。 |
 | 已生成项目 | 旧入口、契约和客户端可能单独维护 | 同步更新框架包、生成工程的契约、服务过程、资料表单和测试。升级 CLI 不会自动重写已有项目。原来依赖 HA 演练路径的脚本改用 `examples/deployment/ha/`。 |
 
 **账号数据库准备与回退**

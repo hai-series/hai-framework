@@ -88,12 +88,18 @@ With the local root `./data/storage` and object key `reports/order-42.txt`, Stor
 }
 ```
 
-This metadata file records `text/plain` and the custom attribute `orderId: order-42`, without file contents, size or modification time. When neither attribute is supplied on upload, the metadata JSON contains `{}`; the uploaded file's contents are unaffected. Its filename contains a 64-character hexadecimal SHA-256 hash of the file's device ID, inode, creation time, modification time and size. These values identify the matching metadata file; applications must not rename or edit it manually.
+This metadata file records `text/plain` and the custom attribute `orderId: order-42`, without file contents, size or modification time. When neither attribute is supplied on upload, the metadata JSON contains `{}`; the uploaded file's contents are unaffected. The filename is a 64-character hexadecimal SHA-256 digest. Windows uses the volume ID, file ID, modification time and size. NTFS can reuse a previous creation time when a deleted name is reused, so Windows excludes it from the digest. Other platforms still use the device ID, inode, creation time, modification time and size. Do not rename or edit the metadata files manually.
 
 A local Storage instance can receive several upload streams in parallel. Writes, copies and deletes to the same destination commit one at a time as they become ready. Each operation identifies the current file just before committing and then removes only the metadata for the version it replaced or deleted. For example, if two uploads and their cleanup succeed, only the last committed file and its metadata remain. Separate processes do not share this queue.
 
 If metadata cleanup fails after the content was written or deleted, the operation still succeeds and logs a warning. Old metadata files may remain. Storage does not scan for earlier leftovers or remove the `.hai-storage-meta/` directory. Keep the current metadata file. Reading the file attributes fails if it is missing or invalid.
 
-When restoring a filesystem snapshot, retain both the contents and `.hai-storage-meta/`, preserving all five values above. A regular copy may change them even when the metadata directory is copied too, so `file.head()` may fail to find the matching file. To migrate between filesystems, pause source writes, read the type and custom attributes with `file.head()`, and read the contents with `file.getStream()`. Use `file.put()` on the destination to write the object and create a new metadata file.
+When restoring a filesystem snapshot, retain both the contents and `.hai-storage-meta/`, preserving the values used to identify files on the current platform. A regular copy may change them even when the metadata directory is copied too, so `file.head()` may fail to find the matching file. To migrate between filesystems, pause source writes, read the type and custom attributes with `file.head()`, and read the contents with `file.getStream()`. Use `file.put()` on the destination to write the object and create a new metadata file.
 
 On Windows, a local read briefly creates a hard link named `<random-id>.upload.tmp` in the same directory, opens it and immediately removes the link. The link is another name for the same file; it does not copy the contents. An opened stream keeps reading the original file while another request can replace the original key. The filesystem must support hard links, and the service account needs permission to create and delete temporary files in the object directory. Temporary links are excluded from object listings.
+
+<a id="windows-metadata"></a>
+
+### Upgrading local objects on Windows to 1.0.0-rc.4
+
+When upgrading to 1.0.0-rc.4 with existing local objects on Windows, pause writes and back up the entire directory. Use the old version to export each key, body, `contentType` and `metadata`. Use `storage.file.put` with the new version to upload them to a fresh directory. Verify attributes and content with `head` and `get` before switching directories. To roll back, restore the old version and directory and reconcile later writes. S3 and local directories on other platforms are unaffected.

@@ -449,6 +449,31 @@ it.each(['close', 'abort'] as const)('releases an opened file before the first r
   }
 })
 
+it('keeps Windows metadata when the destination inherits an earlier creation time', async () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+  const stat = vi.spyOn(fileSystem, 'stat')
+  try {
+    // 即使在非 Windows 上也模拟 NTFS 同名文件重新发布后的创建时间变化。
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
+    const key = 'report.txt'
+    const metadata = { owner: 'new' }
+    expect((await storage.file.put(key, 'new', { metadata })).success).toBe(true)
+    const published = await fileSystem.stat(join(root, key), { bigint: true })
+    published.birthtimeNs -= 1_000_000_000n
+    stat.mockResolvedValue(published)
+    expect(await storage.file.head(key)).toMatchObject({
+      success: true,
+      data: { metadata },
+    })
+    expect((await storage.file.delete(key)).success).toBe(true)
+    expect(await readdir(join(root, '.hai-storage-meta'))).toEqual([])
+  }
+  finally {
+    stat.mockRestore()
+    Object.defineProperty(process, 'platform', platform)
+  }
+})
+
 it.skipIf(process.platform !== 'win32')('rejects a replaced read link on Windows without deleting the replacement', async () => {
   expect((await storage.file.put('report.txt', 'content')).success).toBe(true)
   const original = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')

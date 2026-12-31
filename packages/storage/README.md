@@ -53,6 +53,8 @@ S3 每次请求尝试的连接超时为 5 秒，套接字连续空闲 60 秒后�
 
 本地存储的 `file.put()` 和 `file.copy()` 在调用时复制传入的 `contentType` 和 `metadata`。修改原选项不会改变本次写入或回执。复制时省略的字段沿用源文件对应版本的值。
 
+Windows 本地存储从 1.0.0-rc.4 起更改了元数据文件名。升级前请按[迁移步骤](../../docs/usage/data/storage.md#windows-metadata)用旧版导出已有对象。
+
 ## 开发测试
 
 在仓库根目录执行。
