@@ -1,7 +1,7 @@
 {
   "name": "agent",
   "type": "module",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "private": true,
   "description": "Hai Framework multi-user agent workspace.",
   "keywords": [

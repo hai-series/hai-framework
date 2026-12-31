@@ -1,7 +1,7 @@
 {
   "name": "@h-ai/deploy",
   "type": "module",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "description": "Hai Framework deployment automation module.",
   "license": "Apache-2.0",
   "exports": {
