@@ -36,6 +36,7 @@ const state = vi.hoisted(() => {
     }
   }
   const modules = {
+    telemetry: lifecycle('telemetry'),
     reldb: {
       ...lifecycle('reldb'),
       ddl: {
@@ -83,6 +84,7 @@ vi.mock('./vision-records.js', () => ({
 vi.mock('@h-ai/core', () => ({
   core: {
     init: vi.fn(),
+    telemetry: state.modules.telemetry,
     logger: {
       info: vi.fn(),
       warn: vi.fn(),
@@ -121,6 +123,16 @@ beforeEach(() => {
 })
 
 describe('h5-app application startup', () => {
+  it('遥测启动失败时先清理，重试成功后才连接数据库', async () => {
+    state.settings.failInit = 'telemetry'
+    const { initApp } = await import('./init.js')
+    await expect(initApp()).rejects.toThrow('unavailable')
+    expect(state.calls).toEqual(['telemetry.init', 'telemetry.close'])
+    state.settings.failInit = ''
+    await initApp()
+    expect(state.calls.slice(2, 4)).toEqual(['telemetry.init', 'reldb.init'])
+  })
+
   it('已配置存储连接失败时停止启动，释放本次资源并允许恢复后重试', async () => {
     state.config.storage = { type: 's3', createBucket: true }
     state.settings.failInit = 'storage'
@@ -132,6 +144,7 @@ describe('h5-app application startup', () => {
       'iam.close',
       'cache.close',
       'reldb.close',
+      'telemetry.close',
     ])
     state.settings.failInit = ''
     await initApp()
@@ -183,7 +196,12 @@ describe('h5-app application startup', () => {
     const { initApp } = await import('./init.js')
     await expect(initApp()).rejects.toThrow('Vector config invalid')
     expect(state.modules.ai.init).not.toHaveBeenCalled()
-    expect(state.calls.filter(call => call.endsWith('.close'))).toEqual(['iam.close', 'cache.close', 'reldb.close'])
+    expect(state.calls.filter(call => call.endsWith('.close'))).toEqual([
+      'iam.close',
+      'cache.close',
+      'reldb.close',
+      'telemetry.close',
+    ])
   })
 
   it.each(['vecdb', 'ai'])('%s初始化失败也关闭尝试的模块，允许下次重新初始化', async (name) => {
@@ -194,11 +212,21 @@ describe('h5-app application startup', () => {
       ? [
           'ai.close',
           'vecdb.close',
-          ...['iam.close', 'cache.close', 'reldb.close'],
+          ...[
+            'iam.close',
+            'cache.close',
+            'reldb.close',
+            'telemetry.close',
+          ],
         ]
       : [
           'vecdb.close',
-          ...['iam.close', 'cache.close', 'reldb.close'],
+          ...[
+            'iam.close',
+            'cache.close',
+            'reldb.close',
+            'telemetry.close',
+          ],
         ])
     if (name === 'vecdb')
       expect(state.modules.ai.init).not.toHaveBeenCalled()

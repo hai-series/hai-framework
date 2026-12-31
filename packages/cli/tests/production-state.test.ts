@@ -36,6 +36,7 @@ function runtimeHarness(source: string) {
     'reldb',
     'scheduler',
     'storage',
+    'telemetry',
     'vecdb',
   ].map(name => [
     name,
@@ -124,6 +125,7 @@ function runtimeHarness(source: string) {
         return {
           core: {
             module: core.module,
+            telemetry: modules.telemetry,
             init: () => undefined,
             config: {
               get: (key: string) => configs[key] ?? {},
@@ -384,6 +386,7 @@ describe('shared production configuration', () => {
         },
       },
     })
+    expect(runtime.calls).toContain('telemetry.init')
     expect(runtime.calls).not.toContain('reldb.close')
     expect(runtime.calls).not.toContain('ai.init')
     runtime.state.vectorFailure = false
@@ -400,6 +403,7 @@ describe('shared production configuration', () => {
       runtime.close(),
     ])
     expect(runtime.calls.filter(call => call === 'ai.close')).toHaveLength(closedBefore + 1)
+    expect(runtime.calls.at(-1)).toBe('telemetry.close')
     if (appType === 'api')
       await expectEntrypointCleanup(await readFile(path.join(service, 'src/index.ts'), 'utf8'))
   }, 20_000)

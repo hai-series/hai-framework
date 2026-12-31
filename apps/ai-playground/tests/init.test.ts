@@ -105,6 +105,16 @@ vi.mock('@h-ai/vecdb', () => ({
 vi.mock('@h-ai/core', () => ({
   core: {
     init: () => undefined,
+    telemetry: {
+      init: async () => {
+        state.calls.push('telemetry.init')
+        return { success: true }
+      },
+      close: async () => {
+        state.calls.push('telemetry.close')
+        return { success: true }
+      },
+    },
     config: {
       has: (name: string) => name === 'runner' && state.runnerConfigured,
       validate: (name: string) => ({
@@ -151,7 +161,12 @@ describe('aI Playground initialization', () => {
       ensureAIInitialized(),
       ensureAIInitialized(),
     ])
-    expect(state.calls).toEqual(['db.init', 'vecdb.init', 'ai.init'])
+    expect(state.calls).toEqual([
+      'telemetry.init',
+      'db.init',
+      'vecdb.init',
+      'ai.init',
+    ])
     expect(getAIPlaygroundMetadata().llmModel).toBe('test')
   })
 
@@ -161,6 +176,7 @@ describe('aI Playground initialization', () => {
     const { ensureAIInitialized } = await import('../src/lib/server/init.js')
     await expect(ensureAIInitialized()).rejects.toThrow('AI initialization failed')
     expect(state.calls).toEqual([
+      'telemetry.init',
       'db.init',
       'vecdb.init',
       'runner.init',
@@ -169,6 +185,7 @@ describe('aI Playground initialization', () => {
       'runner.close',
       'vecdb.close',
       'db.close',
+      'telemetry.close',
     ])
   })
 
@@ -176,10 +193,20 @@ describe('aI Playground initialization', () => {
     const { ensureAIInitialized } = await import('../src/lib/server/init.js')
     state.fail = failed
     await expect(ensureAIInitialized()).rejects.toThrow('initialization failed')
-    expect(state.calls.slice(-3)).toEqual(['ai.close', 'vecdb.close', 'db.close'])
+    expect(state.calls.slice(-4)).toEqual([
+      'ai.close',
+      'vecdb.close',
+      'db.close',
+      'telemetry.close',
+    ])
     state.fail = ''
     await ensureAIInitialized()
-    expect(state.calls.slice(-3)).toEqual(['db.init', 'vecdb.init', 'ai.init'])
+    expect(state.calls.slice(-4)).toEqual([
+      'telemetry.init',
+      'db.init',
+      'vecdb.init',
+      'ai.init',
+    ])
   })
 
   it('清理失败继续关闭其它模块并保留重试义务', async () => {
@@ -187,7 +214,12 @@ describe('aI Playground initialization', () => {
     state.fail = 'ai'
     state.cleanupFailures = 1
     await expect(ensureAIInitialized()).rejects.toThrow('startup and cleanup failed')
-    expect(state.calls.slice(-3)).toEqual(['ai.close', 'vecdb.close', 'db.close'])
+    expect(state.calls.slice(-4)).toEqual([
+      'ai.close',
+      'vecdb.close',
+      'db.close',
+      'telemetry.close',
+    ])
     state.fail = ''
     const offset = state.calls.length
     await ensureAIInitialized()
@@ -195,6 +227,8 @@ describe('aI Playground initialization', () => {
       'ai.close',
       'vecdb.close',
       'db.close',
+      'telemetry.close',
+      'telemetry.init',
       'db.init',
       'vecdb.init',
       'ai.init',
