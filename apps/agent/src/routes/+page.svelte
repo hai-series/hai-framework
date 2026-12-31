@@ -7,7 +7,7 @@
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { afterNavigate, beforeNavigate, goto } from '$app/navigation'
-  import { resolve } from '$app/paths'
+  import { asset, resolve } from '$app/paths'
   import { core } from '@h-ai/core'
   import { Confirm, Drawer, LanguageSwitch, MarkdownRenderer, SplitPane, ThemeSelector, ui, WorkspaceLayout } from '@h-ai/ui'
   import { AcpCommandMenu, AcpConfigOptions, AcpDiff, AcpElicitation, AcpPermission, AcpPlan, AcpSessionList, AcpStopButton, AcpTerminal, AcpThought, AcpToolCard } from '@h-ai/ui/acp'
@@ -869,7 +869,7 @@
     <section class='agent-shadow grid w-full min-w-0 max-w-md grid-cols-1 overflow-hidden rounded-box border agent-divider bg-base-100 md:max-w-4xl md:grid-cols-2'>
       <header class='agent-login-brand flex min-w-0 flex-col justify-between gap-5 p-6 sm:p-8 md:p-10'>
         <div class='flex items-center gap-3'>
-          <span class='inline-grid size-10 place-items-center rounded-field bg-primary-content text-primary' aria-hidden='true'><span class='icon-[tabler--terminal-2] size-6'></span></span>
+          <img src={asset('favicon.svg')} alt='' class='size-10 shrink-0 rounded-xl bg-primary-content p-0.5' />
           <h1 class='text-2xl font-semibold tracking-tight'>{m.app_name()}</h1>
         </div>
         <!-- 以任务分支、终端和输出文档表现工作台的用途。 -->
@@ -915,7 +915,7 @@
       {#snippet first()}
         <aside aria-label={m.task_history()} class="agent-rail agent-divider w-full shrink-0 flex-col border-b lg:flex-1 lg:border-r lg:border-b-0 {showTasks ? 'flex' : 'hidden lg:flex'}">
           <div class='flex items-center gap-2.5 px-4 py-4'>
-            <span class='agent-mark' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
+            <img src={asset('favicon.svg')} alt='' class='size-9 shrink-0' />
             <span class='text-base font-semibold tracking-tight'>{m.app_name()}</span>
           </div>
           <div class='px-3 pb-3'>
@@ -1033,7 +1033,7 @@
                 <div class='mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 overflow-auto px-2 pt-1 pb-5 sm:px-5' bind:this={feed}>
                   {#if !turns.length}
                     <div class='mx-auto my-auto max-w-xl pb-6 pt-8 text-center'>
-                      <span class='agent-mark mx-auto mb-4' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
+                      <img src={asset('favicon.svg')} alt='' class='mx-auto mb-4 size-9' />
                       <h2 class='text-2xl font-semibold tracking-tight sm:text-3xl'>{m.compose_title()}</h2>
                       <p class='agent-muted mt-2 text-sm leading-relaxed text-pretty'>{m.compose_hint()}</p>
                       {#if !task}<button class='btn btn-primary mt-5' disabled={!home} onclick={newTask}>{m.new_task()}</button>{/if}

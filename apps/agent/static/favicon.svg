@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="-2 11 108 108">
+  <title>Hai</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      rect { fill: #C2B6FF }
+      path { fill: #22144D }
+    }
+  </style>
+  <rect y="13" width="104" height="104" rx="22" fill="#3B19BD"/>
+  <path fill="#FFFFFF" d="M18 39A11 11 0 0 1 40 39V54H64V39A11 11 0 0 1 86 39V91A11 11 0 0 1 64 91V76H40V91A11 11 0 0 1 18 91Z"/>
+</svg>

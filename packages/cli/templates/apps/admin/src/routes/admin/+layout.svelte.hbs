@@ -1,6 +1,6 @@
 <script lang='ts'>
   import type { Snippet } from 'svelte'
-  import { resolve } from '$app/paths'
+  import { asset, resolve } from '$app/paths'
   import { page } from '$app/state'
   import { BareButton, Drawer, SplitPane, WorkspaceLayout, WorkspaceNavigation, WorkspaceSidebar } from '@h-ai/ui'
   import { MediaQuery } from 'svelte/reactivity'
@@ -66,7 +66,7 @@
   {@const small = desktop.current && collapsed}
   <WorkspaceSidebar id='admin-sidebar' data-testid='admin-primary' footer={desktop.current ? collapseControl : undefined}>
     {#snippet header()}
-      <span class='grid size-9 shrink-0 place-items-center rounded-field bg-primary text-primary-content ring-1 ring-inset ring-current/20'><span class='icon-[tabler--cube] size-6'></span></span>
+      <img src={asset('favicon.png')} alt='' class='size-9 shrink-0' />
       <span class='truncate' class:sr-only={small}>{page.data.appConfig.name}</span>
     {/snippet}
     <nav aria-label={m.nav_primary()} class='flex flex-col gap-1.5 px-3 py-5'>

@@ -1,6 +1,7 @@
 <script lang='ts'>
   // 全局布局：主题（深/浅）与语言（中/英/日）切换，并在挂载时恢复用户偏好
   import { browser } from '$app/env'
+  import { asset } from '$app/paths'
   import { LanguageSwitch, ThemeSelector, ToastContainer, ui } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
@@ -38,9 +39,7 @@
 <header class='sticky top-0 z-20 border-b border-base-content/8 bg-base-100/82 backdrop-blur-xl'>
   <div class='flex w-full min-w-0 flex-wrap items-center justify-between gap-2 px-4 py-3 lg:px-8'>
     <div class='flex items-center gap-3'>
-      <div class='grid size-10 place-items-center rounded-box bg-primary text-primary-content shadow-sm'>
-        <span class='icon-[tabler--sparkles] size-5'></span>
-      </div>
+      <img src={asset('favicon.svg')} alt='' class='size-10 shrink-0' />
       <div>
         <div class='font-semibold tracking-tight'>{m.app_name()}</div>
         <div class='hidden text-xs text-base-content/75 min-[24rem]:block'>{m.app_tagline()}</div>

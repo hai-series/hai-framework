@@ -59,17 +59,6 @@ body {
   min-inline-size: 5rem;
 }
 
-.agent-mark {
-  display: grid;
-  place-items: center;
-  inline-size: 36px;
-  block-size: 36px;
-  color: var(--color-primary-content);
-  background: var(--color-primary);
-  border-radius: var(--radius-field);
-  box-shadow: var(--hai-shadow-sm);
-}
-
 .agent-shell {
   --agent-surface: color-mix(in oklab, var(--color-base-content) 3%, var(--color-base-100));
   --agent-quiet-surface: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100));

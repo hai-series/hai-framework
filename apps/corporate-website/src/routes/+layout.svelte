@@ -4,7 +4,7 @@
    * 企业官网根布局
    */
   import { browser } from '$app/env'
-  import { resolve } from '$app/paths'
+  import { asset, resolve } from '$app/paths'
   import { page } from '$app/state'
   import { LanguageSwitch, PageLayout, Popover, ThemeSelector, ui } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
@@ -99,7 +99,7 @@
     <header class='sticky top-0 z-50 border-b border-base-content/10 bg-base-100/95 backdrop-blur'>
       <div class='mx-auto flex min-h-16 w-full max-w-6xl items-center gap-1 px-4 sm:gap-3 sm:px-5'>
         <a href={resolve('/')} class='me-auto flex min-w-0 items-center gap-2 text-lg font-semibold tracking-tight'>
-          <span class='icon-[tabler--layers-intersect] size-8 shrink-0 text-primary' aria-hidden='true'></span>
+          <img src={asset('favicon.svg')} alt='' class='size-8 shrink-0' />
           <span class='wrap-anywhere'>{m.brand()}</span>
         </a>
         <nav class='hidden gap-1 lg:flex xl:gap-3'>{@render navigation()}</nav>

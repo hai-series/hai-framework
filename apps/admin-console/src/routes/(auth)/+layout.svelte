@@ -4,6 +4,7 @@
 -->
 <script lang='ts'>
   import type { Snippet } from 'svelte'
+  import { asset } from '$app/paths'
   import { page } from '$app/state'
   import * as m from '#lib/paraglide/messages.js'
 
@@ -29,9 +30,7 @@
         <img src={page.data.iamPublicConfig.ui.logoUrl} alt={m.app_title()} class='h-12 max-w-full object-contain' />
       {:else}
         <div class='flex items-center gap-2.5'>
-          <div class='flex size-9 items-center justify-center rounded-xl bg-primary/10'>
-            <span class='icon-[tabler--box] size-5 text-primary'></span>
-          </div>
+          <img src={asset('favicon.png')} alt='' class='size-9 shrink-0' />
           <span class='text-base font-semibold tracking-tight text-base-content'>{m.app_title()}</span>
         </div>
       {/if}

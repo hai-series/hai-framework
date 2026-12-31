@@ -7,7 +7,7 @@
   import type { LayoutData } from './$types'
   import { browser } from '$app/env'
   import { beforeNavigate, goto } from '$app/navigation'
-  import { resolve } from '$app/paths'
+  import { asset, resolve } from '$app/paths'
   import { page } from '$app/state'
   import { kit } from '@h-ai/kit/client'
   import { Drawer, FeedbackList, FeedbackModal, GuideHost, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, ui, WorkspaceLayout, WorkspaceNavigation, WorkspaceSidebar } from '@h-ai/ui'
@@ -359,11 +359,7 @@
   {#snippet navigation()}
     <WorkspaceSidebar data-testid='admin-primary' footer={desktop.current ? collapseControl : undefined}>
       {#snippet header()}
-        <div class='grid size-9 shrink-0 place-items-center rounded-field bg-primary text-primary-content ring-1 ring-inset ring-current/20'>
-          <svg viewBox='0 0 32 32' class='size-7' fill='currentColor' aria-hidden='true'>
-            <path d='M6 5h5v9l5-4h5l-10 9v8H6zm12 10 5-4v16h-5zM23 5h4v4h-4z' />
-          </svg>
-        </div>
+        <img src={asset('favicon.png')} alt='' class='size-9 shrink-0' />
         {#if !desktop.current || !sidebarCollapsed}
           <div class='flex flex-col overflow-hidden'>
             <span title={appName} class='truncate text-sm font-semibold leading-tight'>{appName}</span>
