@@ -119,6 +119,8 @@ if (!closed.success) {
 - `deleteMany(keys)`
 - `copy(sourceKey, destKey, options?)`
 
+Local 的 `file.put()` 与 `file.copy()` 在调用时固定传入的 `contentType` 和 `metadata`，写入和回执使用同一份值。复制时未提供的字段从打开的源文件版本继承。
+
 S3 `file.put()` 成功时返回本次上传的字节数、提交的元数据和服务端回执中的 ETag。`lastModified` 是应用收到成功响应的时间。需要该键的当前状态或服务端修改时间时，调用 `file.head()`。
 
 ```typescript

@@ -1,3 +1,4 @@
+import type { LogRecord } from '@h-ai/core'
 import type { FileHandle } from 'node:fs/promises'
 import { Buffer } from 'node:buffer'
 import { mkdtemp, readdir, readFile, realpath, rm, unlink, writeFile } from 'node:fs/promises'
@@ -5,6 +6,7 @@ import * as fileSystem from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
+import { core } from '@h-ai/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HaiStorageError, storage } from '../src/index.js'
 
@@ -53,6 +55,28 @@ it('metadata preparation failure does not publish or overwrite content', async (
   expect(await readFile(join(root, 'report.txt'), 'utf8')).toBe('existing content')
   expect((await storage.file.put('new.txt', 'new', { ifNoneMatch: '*' })).success).toBe(false)
   expect(await storage.file.exists('new.txt')).toEqual({ success: true, data: false })
+})
+
+it.each(['put', 'copy'] as const)('%s snapshots metadata before asynchronous work and isolates its receipt', async (operation) => {
+  const options = {
+    contentType: 'text/plain',
+    metadata: { writer: 'original' },
+  }
+  const expected = {
+    contentType: 'text/plain',
+    metadata: { writer: 'original' },
+  }
+  if (operation === 'copy')
+    expect((await storage.file.put('source.txt', 'data')).success).toBe(true)
+  const pending = operation === 'put'
+    ? storage.file.put('target.txt', 'data', options)
+    : storage.file.copy('source.txt', 'target.txt', options)
+  options.contentType = 'application/json'
+  options.metadata.writer = 'during'
+  const result = await pending
+  options.metadata.writer = 'after'
+  expect(result).toMatchObject({ success: true, data: expected })
+  expect(await storage.file.head('target.txt')).toMatchObject({ success: true, data: expected })
 })
 
 it('requires the current generation record and writes an explicit empty record on put', async () => {
@@ -140,6 +164,114 @@ it.each([false, true])('concurrent writes keep content and metadata together wit
       ],
     },
   })
+  expect(await readdir(join(root, '.hai-storage-meta'))).toHaveLength(1)
+  expect((await storage.file.delete('shared.txt')).success).toBe(true)
+  expect(await readdir(join(root, '.hai-storage-meta'))).toEqual([])
+})
+
+it('retains only the published metadata after a burst of overwrites', async () => {
+  const writes = await Promise.all(Array.from({ length: 24 }, (_, index) => {
+    const writer = String(index)
+    return storage.file.put('reports/shared.txt', writer, {
+      metadata: { writer },
+    })
+  }))
+  for (const result of writes)
+    expect(result.success).toBe(true)
+
+  const content = await storage.file.get('reports/shared.txt')
+  expect(content.success).toBe(true)
+  if (!content.success)
+    return
+  expect(await storage.file.head('reports/shared.txt')).toMatchObject({
+    success: true,
+    data: {
+      metadata: {
+        writer: content.data.toString(),
+      },
+    },
+  })
+  const directory = join(root, 'reports', '.hai-storage-meta')
+  expect(await readdir(directory)).toHaveLength(1)
+  expect((await storage.dir.delete('reports/')).success).toBe(true)
+  expect(await readdir(directory)).toEqual([])
+})
+
+it.each(['copy', 'abort', 'delete failure'] as const)('a concurrent batch deletion protects the destination until unlink completes (%s)', async (operation) => {
+  const target = 'reports/shared.txt'
+  const directory = join(root, 'reports', '.hai-storage-meta')
+  expect((await storage.file.put(target, 'old')).success).toBe(true)
+  expect((await storage.file.put('source.txt', 'new', {
+    metadata: { owner: 'new' },
+  })).success).toBe(true)
+
+  // 在删除已读取旧版本、尚未移除正文时，允许同一路径的写入准备完毕。
+  const original = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+  const deleting = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  vi.mocked(unlink).mockImplementation(async (path) => {
+    if (String(path) === join(root, target)) {
+      deleting.resolve()
+      await release.promise
+      if (operation === 'delete failure')
+        throw Object.assign(new Error('Fixture deletion denied'), { code: 'EACCES' })
+    }
+    return original.unlink(path)
+  })
+  const removal = storage.file.deleteMany([target])
+  await expect(Promise.race([
+    deleting.promise.then(() => 'deleting'),
+    removal.then(() => 'finished'),
+  ])).resolves.toBe('deleting')
+
+  const controller = new AbortController()
+  const writing = operation === 'abort'
+    ? storage.file.put(target, 'cancelled', { signal: controller.signal })
+    : storage.file.copy('source.txt', target)
+  try {
+    await vi.waitFor(async () => expect(await readdir(directory)).toHaveLength(2))
+    expect((await storage.file.put('independent.txt', 'ok')).success).toBe(true)
+    expect(await readFile(join(root, target), 'utf8')).toBe('old')
+    if (operation === 'abort')
+      controller.abort()
+  }
+  finally {
+    release.resolve()
+    await Promise.all([removal, writing])
+  }
+  if (operation === 'delete failure') {
+    expect(await removal).toMatchObject({
+      success: false,
+      error: { code: HaiStorageError.OPERATION_FAILED.code },
+    })
+  }
+  else {
+    expect((await removal).success).toBe(true)
+  }
+  if (operation !== 'abort') {
+    expect((await writing).success).toBe(true)
+    expect(await storage.file.get(target)).toEqual({
+      success: true,
+      data: Buffer.from('new'),
+    })
+    expect(await storage.file.head(target)).toMatchObject({
+      success: true,
+      data: {
+        metadata: { owner: 'new' },
+      },
+    })
+    expect(await readdir(directory)).toHaveLength(1)
+  }
+  else {
+    expect(await writing).toMatchObject({
+      success: false,
+      error: { code: HaiStorageError.IO_ERROR.code, cause: controller.signal.reason },
+    })
+    expect(await storage.file.exists(target)).toEqual({ success: true, data: false })
+    expect(await readdir(directory)).toEqual([])
+  }
+  expect((await storage.file.put(target, 'retry')).success).toBe(true)
+  expect(await readdir(directory)).toHaveLength(1)
 })
 
 it('copies metadata and bytes from the same source version during an overwrite', async () => {
@@ -417,7 +549,7 @@ it('cancelled preparation preserves the previous generation and removes only the
   expect((await readdir(root, { recursive: true })).sort()).toEqual(before)
 })
 
-it('a failed cleanup of an observed old generation cannot turn a committed write into failure', async () => {
+it.each(['overwrite', 'delete'] as const)('a failed metadata cleanup preserves the committed result and logs a safe warning (%s)', async (operation) => {
   expect((await storage.file.put('report.txt', 'old', {
     metadata: { writer: 'old' },
   })).success).toBe(true)
@@ -430,9 +562,36 @@ it('a failed cleanup of an observed old generation cannot turn a committed write
       throw Object.assign(new Error('Fixture cleanup denied'), { code: 'EACCES' })
     return original.unlink(path)
   })
-  expect((await storage.file.put('report.txt', 'new', {
-    metadata: { writer: 'new' },
-  })).success).toBe(true)
+  const warnings: LogRecord[] = []
+  const traceId = core.tracing.createTraceId()
+  const stop = core.logger.observe((record) => {
+    if (record.level === 'warn' && record.context.module === 'storage')
+      warnings.push(record)
+  })
+  try {
+    await core.context.run({ traceId }, async () => {
+      const result = operation === 'delete'
+        ? await storage.file.delete('report.txt')
+        : await storage.file.put('report.txt', 'new', {
+            metadata: { writer: 'new' },
+          })
+      expect(result.success).toBe(true)
+    })
+  }
+  finally {
+    stop()
+  }
+  expect(warnings).toMatchObject([
+    {
+      context: { traceId, code: HaiStorageError.IO_ERROR.code, causeCode: 'EACCES' },
+    },
+  ])
+  expect(JSON.stringify(warnings)).not.toMatch(/report\.txt|Fixture cleanup denied|\.meta\.json/)
+  expect(await readdir(join(root, '.hai-storage-meta'))).toContain(oldRecords[0])
+  if (operation === 'delete') {
+    expect(await storage.file.exists('report.txt')).toEqual({ success: true, data: false })
+    return
+  }
   expect(await readFile(join(root, 'report.txt'), 'utf8')).toBe('new')
   expect(await storage.file.head('report.txt')).toMatchObject({
     success: true,
@@ -440,5 +599,4 @@ it('a failed cleanup of an observed old generation cannot turn a committed write
       metadata: { writer: 'new' },
     },
   })
-  expect((await readdir(join(root, '.hai-storage-meta')))).toContain(oldRecords[0])
 })

@@ -228,6 +228,8 @@ S3 普通请求客户端与禁用请求重试的批量删除客户端分别释�
 
 `file.put()` 支持 Buffer、Uint8Array、字符串及 `AsyncIterable<Uint8Array>`（如 Node Readable）；流上传内部使用有界 S3 multipart。`getStream()` 返回字节流，支持 Range 与 `signal` 取消。初始失败返回 HaiResult，迭代期间的 I/O 或取消错误由消费方处理。放弃下载时，即使尚未读取第一块，也应取消 `signal` 或调用迭代器的 `return()` 释放连接。`get()` 返回完整 Buffer，适合小文件。
 
+本地存储的 `file.put()` 和 `file.copy()` 在调用时复制传入的 `contentType` 和 `metadata`。修改原选项不会改变本次写入或回执。复制时省略的字段沿用源文件对应版本的值。
+
 S3 `file.put()` 返回本次写入的字节数、提交的类型与自定义元数据，以及对象服务提供的 ETag。省略类型时，回执的 `contentType` 为 `application/octet-stream`，`lastModified` 是应用收到成功响应的时间。需要查询该键当前指向的对象及服务端时间时，调用 `file.head()`。
 
 `file.getStreamWithMetadata()` 读取完整对象。S3 使用同一次 GET 的响应头和正文，Local 读取同一打开文件的代际记录和字节。本地对象须有有效的代际元数据。用 `close()` 释放未消费或提前停止的流，传入 `signal` 也可取消读取。

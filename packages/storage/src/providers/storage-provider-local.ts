@@ -36,8 +36,28 @@ const logger = core.logger.child({ module: 'storage', scope: 'provider-local' })
 const PATH_SEGMENT_SPLIT_REGEX = /[\\/]+/
 const METADATA_DIRECTORY = '.hai-storage-meta'
 const METADATA_READ_ATTEMPTS = 3
+const pendingCommits = new Map<string, Promise<void>>()
 
 // ─── 辅助函数 ───
+
+/** 只串行同一目标的提交，上传流和临时文件准备仍可并行。 */
+async function commitInOrder(filePath: string, commit: () => Promise<void>): Promise<void> {
+  // 目标已解析为绝对路径。常用的大小写不敏感文件系统还要合并同一路径的不同拼写。
+  const target = process.platform === 'win32' || process.platform === 'darwin'
+    ? filePath.normalize().toLowerCase()
+    : filePath
+  const previous = pendingCommits.get(target) ?? Promise.resolve()
+  // 上一项的失败只返回给它自己的调用方，后续提交仍须执行。
+  const current = previous.then(commit, commit)
+  pendingCommits.set(target, current)
+  try {
+    await current
+  }
+  finally {
+    if (pendingCommits.get(target) === current)
+      pendingCommits.delete(target)
+  }
+}
 
 /**
  * 将 Node.js 文件系统错误转换为 StorageError
@@ -341,6 +361,40 @@ export function createLocalProvider(): StorageProvider {
     return path.relative(getConfig().root, path.join(path.dirname(filePath), METADATA_DIRECTORY, `${metadataGeneration(stat)}.meta.json`))
   }
 
+  /** 在真正替换或删除正文前确认旧版本，提交成功后只回收该版本的元数据。 */
+  function commitChange(filePath: string, change: () => Promise<void>, newMetadataPath?: string): Promise<void> {
+    return commitInOrder(filePath, async () => {
+      let previousKey: string | undefined
+      try {
+        previousKey = metadataKey(filePath, await fsp.stat(filePath, { bigint: true }))
+      }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+          throw error
+        if (!newMetadataPath)
+          return
+      }
+
+      await change()
+      if (!previousKey)
+        return
+
+      // 正文已提交，清理失败不改变提交结果。
+      try {
+        const previousPath = await fullPath(previousKey)
+        if (previousPath !== newMetadataPath)
+          await fsp.unlink(previousPath)
+      }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          logger.warn(newMetadataPath
+            ? 'Obsolete local metadata cleanup failed'
+            : 'Deleted object metadata cleanup failed', storageErrorContext(HaiStorageError.IO_ERROR.code, error))
+        }
+      }
+    })
+  }
+
   /** 读取指定代际的元数据。旧代际已被并发发布回收时返回 undefined，调用方可重新取得对象。 */
   async function readMetadata(key: string, filePath: string, stat: fs.BigIntStats): Promise<HaiResult<FileMetadata> | undefined> {
     if (stat.isDirectory()) {
@@ -399,18 +453,14 @@ export function createLocalProvider(): StorageProvider {
       }
       let temporaryPath: string | undefined
       let preparedMetadataPath: string | undefined
-      let published = false
       try {
+        // 写入和回执共用调用时的快照，取消信号仍监听原对象。
+        const { contentType, ifNoneMatch, signal } = options
+        const metadata = options.metadata
+          ? { ...options.metadata }
+          : undefined
         const filePath = await fullPath(key)
         const cfg = getConfig()
-        let previousMetadataKey: string | undefined
-        try {
-          previousMetadataKey = metadataKey(filePath, await fsp.stat(filePath, { bigint: true }))
-        }
-        catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-            throw error
-        }
 
         // 确保目录存在
         const dir = path.dirname(filePath)
@@ -423,17 +473,17 @@ export function createLocalProvider(): StorageProvider {
           temporaryPath = stagedPath
         })
         await pipeline(
-          Readable.from(toByteStream(data, options.signal), { objectMode: false }),
+          Readable.from(toByteStream(data, signal), { objectMode: false }),
           writable,
-          { signal: options.signal },
+          { signal },
         )
-        options.signal?.throwIfAborted()
+        signal?.throwIfAborted()
 
         // 先完整准备该内容身份的不可变元数据；只有主文件发布才让这一代对外可见。
         // 即使没有自定义字段也写入空记录，每次发布都必须有自己的代际记录。
         const stat = await fsp.stat(stagedPath, { bigint: true })
         const metaPath = await fullPath(metadataKey(filePath, stat))
-        const serializedMetadata = JSON.stringify({ contentType: options.contentType, metadata: options.metadata })
+        const serializedMetadata = JSON.stringify({ contentType, metadata })
         await fsp.mkdir(path.dirname(metaPath), { recursive: true, mode: cfg.directoryMode })
         const metadataFile = await fsp.open(metaPath, 'wx', cfg.fileMode)
         preparedMetadataPath = metaPath
@@ -443,36 +493,23 @@ export function createLocalProvider(): StorageProvider {
         finally {
           await metadataFile.close()
         }
-        options.signal?.throwIfAborted()
-        if (options.ifNoneMatch === '*')
-          await fsp.link(stagedPath, filePath)
-        else
-          await fsp.rename(stagedPath, filePath)
-        published = true
+        await commitChange(filePath, async () => {
+          signal?.throwIfAborted()
+          if (ifNoneMatch === '*')
+            await fsp.link(stagedPath, filePath)
+          else
+            await fsp.rename(stagedPath, filePath)
+          preparedMetadataPath = undefined
+        }, metaPath)
 
-        const metadata: FileMetadata = {
+        return core.ok({
           key,
           size: Number(stat.size),
-          contentType: options.contentType || getMimeType(key),
+          contentType: contentType || getMimeType(key),
           lastModified: stat.mtime,
           etag: calculateEtag(stat),
-          metadata: options.metadata,
-        }
-
-        // 已发布内容不能因历史记录清理失败被报告为失败；只清理本次明确观察到的旧代际。
-        if (previousMetadataKey) {
-          try {
-            const previousMetadataPath = await fullPath(previousMetadataKey)
-            if (previousMetadataPath !== metaPath)
-              await fsp.unlink(previousMetadataPath)
-          }
-          catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-              logger.warn('Obsolete local metadata cleanup failed')
-          }
-        }
-
-        return core.ok(metadata)
+          metadata,
+        })
       }
       catch (error) {
         return core.err(toStorageError(error, key))
@@ -480,7 +517,7 @@ export function createLocalProvider(): StorageProvider {
       finally {
         if (temporaryPath)
           await fsp.unlink(temporaryPath).catch(() => {})
-        if (preparedMetadataPath && !published)
+        if (preparedMetadataPath)
           await fsp.unlink(preparedMetadataPath).catch(() => logger.warn('Unpublished local metadata cleanup failed'))
       }
     },
@@ -635,18 +672,7 @@ export function createLocalProvider(): StorageProvider {
       }
       try {
         const filePath = await fullPath(key)
-        const generationKey = metadataKey(filePath, await fsp.stat(filePath, { bigint: true }))
-        await fsp.unlink(filePath)
-
-        // 仅删除已确认对象代际；并发新代际使用不同路径，不会被本次清理删除。
-        try {
-          await fsp.unlink(await fullPath(generationKey))
-        }
-        catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-            logger.warn('Deleted object metadata cleanup failed')
-        }
-
+        await commitChange(filePath, () => fsp.unlink(filePath))
         return core.ok(undefined)
       }
       catch (error) {
@@ -694,13 +720,17 @@ export function createLocalProvider(): StorageProvider {
     },
 
     async copy(sourceKey, destKey, options = {}): Promise<HaiResult<FileMetadata>> {
+      const { contentType } = options
+      const metadata = options.metadata
+        ? { ...options.metadata }
+        : undefined
       const source = await file.getStreamWithMetadata(sourceKey)
       if (!source.success)
         return source
       try {
         return await file.put(destKey, source.data.stream, {
-          contentType: options.contentType ?? source.data.metadata.contentType,
-          metadata: options.metadata ?? source.data.metadata.metadata,
+          contentType: contentType ?? source.data.metadata.contentType,
+          metadata: metadata ?? source.data.metadata.metadata,
         })
       }
       catch (error) {

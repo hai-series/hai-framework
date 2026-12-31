@@ -43,6 +43,8 @@ The module creates no database tables of its own.
 
 See the [data reference](../../docs/usage/data/storage.en.md) for local files and S3 objects, keys, metadata and retention.
 
+Local `file.put()` and `file.copy()` capture the supplied `contentType` and `metadata` at invocation. Later changes to the options do not affect the write or its receipt. Omitted copy options inherit the values from the source version being copied.
+
 ## Development and Testing
 
 Run these commands from the repository root.

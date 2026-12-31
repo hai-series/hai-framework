@@ -275,6 +275,8 @@ existsResult2.data // false after confirmed deletion
 
 UTF-8 hello is five bytes. Chunk boundaries vary, and stream iteration can fail after the initial result. Inspect confirmed batch deletions rather than assuming Promise completion means every key was removed.
 
+Local `file.put()` and `file.copy()` capture the supplied `contentType` and `metadata` at invocation. Later changes to the options do not affect the write or its receipt. Omitted copy options inherit the values from the source version being copied.
+
 For S3, `file.put()` returns the byte count and submitted metadata for that write, plus the ETag when the service supplies it. The receipt uses `application/octet-stream` when the request omits the content type. Its `lastModified` records when the application received the successful response. Use `file.head()` to query the object currently at that key and its service-reported timestamp.
 
 `file.getStreamWithMetadata()` opens a full object. S3 takes the headers and body from one GET response. Local reads the bytes and the matching metadata record for the same open file. Local objects require a valid metadata record. Call `close()` to release an unread or partially read stream, or pass a `signal` to cancel.
