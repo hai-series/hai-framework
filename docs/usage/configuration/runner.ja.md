@@ -4,6 +4,8 @@
 
 [最小例](../function/runner.ja.md#quick-start) · [API 一覧](../function/runner.ja.md#api-reference) · [データ構造](../data/runner.ja.md) · [設定項目と担当](#configuration-fields)
 
+実行結果、イベント、外部配信、心拍、統計の絶対時刻は `YYYY-MM-DDTHH:mm:ss.SSSZ` です。PostgreSQL と SQLite は UTC 文字列、MySQL の列はミリ秒です。互換性のない表があると初期化に失敗します。既存データの自動変換は行いません。
+
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み

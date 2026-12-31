@@ -12,6 +12,8 @@
 
 `hai_ai_a2a_events` 按任务、执行代次和序号保存事件，`hai_ai_a2a_journal` 记录 `eventCount` 和 `eventBytes`。换代事务移除旧事件，内联旧快照仍可读取。`hai_ai_memory_extractions` 用主体摘要关联当前的提取代次，完成后按代次清理。
 
+PostgreSQL 与 SQLite 的五张 `hai_ai_acp_managed_*` 表使用固定 24 字符 UTC 文本保存 `created_at`、`updated_at`、审批 `deadline`、`receipt.acceptedAt` 和授权 `expires`。MySQL 及其他 AI 表沿用原有存储类型。结构校验不会改写旧记录。
+
 <a id="database"></a>
 
 ## 数据库
@@ -882,8 +884,8 @@ owner:null 表示当前没有登记的操作拥有者；不能把它当作用户
 | `id` | `TEXT` | 否 | — | 这条记录的主键。 | `session-42` |
 | `version` | `VARCHAR(36)` | 否 | — | 本次写入的版本，用于检查记录是否被别人改过。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 否 | — | `scope`、`workerScope`、`workerId` 保存调用范围和执行资源，`request`、`mode` 保存请求与执行方式，还可保留历史摘要和会话状态。 | [业务数据示例](#把应用会话接到实际执行会话) |
-| `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 否 | — | 更新时间，Unix 毫秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 否 | — | 创建时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 否 | — | 更新时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
 
 按 `(updated_at, id)` 建索引，供后台按时间翻页。
 
@@ -911,8 +913,8 @@ worker-42 是实际执行侧的编号，mode:shared 表示共享模式；完整�
 | `id` | `TEXT` | 否 | — | 这条记录的主键。 | `<request-key>` |
 | `version` | `VARCHAR(36)` | 否 | — | 本次写入的版本，用于检查记录是否被别人改过。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 否 | — | `fingerprint` 用于核对同一请求登记的参数是否一致。 | [业务数据示例](#辨认是不是同一次提交) |
-| `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 否 | — | 更新时间，Unix 毫秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 否 | — | 创建时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 否 | — | 更新时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
 
 按 `(updated_at, id)` 建索引，供后台按时间翻页。
 
@@ -939,8 +941,8 @@ fingerprint 是请求摘要占位，不是用户文字或模型回复；内容�
 | `id` | `TEXT` | 否 | — | 这条记录的主键。 | `approval-42` |
 | `version` | `VARCHAR(36)` | 否 | — | 本次写入的版本，用于检查记录是否被别人改过。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 否 | — | `scope`、`sessionId`、`deadline` 确定归属和期限。受理后增加 `receipt`，普通请求消费前可有 `decision` 或 `elicitation.decision`。 | [业务数据示例](#哪项操作还在等人批准) |
-| `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 否 | — | 更新时间，Unix 毫秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 否 | — | 创建时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 否 | — | 更新时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
 
 按 `(updated_at, id)` 建索引，供后台按时间翻页。
 
@@ -953,7 +955,7 @@ fingerprint 是请求摘要占位，不是用户文字或模型回复；内容�
 ```json
 {
   "sessionId": "acp-session-42",
-  "deadline": 1794873660000
+  "deadline": "2026-11-17T00:01:00.000Z"
 }
 ```
 
@@ -965,10 +967,10 @@ acp-session-42 的审批还没有 decision；deadline 到期后不能继续把�
 
 只要一个字符串字段带有 `writeOnly: true`，事件就标注 `delivery: "memory"`。整份答复只交给原执行进程一次。宿主须在展示前确认能将答复送回该进程。服务端重新核对主体、会话、任务、执行代次、截止时间和字段约束。等待记录只含归属及交付信息，成功后保留 24 小时的无内容回执，不保存答案或答案摘要。重复提交返回 `ACP_CONFLICT`。其他节点、原进程重启或无法确认送达时返回 `ACP_DELIVERY_UNAVAILABLE`（`hai:ai:085`，409）。请返回原节点或重新发起表单，禁止自动重发。
 
-普通表单答复消费后 `data.receipt` 节选如下。时间是数据库 Unix 毫秒，摘要已省略。 [提交回复](../function/ai.md#acp-replies)
+普通表单答复消费后 `data.receipt` 节选如下。时间是数据库 UTC 文本，摘要已省略。 [提交回复](../function/ai.md#acp-replies)
 
 ```json
-{"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}
+{"type":"elicitation","acceptedAt":"2026-11-17T00:00:00.000Z","digest":"…"}
 ```
 
 <a id="table-hai-ai-acp-managed-grants"></a>
@@ -980,8 +982,8 @@ acp-session-42 的审批还没有 decision；deadline 到期后不能继续把�
 | `id` | `TEXT` | 否 | — | 这条记录的主键。 | `grant-42` |
 | `version` | `VARCHAR(36)` | 否 | — | 本次写入的版本，用于检查记录是否被别人改过。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 否 | — | `id`、`scopeKey`、`summary` 标识授权，`sessionId` 可限制会话，`expires` 和 `revoked` 影响有效性。 | [业务数据示例](#已经允许之后仍可复用的操作范围) |
-| `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 否 | — | 更新时间，Unix 毫秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 否 | — | 创建时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 否 | — | 更新时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
 
 按 `(updated_at, id)` 建索引，供后台按时间翻页。
 
@@ -996,7 +998,7 @@ acp-session-42 的审批还没有 decision；deadline 到期后不能继续把�
   "id": "grant-42",
   "scopeKey": "scope-42",
   "summary": "Read project files",
-  "expires": 1794873660000
+  "expires": "2026-11-17T00:01:00.000Z"
 }
 ```
 
@@ -1011,8 +1013,8 @@ grant-42 允许摘要所述的读取项目文件操作，expires 后不再使用
 | `id` | `TEXT` | 否 | — | 这条记录的主键。 | `<execution-key>` |
 | `version` | `VARCHAR(36)` | 否 | — | 本次写入的版本，用于检查记录是否被别人改过。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 否 | — | `scope` 和 `workerScope` 记录原调用范围和执行范围。 | [业务数据示例](#恢复时核对原来的调用范围) |
-| `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 否 | — | 更新时间，Unix 毫秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 否 | — | 创建时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 否 | — | 更新时间，UTC 文本。 | `2026-11-17T00:00:00.000Z` |
 
 按 `(updated_at, id)` 建索引，供后台按时间翻页。
 

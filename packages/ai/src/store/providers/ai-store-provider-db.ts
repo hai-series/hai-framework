@@ -18,7 +18,7 @@ import { reldb } from '@h-ai/reldb'
 import { HaiVecdbError, vecdb } from '@h-ai/vecdb'
 import { aiM } from '../../ai-i18n.js'
 import { createDbKnowledgeStore } from './ai-store-knowledge-db.js'
-import { ensureTable, schemaMismatch } from './ai-store-schema.js'
+import { ensureTable, managedRecord, managedTime, schemaMismatch } from './ai-store-schema.js'
 
 const logger = core.logger.child({ module: 'ai', scope: 'store-provider-db' })
 
@@ -113,7 +113,7 @@ export interface MaintenanceStore<T> extends AIRelStore<T> {
  * 表结构：id PK, object_id?, session_id?, status?, ref_id?, data JSON, created_at, updated_at
  */
 class ReldbAIRelStore<T> implements MaintenanceStore<T> {
-  private readonly options?: AIRelStoreOptions
+  private readonly options?: AIRelStoreOptions & { utc?: boolean }
   private readonly sql: DmlOperations
   private readonly connection: DmlOperations
   private readonly table: string
@@ -136,7 +136,7 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
   readonly withRelatedWriteLock?: AIRelStore<T>['withRelatedWriteLock']
   readonly getMemoryVectorIds?: AIRelStore<T>['getMemoryVectorIds']
 
-  constructor(sql: DmlOperations, table: string, jsonOps: ReldbJsonOps, dbType: DbType, options?: AIRelStoreOptions, tx?: TxManager) {
+  constructor(sql: DmlOperations, table: string, jsonOps: ReldbJsonOps, dbType: DbType, options?: AIRelStoreOptions & { utc?: boolean }, tx?: TxManager) {
     this.options = options
     this.connection = sql
     this.sql = {
@@ -308,7 +308,12 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
       cols.push(`status ${scopeType}`)
     if (this.hasRefId)
       cols.push(`ref_id ${scopeType}`)
-    cols.push('version VARCHAR(36) NOT NULL', `data ${dataType} NOT NULL`, `created_at BIGINT NOT NULL`, `updated_at BIGINT NOT NULL`)
+    const timeType = this.options?.utc
+      ? db === 'postgresql'
+        ? 'TEXT COLLATE "C"'
+        : 'TEXT'
+      : 'BIGINT'
+    cols.push('version VARCHAR(36) NOT NULL', `data ${dataType} NOT NULL`, `created_at ${timeType} NOT NULL`, `updated_at ${timeType} NOT NULL`)
 
     if (db === 'mysql' && this.memoryVectorKey)
       cols.push(this.mysqlMemoryVectorColumn(this.memoryVectorKey))
@@ -461,11 +466,14 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
 
   /** SQLite TEXT 需要解码；PostgreSQL JSONB/MySQL JSON 已由驱动解码，包含标量字符串。 */
   private decodeData(value: unknown): T {
-    if (this.dbType !== 'sqlite')
-      return structuredClone(value) as T
-    if (typeof value !== 'string')
+    if (this.dbType === 'sqlite' && typeof value !== 'string')
       throw new TypeError('Invalid SQLite JSON record')
-    return JSON.parse(value) as T
+    const record: unknown = this.dbType === 'sqlite'
+      ? JSON.parse(String(value))
+      : structuredClone(value)
+    return (this.options?.utc
+      ? managedRecord(this.table, record, false)
+      : record) as T
   }
 
   /** 数据和版本由同一次 SELECT 返回，禁止拆成两次不一致的读取。 */
@@ -614,7 +622,8 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
     const conditions = this.buildAllConditions(filter, params)
     if (cursor) {
       conditions.push('(updated_at > ? OR (updated_at = ? AND id > ?))')
-      params.push(cursor.updatedAt, cursor.updatedAt, cursor.id)
+      const time = this.storeTime(cursor.updatedAt)
+      params.push(time, time, cursor.id)
     }
     const where = conditions.length
       ? ` WHERE ${conditions.join(' AND ')}`
@@ -625,7 +634,9 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
     )
     return requireSqlSuccess(result).data.map(row => ({
       id: row.id,
-      updatedAt: Number(row.updated_at),
+      updatedAt: this.options?.utc
+        ? Number(managedTime(row.updated_at, false))
+        : Number(row.updated_at),
       version: row.version,
     }))
   }
@@ -687,9 +698,11 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
       values.push(scope?.refId ?? null)
     values.push(
       crypto.randomUUID(),
-      JSON.stringify(data),
-      dataTimestamp(data, 'createdAt', now),
-      dataTimestamp(data, 'updatedAt', now),
+      JSON.stringify(this.options?.utc
+        ? managedRecord(this.table, data, true)
+        : data),
+      this.storeTime(dataTimestamp(data, 'createdAt', now)),
+      this.storeTime(dataTimestamp(data, 'updatedAt', now)),
     )
     return values
   }
@@ -770,6 +783,12 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
     return { sql, params }
   }
 
+  private storeTime(value: number) {
+    return this.options?.utc
+      ? managedTime(value, true)
+      : value
+  }
+
   private buildAllConditions(filter: StoreFilter<T>, params: unknown[]): string[] {
     const conditions: string[] = []
     if (filter.afterId !== undefined) {
@@ -778,7 +797,7 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
     }
     if (filter.updatedBefore !== undefined) {
       conditions.push('updated_at < ?')
-      params.push(filter.updatedBefore)
+      params.push(this.storeTime(filter.updatedBefore))
     }
     if (filter.objectId !== undefined && this.hasObjectId) {
       conditions.push('object_id = ?')
@@ -817,6 +836,9 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
     const conditions: string[] = []
     for (const key of Object.keys(where)) {
       const value = (where as Record<string, unknown>)[key]
+      const compare = (item: unknown) => this.jsonComparisonValue(this.options?.utc && (key === 'deadline' || key === 'expires')
+        ? managedTime(item, true)
+        : item)
       const path = `$.${key}`
       if (this.isWhereOperator(value)) {
         const op = value as WhereOperator<unknown>
@@ -824,44 +846,44 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
           const { sql: jsonSql, params: jsonParams } = this.jsonOps.extract('data', path)
           params.push(...jsonParams)
           conditions.push(`${jsonSql} IN (${op.$in.map(() => this.jsonComparisonParameter()).join(', ')})`)
-          params.push(...op.$in.map(value => this.jsonComparisonValue(value)))
+          params.push(...op.$in.map(value => compare(value)))
         }
         if (op.$ne !== undefined) {
           const { sql: expression, params: pathParams } = this.jsonOps.extract('data', path)
           // 缺失字段由 SQL NULL 表示，仍然符合不等于指定值的条件。
           conditions.push(`COALESCE(${expression} <> ${this.jsonComparisonParameter()}, TRUE)`)
-          params.push(...pathParams, this.jsonComparisonValue(op.$ne))
+          params.push(...pathParams, compare(op.$ne))
         }
         if (op.$gte !== undefined) {
           const { sql: j, params: p } = this.jsonOps.extract('data', path)
           params.push(...p)
           conditions.push(`${j} >= ${this.jsonComparisonParameter()}`)
-          params.push(this.jsonComparisonValue(op.$gte))
+          params.push(compare(op.$gte))
         }
         if (op.$gt !== undefined) {
           const { sql: j, params: p } = this.jsonOps.extract('data', path)
           params.push(...p)
           conditions.push(`${j} > ${this.jsonComparisonParameter()}`)
-          params.push(this.jsonComparisonValue(op.$gt))
+          params.push(compare(op.$gt))
         }
         if (op.$lte !== undefined) {
           const { sql: j, params: p } = this.jsonOps.extract('data', path)
           params.push(...p)
           conditions.push(`${j} <= ${this.jsonComparisonParameter()}`)
-          params.push(this.jsonComparisonValue(op.$lte))
+          params.push(compare(op.$lte))
         }
         if (op.$lt !== undefined) {
           const { sql: j, params: p } = this.jsonOps.extract('data', path)
           params.push(...p)
           conditions.push(`${j} < ${this.jsonComparisonParameter()}`)
-          params.push(this.jsonComparisonValue(op.$lt))
+          params.push(compare(op.$lt))
         }
       }
       else {
         const { sql: jsonSql, params: jsonParams } = this.jsonOps.extract('data', path)
         params.push(...jsonParams)
         conditions.push(`${jsonSql} = ${this.jsonComparisonParameter()}`)
-        params.push(this.jsonComparisonValue(value))
+        params.push(compare(value))
       }
     }
     return conditions
@@ -1080,7 +1102,10 @@ export function createDbStoreProvider(deps: DbStoreProviderDeps): AIStoreProvide
     },
 
     createRelStore<T>(name: string, options?: AIRelStoreOptions): AIRelStore<T> {
-      const store = new ReldbAIRelStore<T>(sql, name, jsonOps, dbType, options, tx)
+      const utc = dbType !== 'mysql' && name.startsWith('hai_ai_acp_managed_')
+      const store = new ReldbAIRelStore<T>(sql, name, jsonOps, dbType, utc
+        ? { ...options, utc }
+        : options, tx)
       const stores = relStores.get(name) ?? []
       stores.push(store as ReldbAIRelStore<unknown>)
       relStores.set(name, stores)

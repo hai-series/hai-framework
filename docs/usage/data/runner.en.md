@@ -8,6 +8,8 @@ Alice generates a November 2026 report in the `demo` tenant. The API node saves 
 
 The same tables also store ACP sessions, their messages, and document tool jobs. They share statuses, events, and retention rules with the report; only some field values differ. See [which fields match which business case](#field-scenarios).
 
+Absolute timestamps in execution receipts, events, external deliveries, heartbeats and statistics use `YYYY-MM-DDTHH:mm:ss.SSSZ`. PostgreSQL and SQLite store UTC text. MySQL columns retain milliseconds. Initialization rejects incompatible tables and never converts existing data. The lease, run deadline and reconciliation time are null until set. Warm slots have no queue deadline. Empty delivery slots have no pending or retry time. The epoch is `1970-01-01T00:00:00.000Z`. Durations, sequences and revisions remain numeric. The time columns below show PostgreSQL and SQLite.
+
 <a id="report-receipt"></a>
 
 ## Find report progress from its receipt
@@ -32,14 +34,14 @@ if (!accepted.success)
 const id = accepted.data.id
 ```
 
-When the first submission returns `success: true`, `data` contains the execution receipt below. `queued` means the database has saved the job. Runner commits the output after the handler returns successfully. These example timestamps are Unix milliseconds from the database.
+When the first submission returns `success: true`, `data` contains the execution receipt below. `queued` means the database has saved the job. Runner commits the output after the handler returns successfully. These example timestamps are UTC strings from the database.
 
 ```json
 {
   "id": "11dd5ca46347e93111bd771e6bd59e04d4f9c8b4ba9f2b545313eebfc8da83fd",
   "status": "queued",
-  "createdAt": 1796083200000,
-  "updatedAt": 1796083200000
+  "createdAt": "2026-12-01T00:00:00.000Z",
+  "updatedAt": "2026-12-01T00:00:00.000Z"
 }
 ```
 
@@ -75,7 +77,7 @@ Expiry checks use `FOR UPDATE SKIP LOCKED`. A locked execution retains its state
 
 ## Database
 
-Runner uses six shared RelDB tables for jobs, events, delivery state, aliases, the queue lock and heartbeats. Initialization creates missing tables and indexes and checks that existing tables contain every required column; a missing column fails initialization. Timestamps and deadlines use the database clock and Unix milliseconds. `—` means the column has no declared database default. [RelDB data structures](reldb.en.md)
+Runner uses six shared RelDB tables for jobs, events, delivery state, aliases, the queue lock and heartbeats. Initialization creates missing tables and indexes and checks that existing tables contain every required column; a missing column fails initialization. Timestamps and deadlines use the database clock and UTC strings. `—` means the column has no declared database default. [RelDB data structures](reldb.en.md)
 
 | Table | What it records (one line) | Who writes | When it is deleted |
 | --- | --- | --- | --- |
@@ -119,9 +121,9 @@ Using the monthly report as an example, the five internal-mode tables divide the
 | `pinned_node` | `TEXT` | Yes | — | Target node, set explicitly or inherited from the parent. | `NULL` |
 | `pinned_generation` | `TEXT` | Yes | — | Target generation inherited by a control child from its parent. | `NULL` |
 | `parent_id` | `TEXT` | Yes | — | Parent execution ID for a control child. In an ACP session, the user's next message points at the session execution through it. Runner maintains this association in application logic. | `NULL` |
-| `leased_until` | `BIGINT` | No | — | Current owner's lease deadline. Runner writes `0` on submission, then sets and renews it after claim. | `0` |
-| `queue_until` | `BIGINT` | No | — | Queue deadline calculated from `queueTimeoutMs` at submission. | `1796083500000` |
-| `run_until` | `BIGINT` | No | — | Execution deadline calculated from the saved `runTimeoutMs` at claim. Runner writes `0` on submission. | `0` |
+| `leased_until` | `TEXT` | Yes | — | Current owner's lease deadline. Runner writes `NULL` on submission, then sets and renews it after claim. | `NULL` |
+| `queue_until` | `TEXT` | Yes | — | Queue deadline calculated from `queueTimeoutMs` at submission. | `2026-12-01T00:05:00.000Z` |
+| `run_until` | `TEXT` | Yes | — | Execution deadline calculated from the saved `runTimeoutMs` at claim. Runner writes `NULL` on submission. | `NULL` |
 | `event_sequence` | `BIGINT` | No | — | Most recent committed event sequence. Runner starts it at `0`. | `1` |
 | `event_bytes` | `BIGINT` | No | `0` | Bytes of event JSON stored for the execution, including the `value` wrapper. | `29` |
 | `cpu_milli` | `BIGINT` | No | — | CPU reserved by the scheduler, in millicores. | `0` |
@@ -130,11 +132,11 @@ Using the monthly report as an example, the five internal-mode tables divide the
 | `scratch_mib` | `BIGINT` | No | — | Writable temporary storage reserved by the scheduler, in MiB. | `0` |
 | `nested_podman` | `BIGINT` | No | `0` | Set to `1` for nested Podman. Counts toward disk slots on claim. Unreconciled `unknown` rows still reserve a slot. | `1` |
 | `result_json` | `JSON` | Yes | — | Committed successful result stored under `value` and exposed as `output`. | `{"value":{"month":"2026-11","rows":120}}` |
-| `created_at` | `BIGINT` | No | — | Time at which Runner first wrote the execution row. | `1796083200000` |
-| `updated_at` | `BIGINT` | No | — | Most recent recorded update time, for example after renewing or reaching a terminal state. | `1796083202000` |
+| `created_at` | `TEXT` | No | — | Time at which Runner first wrote the execution row. | `2026-12-01T00:00:00.000Z` |
+| `updated_at` | `TEXT` | No | — | Most recent recorded update time, for example after renewing or reaching a terminal state. | `2026-12-01T00:00:02.000Z` |
 | `container_json` | `JSON` | Yes | — | Container creation and cleanup evidence, including the engine, staging identity, and creation attempt or full container ID. | `NULL` |
 | `reconciliation_json` | `JSON` | Yes | — | Operator, reason and any applicable resource-stop attestation recorded on the original node. | `{"operatorId":"ops-1","reason":"Report worker stopped","hostResourcesStopped":true}` |
-| `reconciled_at` | `BIGINT` | Yes | — | Time at which Runner recorded the resource verification. | `NULL` |
+| `reconciled_at` | `TEXT` | Yes | — | Time at which Runner recorded the resource verification. | `NULL` |
 | `capacity_class` | `TEXT` | No | — | Scheduling capacity class. The submission defaults to `default`, and trusted tool jobs may use `tool`. | `default` |
 | `concurrency_key` | `TEXT` | Yes | — | Shared concurrency group derived from the job kind and concurrency key. For example, every job for one MCP document service shares a group. | `NULL` |
 | `concurrency_limit` | `BIGINT` | No | — | Running limit for the concurrency group. Runner writes `0` when no group is supplied. | `0` |
@@ -197,7 +199,7 @@ This excerpt corresponds to the receipt above. `<report-id>` refers to this exec
   },
   "state": "queued",
   "owner_node": null,
-  "queue_until": 1796083500000,
+  "queue_until": "2026-12-01T00:05:00.000Z",
   "event_sequence": 0,
   "event_bytes": 0
 }
@@ -219,13 +221,13 @@ The handler reads the locale saved on the first submission from `RunnerContext.l
 | `replay` | `BIGINT` | No | 0 | 1 for source replay | `1` |
 | `acknowledged` | `BIGINT` | No | 0 | Last contiguous acknowledgement | `3` |
 | `pending_json` | `LONGTEXT` | Yes | — | One pending envelope, cleared on commit | `NULL` |
-| `pending_at` | `BIGINT` | No | 0 | Acceptance time | `0` |
+| `pending_at` | `TEXT` | Yes | — | Acceptance time | `NULL` |
 | `pending_bytes` | `BIGINT` | No | 0 | Payload bytes charged | `0` |
-| `retry_at` | `BIGINT` | No | 0 | Next claim time | `0` |
+| `retry_at` | `TEXT` | Yes | — | Next claim time | `NULL` |
 | `attempts` | `BIGINT` | No | 0 | Attempts for this record | `0` |
 | `blocked` | `BIGINT` | No | 0 | 1 on conflict or exhaustion | `0` |
 
-`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. Times use database milliseconds. Pending bodies can survive outages and block automatic and manual deletion. External events bypass `hai_runner_events`. Source and product cursors are independent. [Store events in the host](../function/runner.en.md#event-delivery)
+`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. Timestamps use the database clock in UTC. Pending bodies can survive outages and block automatic and manual deletion. External events bypass `hai_runner_events`. Source and product cursors are independent. [Store events in the host](../function/runner.en.md#event-delivery)
 
 <a id="events"></a>
 <a id="table-hai-runner-events"></a>
@@ -238,7 +240,7 @@ The handler reads the locale saved on the first submission from `RunnerContext.l
 | `execution_id` | `TEXT` | No | — | ID of the execution that produced the event. Runner maintains this association. | `<report-id>` |
 | `sequence_number` | `BIGINT` | No | — | Increasing sequence within an execution, starting at `1`. | `1` |
 | `event_json` | `JSON` | Yes | — | Runner stores the JSON passed to `context.emit` under `value`. | `{"value":{"phase":"reading"}}` |
-| `created_at` | `BIGINT` | No | — | Database time at which Runner successfully wrote the event. | `1796083201100` |
+| `created_at` | `TEXT` | No | — | Database time at which Runner successfully wrote the event. | `2026-12-01T00:00:01.100Z` |
 
 `hai_runner_event_cursor_idx` covers `(execution_id, sequence_number)`. Runner updates the execution's event counters and inserts the event in one transaction. Each event value can use up to 512 KiB. The total is subject to `maxEvents` and 16 MiB of event JSON per execution. The event count defaults to 10,000. Cleanup deletes associated events in the same transaction as the execution. [Runner configuration reference](../configuration/runner.en.md#configuration-fields)
 
@@ -255,11 +257,11 @@ The handler emits `{"phase":"reading"}` while loading the report data. The first
   "execution_id": "11dd5ca46347e93111bd771e6bd59e04d4f9c8b4ba9f2b545313eebfc8da83fd",
   "sequence_number": 1,
   "event_json": { "value": { "phase": "reading" } },
-  "created_at": 1796083201100
+  "created_at": "2026-12-01T00:00:01.100Z"
 }
 ```
 
-Start with `runner.events(scope, id, 0, 100)`. On success, `data` is an array of events sorted in ascending order. This record appears as `{ sequence: 1, data: { phase: 'reading' }, createdAt: 1796083201100 }`. Save `sequence: 1` after consuming the event, then pass `after: 1` on reconnect to read higher sequences. An empty array indicates no further committed events at the time of the query. Use `runner.get` to check whether the execution has ended.
+Start with `runner.events(scope, id, 0, 100)`. On success, `data` is an array of events sorted in ascending order. This record appears as `{ sequence: 1, data: { phase: 'reading' }, createdAt: "2026-12-01T00:00:01.100Z" }`. Save `sequence: 1` after consuming the event, then pass `after: 1` on reconnect to read higher sequences. An empty array indicates no further committed events at the time of the query. Use `runner.get` to check whether the execution has ended.
 
 <a id="table-hai-runner-idempotency"></a>
 
@@ -341,8 +343,8 @@ An executor writes a new `generation` on each start. Match it together with `nod
 | `generation` | `TEXT` | No | — | Generation primary key, unique per start | `38be7f17-b70c-4931-ad32-0f8b9c583e82` |
 | `node_id` | `TEXT` | No | — | Node name from deployment settings | `report-worker` |
 | `draining` | `BIGINT` | No | — | Stored as `0` or `1`, exposed as a boolean | `1` |
-| `seen_at` | `BIGINT` | No | — | Last heartbeat, database time in Unix milliseconds | `1794873600000` |
-| `expires_at` | `BIGINT` | No | — | Heartbeat expiry in Unix milliseconds, using `leaseMs` | `1794873610000` |
+| `seen_at` | `TEXT` | No | — | Last heartbeat, database time in UTC strings | `2026-11-17T00:00:00.000Z` |
+| `expires_at` | `TEXT` | No | — | Heartbeat expiry in UTC strings, using `leaseMs` | `2026-11-17T00:00:10.000Z` |
 | `limits_json` | `JSON` | Yes | — | Concurrency limits by category, supplied on each new generation | `{"default":8,"tool":4,"host-tool":4,"control":8}` |
 
 The example lease lasts 10,000 ms. Queries exclude expired generations before cleanup. A clean exit removes its own row. `active` counts executions for this generation. `slots` includes unresolved reservations across generations of the same node.

@@ -4,7 +4,7 @@
 
 [最小例](../function/ai.ja.md#quick-start) · [API 一覧](../function/ai.ja.md#api-reference) · [データ構造](../data/ai.ja.md) · [設定項目と担当](#configuration-fields)
 
-PostgreSQL と SQLite の表は `ai.prepareSchema()` で準備します。実行時は `ai.init(config, { schemaMode: 'validate' })` で DDL を発行せずに検証します。 [リレーショナル表の準備と検証を分ける](../function/ai.ja.md#schema-setup)
+PostgreSQL と SQLite の表は `ai.prepareSchema()` で準備します。実行時は `ai.init(config, { schemaMode: 'validate' })` で DDL を発行せずに検証します。管理対象 ACP の承認・入力要求イベントの期限 `deadline`、受理時刻 `acceptedAt`、権限の期限 `expiresAt` は UTC 文字列です。 [リレーショナル表の準備と検証を分ける](../function/ai.ja.md#schema-setup)
 
 <a id="configuration-entry"></a>
 

@@ -95,7 +95,7 @@ finally {
 
 #### 分开准备和校验关系表
 
-PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。
+PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。受管 ACP 的审批与表单事件 `deadline`、回执 `acceptedAt` 和授权 `expiresAt` 均为 UTC 字符串。
 
 在建表进程中先用所有者账号初始化 RelDB，再调用下例的 `provision()`。它可以重复运行，准备内置关系表、索引、写入协调记录、受管 ACP 与知识库目录，不需要模型或向量连接。完成后关闭 RelDB。
 
@@ -2416,8 +2416,8 @@ Task 与事件一次 CAS 持久化，任意节点可订阅；相同 message ID/�
 | `scoped.tasks.cancel(id)` | 请求取消 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
 | `scoped.approvals.rules(offset?, limit?)` | 查询有效规则 | `offset = 0, limit = 50` | `HaiResult<Array<{ id, summary, sessionId, expiresAt }>>` | `await scoped.approvals.rules()` |
 | `scoped.approvals.revoke(id)` | 撤销当前主体的规则 | `id: string` | `HaiResult<void>` | `await scoped.approvals.revoke(ruleId)` |
-| `scoped.approvals.respond(approvalId, decision)` | 提交审批结论 | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: number }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
-| `scoped.elicitations.respond(id, response)` | 回复当前主体的询问 | `id: string`，响应为 `accept`、`decline` 或 `cancel`。表单接受时可传 `content` | `HaiResult<{ id: string, acceptedAt: number }>`。服务端校验归属、期限和表单约束 | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `scoped.approvals.respond(approvalId, decision)` | 提交审批结论 | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: string }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
+| `scoped.elicitations.respond(id, response)` | 回复当前主体的询问 | `id: string`，响应为 `accept`、`decline` 或 `cancel`。表单接受时可传 `content` | `HaiResult<{ id: string, acceptedAt: string }>`。服务端校验归属、期限和表单约束 | `await scoped.elicitations.respond(id, { action: "decline" })` |
 | `session.status()` | 检查受管会话 | — | `HaiResult<"active" \| "closed" \| "expired">` | `await session.status()` |
 | `session.steer(command)` | 向运行中的任务追加指令 | `{ taskId, generation, executionToken, commandId, text }` | `HaiResult<{ taskId, commandId, mode }>` | `await session.steer(command)` |
 | `session.setConfigOption(id, value)`（受管会话） | 在两轮之间修改经策略授权的选项 | `id: string, value: string \| boolean`，取值须符合 Agent 已公布的配置 | `HaiResult` 包含最新配置快照。共享会话为只读 | `await session.setConfigOption("speed", true)` |
@@ -2703,7 +2703,7 @@ export async function decline(scope: RunnerScope, id: string) {
   const reply = await scoped.elicitations.respond(id, { action: 'decline' })
   if (!reply.success)
     return reply
-  const receipt: { id: string, acceptedAt: number } = reply.data
+  const receipt: { id: string, acceptedAt: string } = reply.data
   return receipt
 }
 ```

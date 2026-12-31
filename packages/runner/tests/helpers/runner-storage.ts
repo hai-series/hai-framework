@@ -215,7 +215,13 @@ export async function verifyRetention(api: RunnerFunctions, worker: RunnerFuncti
     })
     const autoToken = value(await worker.eventsPage(scope, autoId)).executionToken
     expect(await api.purge(scope, kind, { id: autoId, executionToken: autoToken })).toMatchObject(conflict)
-    value(await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = 0 WHERE id IN (?, ?)', [id, autoId]))
+    value(await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = ? WHERE id IN (?, ?)', [
+      reldb.config?.type === 'mysql'
+        ? 0
+        : new Date(0).toISOString(),
+      id,
+      autoId,
+    ]))
     await expect.poll(() => api.find(scope, kind, automatic.idempotencyKey), { timeout: 5000 }).toEqual({ success: true, data: undefined })
     expect(value(await api.stats()).oldestDueAt).toBeNull()
     expect(value(await worker.purge(other, kind, target)).removed).toBe(false)
@@ -277,7 +283,12 @@ export async function verifyStoredInputs(api: RunnerFunctions, reader: RunnerFun
     const token = value(await api.eventsPage(scope, id)).executionToken
     expect(value(await reader.getWithInput(scope, kind, id))).toEqual({ execution, input, executionToken: token })
     value(await api.cancel(scope, id, token))
-    value(await reldb.sql.execute('UPDATE hai_runner_executions SET created_at = 100 WHERE id = ?', [id]))
+    value(await reldb.sql.execute('UPDATE hai_runner_executions SET created_at = ? WHERE id = ?', [
+      reldb.config?.type === 'mysql'
+        ? 100
+        : new Date(100).toISOString(),
+      id,
+    ]))
   }
   const ids = [
     ...records.keys(),
@@ -336,8 +347,8 @@ export async function verifyStoredInputs(api: RunnerFunctions, reader: RunnerFun
       input: records.get(item.id),
       executionToken: expect.stringMatching(/^[a-f0-9]{32}$/u),
       retentionMode: 'manual',
-      createdAt: 100,
-      updatedAt: expect.any(Number),
+      createdAt: new Date(100).toISOString(),
+      updatedAt: expect.any(String),
       status: 'cancelled',
     })
     value(await api.purge(scope, kind, item))

@@ -88,7 +88,7 @@ Run server examples after `await ai.init` succeeds. Shorthand return types show 
 
 #### Provision and validate relational tables separately
 
-Use `ai.prepareSchema()` to provision PostgreSQL or SQLite tables. `ai.init(config, { schemaMode: 'validate' })` checks the schema without DDL.
+Use `ai.prepareSchema()` to provision PostgreSQL or SQLite tables. `ai.init(config, { schemaMode: 'validate' })` checks the schema without DDL. Managed ACP uses UTC strings for approval and elicitation deadlines (`deadline`), receipt times (`acceptedAt`), and grant expiration times (`expiresAt`).
 
 In the provisioning process initialize RelDB with the owner account, then call `provision()`. It can run repeatedly to prepare relational tables, indexes, write coordination records, managed ACP and the knowledge catalog. No model or vector connection is required. Close RelDB when done.
 
@@ -2213,8 +2213,8 @@ Bind trusted identity, register agents/workspaces and create sessions. Verify ap
 | `scoped.tasks.cancel(id)` | Request cancellation | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
 | `scoped.approvals.rules(offset?, limit?)` | List active rules | `offset = 0, limit = 50` | `HaiResult<Array<{ id, summary, sessionId, expiresAt }>>` | `await scoped.approvals.rules()` |
 | `scoped.approvals.revoke(id)` | Revoke a rule for this subject | `id: string` | `HaiResult<void>` | `await scoped.approvals.revoke(ruleId)` |
-| `scoped.approvals.respond(approvalId, decision)` | Submit a decision | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: number }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
-| `scoped.elicitations.respond(id, response)` | Answer a pending request for the authenticated user | `id: string`. The action is `accept`, `decline`, or `cancel`. An accepted form may contain `content`. | `HaiResult<{ id: string, acceptedAt: number }>`. The server checks ownership, deadline, and form constraints. | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `scoped.approvals.respond(approvalId, decision)` | Submit a decision | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: string }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
+| `scoped.elicitations.respond(id, response)` | Answer a pending request for the authenticated user | `id: string`. The action is `accept`, `decline`, or `cancel`. An accepted form may contain `content`. | `HaiResult<{ id: string, acceptedAt: string }>`. The server checks ownership, deadline, and form constraints. | `await scoped.elicitations.respond(id, { action: "decline" })` |
 | `session.status()` | Inspect a managed session | — | `HaiResult<"active" \| "closed" \| "expired">` | `await session.status()` |
 | `session.steer(command)` | Steer a running task | `{ taskId, generation, executionToken, commandId, text }` | `HaiResult<{ taskId, commandId, mode }>` | `await session.steer(command)` |
 | `session.setConfigOption(id, value)` (managed session) | Change an option that the host policy allows between turns | `id: string, value: string \| boolean`. The value must match the advertised option. | `HaiResult` with the latest configuration snapshot. Shared sessions expose read-only options. | `await session.setConfigOption("speed", true)` |
@@ -2402,7 +2402,7 @@ export async function decline(scope: RunnerScope, id: string) {
   const reply = await scoped.elicitations.respond(id, { action: 'decline' })
   if (!reply.success)
     return reply
-  const receipt: { id: string, acceptedAt: number } = reply.data
+  const receipt: { id: string, acceptedAt: string } = reply.data
   return receipt
 }
 ```

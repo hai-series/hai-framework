@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readResponseFragments } from '#lib/server/response-replay.js'
 import { workspaceCursor, workspaceStream } from '#lib/server/workspace-stream.js'
 import { view } from '#lib/server/workspace.js'
-import { settingsSchema } from '#lib/workspace.js'
+import { settingsSchema, workspaceEventSchema } from '#lib/workspace.js'
 
 vi.mock('#lib/server/response-replay.js', () => ({
   readResponseFragments: vi.fn(),
@@ -11,6 +11,12 @@ vi.mock('#lib/server/response-replay.js', () => ({
 vi.mock('#lib/server/workspace.js', () => ({
   view: vi.fn(),
 }))
+
+it.each(['approval', 'elicitation'])('%s 事件使用 UTC 截止时间，拒绝毫秒数', (type) => {
+  const deadline = '1970-01-01T00:00:00.000Z'
+  expect(workspaceEventSchema.parse({ type, deadline }).deadline).toBe(deadline)
+  expect(workspaceEventSchema.safeParse({ type, deadline: 0 }).success).toBe(false)
+})
 
 const receipt = 'a'.repeat(64)
 const otherReceipt = 'b'.repeat(64)
@@ -47,7 +53,7 @@ function snapshot(status: 'running' | 'succeeded', sequence?: number) {
       : [
           {
             sequence,
-            createdAt: 1,
+            createdAt: new Date(1).toISOString(),
             data: { type: 'text' as const, text: 'Ready' },
           },
         ],

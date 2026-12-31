@@ -222,7 +222,7 @@ test('keeps one tool card through reconnect and shows its ACP file change', asyn
       view.events = [
         {
           sequence: 1,
-          createdAt: 1,
+          createdAt: new Date(1).toISOString(),
           data: {
             type: 'tool',
             id: 'tool-1',
@@ -232,7 +232,7 @@ test('keeps one tool card through reconnect and shows its ACP file change', asyn
         },
         {
           sequence: 2,
-          createdAt: 2,
+          createdAt: new Date(2).toISOString(),
           data: {
             type: 'tool',
             id: 'tool-1',

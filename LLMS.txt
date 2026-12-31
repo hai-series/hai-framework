@@ -35,6 +35,7 @@
 
 | 模块 | 按需入口 |
 | --- | --- |
+| AI 存储准备与 UTC | [分账号准备及校验](docs/usage/function/ai.md#schema-setup) · [受管 ACP](docs/usage/data/ai.md#table-hai-ai-acp-managed-approvals) · [Runner UTC 时间与截止](docs/usage/data/runner.md) |
 | @h-ai/core | [配置、结果/错误、日志、i18n 与工具](packages/cli/templates/skills/hai-core/SKILL.md) · [日志与 URL 凭据脱敏](docs/usage/function/core.md#sanitize-api) · [工作线程与资源回收](docs/usage/function/core.md#worker-api) · [请求访问控制](packages/cli/templates/skills/hai-app-create/request-access.md) |
 | @h-ai/reldb | [SQL、DDL、CRUD、PostgreSQL schema、结果式事务、分页](packages/cli/templates/skills/hai-reldb/SKILL.md) · [长文本与时间列](docs/usage/function/reldb.md#schema) · [已有表升级](docs/usage/getting-started/build.md#stored-text-and-time) · [事务失败与重试](docs/usage/function/reldb.md#transactions) |
 | @h-ai/vecdb | [向量集合、检索与分页扫描](packages/cli/templates/skills/hai-vecdb/SKILL.md) |

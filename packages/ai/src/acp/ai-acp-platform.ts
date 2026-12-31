@@ -540,7 +540,10 @@ export function createACPPlatform(deps: {
     })
     if (!confirmed)
       throw new ACPFailure('delivery')
-    return { id, acceptedAt }
+    return {
+      id,
+      acceptedAt: new Date(acceptedAt).toISOString(),
+    }
   }
 
   async function answer(subject: RunnerScope, id: string, decision: ACPApprovalDecision | z.output<typeof elicitationDecisionSchema>) {
@@ -567,7 +570,10 @@ export function createACPPlatform(deps: {
           throw new ACPFailure('missing')
         if (receipt.digest !== digest)
           throw new ACPFailure('conflict')
-        return { id, acceptedAt: receipt.acceptedAt }
+        return {
+          id,
+          acceptedAt: new Date(receipt.acceptedAt).toISOString(),
+        }
       }
       if (!!elicitation !== (type === 'elicitation'))
         throw new ACPFailure('missing')
@@ -588,8 +594,12 @@ export function createACPPlatform(deps: {
         }
         updated.elicitation = { ...elicitation, decision }
       }
-      if (await approvals.compareAndSwap(id, { expectedVersion: previous.version, data: updated, notAfter: deadline }))
-        return { id, acceptedAt }
+      if (await approvals.compareAndSwap(id, { expectedVersion: previous.version, data: updated, notAfter: deadline })) {
+        return {
+          id,
+          acceptedAt: new Date(acceptedAt).toISOString(),
+        }
+      }
     }
     throw new ACPFailure('conflict')
   }
@@ -1150,7 +1160,7 @@ export function createACPPlatform(deps: {
         ...(context.externalEvents && {
           toolCallId: request.toolCall.toolCallId.slice(0, 200),
         }),
-        deadline,
+        deadline: new Date(deadline).toISOString(),
       }))
       let interval = initialPollMs
       while (!context.signal.aborted && await approvals.currentTime() < deadline) {
@@ -1277,7 +1287,7 @@ export function createACPPlatform(deps: {
         id,
         mode,
         message: acpDisplayText(request.message, 2000),
-        deadline,
+        deadline: new Date(deadline).toISOString(),
         ...(toolCallId && { toolCallId }),
         ...(form?.success && { schema: form.data }),
         ...(privateForm && { delivery: 'memory' }),
@@ -2443,7 +2453,7 @@ export function createACPPlatform(deps: {
             id: entry.id,
             summary: entry.summary,
             sessionId: entry.sessionId,
-            expiresAt: entry.expires,
+            expiresAt: new Date(entry.expires).toISOString(),
           }))
         }),
         /** 撤销当前主体拥有的已保存规则。 */

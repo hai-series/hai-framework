@@ -1,6 +1,7 @@
 {
   "runner_notInitialized": "Runner は初期化されていません",
   "runner_alreadyInitialized": "Runner は起動中または初期化済みです",
+  "runner_timeSchema": "Runner の時刻形式またはデータが一致しません（{field}）。書き込みを停止し、保存形式を確認してください。",
   "runner_invalid": "実行オプションが無効です",
   "runner_notFound": "実行タスクまたは実行環境が見つかりません",
   "runner_conflict": "実行キーのオプションが異なるか、実行状態が変更されました",

@@ -96,7 +96,7 @@ async function installAcpFixture(page: Page) {
         view.events = live
           ? events.map((data, index) => ({
               sequence: index + 1,
-              createdAt: index + 1,
+              createdAt: new Date(index + 1).toISOString(),
               data,
             })).filter(row => row.sequence > after)
           : []

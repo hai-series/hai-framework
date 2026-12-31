@@ -19,7 +19,7 @@ export interface TaskView {
   task: AgentTask
   turns: AgentTurn[]
   generation?: string
-  events: { sequence: number, data: WorkspaceEntry, createdAt: number }[]
+  events: { sequence: number, data: WorkspaceEntry, createdAt: string }[]
 }
 
 export interface KnowledgeDocument { documentId: string, title?: string }

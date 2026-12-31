@@ -162,8 +162,8 @@ async function run(count, total) {
     const seed = { tenantId: 'seed', userId: 'old' }
     for (let i = 0; i < 132; i++)
       await timed('seed', runner.submit({ scope: seed, kind: 'old', input: null }))
-    await sql('UPDATE hai_runner_executions SET state=\'cancelled\',updated_at=updated_at-4000000 WHERE kind=\'old\' AND id IN (SELECT id FROM hai_runner_executions ORDER BY created_at,id LIMIT 130)')
-    await sql('UPDATE hai_runner_executions SET queue_until=0 WHERE kind=\'old\' AND state=\'queued\'')
+    await sql('UPDATE hai_runner_executions SET state=\'cancelled\',updated_at=\'1970-01-01T00:00:00.000Z\' WHERE kind=\'old\' AND id IN (SELECT id FROM hai_runner_executions ORDER BY created_at,id LIMIT 130)')
+    await sql('UPDATE hai_runner_executions SET queue_until=\'1970-01-01T00:00:00.000Z\' WHERE kind=\'old\' AND state=\'queued\'')
     for (const key of Object.keys(samples))
       delete samples[key]
     const started = performance.now()
@@ -201,7 +201,7 @@ async function run(count, total) {
           (SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type='Lock') AS locks,
           (SELECT COUNT(*) FROM hai_runner_executions WHERE kind='bench' AND state IN ('succeeded','cancelled')) AS finished,
           (SELECT COUNT(*) FROM hai_runner_executions WHERE kind='old' AND state='cancelled') AS remaining,
-          (SELECT MAX(EXTRACT(EPOCH FROM clock_timestamp())*1000-created_at) FROM hai_runner_executions WHERE state='queued' AND kind='bench') AS age FROM active`)
+          (SELECT MAX(EXTRACT(EPOCH FROM clock_timestamp()-created_at::timestamptz)*1000) FROM hai_runner_executions WHERE state='queued' AND kind='bench') AS age FROM active`)
         peak = Math.max(peak, Number(state.active))
         locks = Math.max(locks, Number(state.locks))
         queueAge = Math.max(queueAge, Number(state.age))
@@ -221,7 +221,7 @@ async function run(count, total) {
     ])
     const seconds = (performance.now() - started) / 1000
     // 在压测计时结束后从另一侧核对真正落库的事件。仅检查序号连续会漏掉整段丢失或串到其他任务的事件。
-    const durations = await sql(`SELECT q.id, q.state, q.updated_at-q.created_at AS elapsed, q.event_sequence,
+    const durations = await sql(`SELECT q.id, q.state, EXTRACT(EPOCH FROM q.updated_at::timestamptz-q.created_at::timestamptz)*1000 AS elapsed, q.event_sequence,
       q.result_json::jsonb AS result,
       (SELECT jsonb_agg(e.event_json::jsonb -> 'value' ORDER BY e.sequence_number)
        FROM hai_runner_events e WHERE e.execution_id = q.id) AS events

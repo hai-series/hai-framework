@@ -105,7 +105,10 @@ it('归档超过五页的正文时保留图表位置和完整文字，从历史�
   const events = vi.fn(async (_receipt: string, cursor: number, limit: number) => core.ok(rows
     .filter(row => row.sequence > cursor)
     .slice(0, limit)
-    .map(row => ({ ...row, createdAt: 1 }))))
+    .map(row => ({
+      ...row,
+      createdAt: new Date(1).toISOString(),
+    }))))
   scoped.mockReturnValue({
     tasks: {
       get: async () => core.ok({
@@ -164,12 +167,12 @@ it('结构化回复保留 ACP 校验后的最终正文和 JSON', async () => {
       events: async () => core.ok([
         {
           sequence: 1,
-          createdAt: 1,
+          createdAt: new Date(1).toISOString(),
           data: { type: 'text', text: 'Earlier agent message.' },
         },
         {
           sequence: 2,
-          createdAt: 1,
+          createdAt: new Date(1).toISOString(),
           data: { type: 'text', text: output.text },
         },
       ]),

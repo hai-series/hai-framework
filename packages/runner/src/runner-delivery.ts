@@ -2,6 +2,7 @@ import type { HaiResult } from '@h-ai/core'
 import type { DmlOperations, ReldbTableDef } from '@h-ai/reldb'
 import type { RunnerConfig } from './runner-config.js'
 import type { RunnerClaim, RunnerLease } from './runner-store.js'
+import type { runnerClock } from './runner-time.js'
 import type { RunnerDelivery, RunnerEventPage, RunnerEventSink, RunnerExecution, RunnerJson, RunnerOwner, RunnerScope } from './runner-types.js'
 import { Buffer } from 'node:buffer'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -9,6 +10,7 @@ import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { json } from './runner-config.js'
 import { runnerM } from './runner-i18n.js'
+import { isoTime } from './runner-time.js'
 import { HaiRunnerError } from './runner-types.js'
 
 /**
@@ -42,7 +44,7 @@ export const deliveryColumns: ReldbTableDef = {
 }
 
 /**
- * 正在等待持久化确认的记录，时间为数据库 Unix 毫秒。
+ * 正在等待持久化确认的记录，时间由数据库时钟写入。
  * @example 模块内部上下文
  * ```ts
  * function cursor(row: PendingRow) { return Number(row.acknowledged) }
@@ -94,7 +96,8 @@ async function bounded<T>(operation: (signal: AbortSignal) => Promise<T>, stop: 
  * const create = createEventDelivery
  * ```
  */
-export function createEventDelivery(config: RunnerConfig, owner: RunnerOwner, now: string, port?: RunnerEventSink) {
+export function createEventDelivery(config: RunnerConfig, owner: RunnerOwner, clock: ReturnType<typeof runnerClock>, port?: RunnerEventSink) {
+  const { now, extend, empty } = clock
   const sink = port && {
     id: port.id,
     kinds: port.kinds,
@@ -162,7 +165,7 @@ export function createEventDelivery(config: RunnerConfig, owner: RunnerOwner, no
       return 'failed'
     const key = [lease.id, lease.executionToken, sequence - 1]
     const match = 'id = ? AND execution_token = ? AND acknowledged = ?'
-    const claim = await reldb.sql.execute(`UPDATE ${DELIVERY} SET attempts = attempts + 1, retry_at = ${now} + ?
+    const claim = await reldb.sql.execute(`UPDATE ${DELIVERY} SET attempts = attempts + 1, retry_at = ${extend}
       WHERE ${match} AND sink_id = ? AND replay = ? AND blocked = 0 AND pending_json IS NOT NULL AND retry_at <= ${now}`, [
       timeoutMs + 1000,
       ...key,
@@ -189,7 +192,7 @@ export function createEventDelivery(config: RunnerConfig, owner: RunnerOwner, no
       const event: RunnerDelivery = {
         ...JSON.parse(row.pending_json),
         sequence,
-        createdAt: Number(row.pending_at),
+        createdAt: isoTime(row.pending_at),
       }
       outcome = await bounded(signal => sink.publish(event, signal), stop.signal)
     }
@@ -199,14 +202,14 @@ export function createEventDelivery(config: RunnerConfig, owner: RunnerOwner, no
     const guard = `WHERE ${match} AND attempts = ? AND pending_json IS NOT NULL`
     if (outcome === 'committed') {
       const ack = await reldb.sql.execute(`UPDATE ${DELIVERY} SET acknowledged = acknowledged + 1,
-        pending_json = NULL, pending_bytes = 0, pending_at = 0, attempts = 0, retry_at = 0 ${guard}`, [...key, attempt])
+        pending_json = NULL, pending_bytes = 0, pending_at = ${empty}, attempts = 0, retry_at = ${empty} ${guard}`, [...key, attempt])
       return ack.success && ack.data.changes === 1
         ? 'committed'
         : 'retry'
     }
     const blocked = outcome === 'conflict' || attempt >= maxAttempts
     const backoff = Math.min(5000, 100 * 2 ** Math.min(attempt - 1, 6))
-    const saved = await reldb.sql.execute(`UPDATE ${DELIVERY} SET blocked = ?, retry_at = ${now} + ? ${guard}`, [
+    const saved = await reldb.sql.execute(`UPDATE ${DELIVERY} SET blocked = ?, retry_at = ${extend} ${guard}`, [
       Number(blocked),
       backoff,
       ...key,
@@ -250,7 +253,7 @@ export function createEventDelivery(config: RunnerConfig, owner: RunnerOwner, no
     recovery = (async () => {
       const due = await reldb.sql.query<{ id: string, execution_token: string, acknowledged: number | string }>(
         `SELECT id, execution_token, acknowledged FROM ${DELIVERY}
-        WHERE sink_id = ? AND replay = ? AND blocked = 0 AND retry_at > 0 AND retry_at <= ${now}
+        WHERE sink_id = ? AND replay = ? AND blocked = 0 AND pending_json IS NOT NULL AND retry_at <= ${now}
         ORDER BY retry_at, id LIMIT 8`,
         [
           sink.id,
@@ -319,7 +322,7 @@ export function createEventDelivery(config: RunnerConfig, owner: RunnerOwner, no
       for (const event of result.items) {
         if (event.sequence !== first + items.length || event.executionId !== id || event.executionToken !== token
           || event.scope.tenantId !== scope.tenantId || event.scope.userId !== scope.userId || event.kind !== kind
-          || event.generation !== input.generation || !Number.isSafeInteger(event.createdAt)
+          || event.generation !== input.generation || typeof event.createdAt !== 'string' || isoTime(event.createdAt) !== event.createdAt
           || Buffer.byteLength(JSON.stringify(event.data)) > 524_288 || !json.safeParse(event.data).success) {
           return failed()
         }

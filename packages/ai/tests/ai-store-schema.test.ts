@@ -5,8 +5,9 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { reldb } from '@h-ai/reldb'
-import { expect, it } from 'vitest'
-import { postgresEnv } from '../../reldb/tests/helpers/reldb-test-suite.js'
+import { vecdb } from '@h-ai/vecdb'
+import { expect, it, vi } from 'vitest'
+import { postgresEnv, sqliteMemoryEnv } from '../../reldb/tests/helpers/reldb-test-suite.js'
 import { acquireQdrantContainer } from '../../vecdb/tests/helpers/qdrant-container.js'
 import { ai, HaiAIError } from '../src/index.js'
 
@@ -88,6 +89,61 @@ it('postgreSQL 受限账号跨进程写入、读回、校验知识目录和缺�
   finally {
     await reldb.close()
     await vector?.release()
+    await env.release?.()
+  }
+}, 120000)
+
+it.each(['sqlite', 'postgresql'] as const)('%s 受管 ACP 截止和去重回执使用规范 UTC，拒绝非文本列', async (type) => {
+  const env = await (type === 'sqlite'
+    ? sqliteMemoryEnv()
+    : postgresEnv())
+  const scope = { tenantId: 'demo', userId: 'alice' }
+  const deadline = Date.now() + 60000
+  const read = () => reldb.sql.get<{ created_at: string | number, data: unknown }>('SELECT created_at, data FROM hai_ai_acp_managed_approvals WHERE id=?', ['approval'])
+  try {
+    value(await reldb.init(env.config))
+    vi.spyOn(vecdb, 'isInitialized', 'get').mockReturnValue(true)
+    value(await ai.prepareSchema())
+    value(await reldb.sql.execute('INSERT INTO hai_ai_acp_managed_approvals (id,version,data,created_at,updated_at) VALUES (?,?,?,?,?)', [
+      'approval',
+      'first',
+      JSON.stringify({
+        scope,
+        sessionId: 'session',
+        deadline: new Date(deadline).toISOString(),
+      }),
+      new Date(0).toISOString(),
+      new Date(1).toISOString(),
+    ]))
+    value(await ai.prepareSchema())
+    value(await ai.prepareSchema())
+    expect(value(await read())?.created_at).toBe('1970-01-01T00:00:00.000Z')
+    value(await ai.init({}, validate))
+    const scoped = ai.acp.scoped(scope)
+    const receipt = value(await scoped.approvals.respond('approval', 'allow-once'))
+    expect(receipt.acceptedAt).toHaveLength(24)
+    const record = value(await read())!.data
+    expect(typeof record === 'string'
+      ? JSON.parse(record)
+      : record).toMatchObject({
+      deadline: new Date(deadline).toISOString(),
+      receipt: { acceptedAt: receipt.acceptedAt },
+    })
+    await ai.close()
+    value(await ai.init({}, validate))
+    expect(value(await ai.acp.scoped(scope).approvals.respond('approval', 'allow-once')).acceptedAt).toBe(receipt.acceptedAt)
+    await ai.close()
+    value(await reldb.sql.execute('ALTER TABLE hai_ai_acp_managed_grants RENAME COLUMN created_at TO original_at'))
+    value(await reldb.sql.execute('ALTER TABLE hai_ai_acp_managed_grants ADD COLUMN created_at BIGINT'))
+    expect(await ai.init({}, validate)).toMatchObject({
+      success: false,
+      error: { code: HaiAIError.CONFIGURATION_ERROR.code },
+    })
+  }
+  finally {
+    await ai.close()
+    vi.restoreAllMocks()
+    await reldb.close()
     await env.release?.()
   }
 }, 120000)

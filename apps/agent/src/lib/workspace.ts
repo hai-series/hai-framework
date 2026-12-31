@@ -272,7 +272,7 @@ export const workspaceEventSchema = z.object({
   excerpt: z.string().optional(),
   approvalId: z.string().optional(),
   summary: z.string().optional(),
-  deadline: z.number().optional(),
+  deadline: z.iso.datetime({ precision: 3 }).optional(),
   used: z.number().optional(),
   size: z.number().optional(),
   createdAt: z.number().optional(),

@@ -26,7 +26,7 @@ pnpm add @h-ai/ai
 
 ## 功能说明
 
-PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。
+PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。受管 ACP 的审批与表单事件 `deadline`、回执 `acceptedAt` 和授权 `expiresAt` 均为 UTC 字符串。
 
 原生数据库记忆提取可用 `latestOnly` 限制同一主体的旧任务写入。PostgreSQL 无向量文本排序下推，网络库批量更新访问量。PostgreSQL 后台向量巡检遇到其他节点正在领取时，下一轮再检查。A2A 数据库快照与增量事件在同一事务提交，旧内联执行可继续读取。
 

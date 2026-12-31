@@ -8,6 +8,8 @@ Alice が `demo` テナントで 2026 年 11 月分のレポートを作成し�
 
 同じ表には ACP セッション、そのメッセージ、文書ツールジョブも保存されます。状態、イベント、保持規則はレポートと共通で、一部の項目の値だけが異なります。[項目と業務場面の対応](#field-scenarios)にまとめました。
 
+実行結果、イベント、外部配信、心拍、統計の絶対時刻は `YYYY-MM-DDTHH:mm:ss.SSSZ` です。PostgreSQL と SQLite は UTC 文字列、MySQL の列はミリ秒です。互換性のない表があると初期化に失敗します。既存データの自動変換は行いません。 リース、実行期限、確認時刻は設定前は `NULL` です。待機スロットにキュー期限はなく、空の配信スロットに受付時刻や再試行時刻はありません。エポックは `1970-01-01T00:00:00.000Z` です。期間、連番、リビジョンは数値です。以下は PostgreSQL と SQLite の時刻列です。
+
 <a id="report-receipt"></a>
 
 ## レポートの受付結果から進捗を確認する
@@ -32,14 +34,14 @@ if (!accepted.success)
 const id = accepted.data.id
 ```
 
-初回の送信が `success: true` を返すと、`data` に次の受付結果が入ります。`queued` はデータベースにジョブが保存された状態です。ハンドラーが正常に戻ると、Runner が出力を確定します。以下の時刻はデータベースが記録する Unix ミリ秒の例です。
+初回の送信が `success: true` を返すと、`data` に次の受付結果が入ります。`queued` はデータベースにジョブが保存された状態です。ハンドラーが正常に戻ると、Runner が出力を確定します。以下の時刻はデータベースが記録する UTC 文字列の例です。
 
 ```json
 {
   "id": "11dd5ca46347e93111bd771e6bd59e04d4f9c8b4ba9f2b545313eebfc8da83fd",
   "status": "queued",
-  "createdAt": 1796083200000,
-  "updatedAt": 1796083200000
+  "createdAt": "2026-12-01T00:00:00.000Z",
+  "updatedAt": "2026-12-01T00:00:00.000Z"
 }
 ```
 
@@ -76,7 +78,7 @@ Worker は実行ごとにバックグラウンドのリース更新、イベン�
 
 ## データベース
 
-Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状態、別名、ロック、心拍を保存します。初期化時に不足するテーブルとインデックスを作成し、既存テーブルに必須列が揃っているか確認します。必須列が欠けると初期化に失敗します。時刻と期限はデータベースの時計に基づく Unix ミリ秒で、`—` はデータベース既定値が宣言されていないことを表します。 [RelDB のデータ構造](reldb.ja.md)
+Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状態、別名、ロック、心拍を保存します。初期化時に不足するテーブルとインデックスを作成し、既存テーブルに必須列が揃っているか確認します。必須列が欠けると初期化に失敗します。時刻と期限はデータベースの時計に基づく UTC 文字列で、`—` はデータベース既定値が宣言されていないことを表します。 [RelDB のデータ構造](reldb.ja.md)
 
 | テーブル | 何を記録するか（一言） | 誰が書くか | いつ削除するか |
 | --- | --- | --- | --- |
@@ -120,9 +122,9 @@ Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状
 | `pinned_node` | `TEXT` | 可 | — | 明示的に指定された実行先、または親ジョブから引き継いだノード。 | `NULL` |
 | `pinned_generation` | `TEXT` | 可 | — | 制御用の子ジョブが親から引き継いだ実行先の起動世代。 | `NULL` |
 | `parent_id` | `TEXT` | 可 | — | 制御用の子ジョブに対応する親実行の ID。ACP セッションでは、ユーザーの次のメッセージがこの項目でセッション実行を指します。Runner がアプリケーション側で関連を管理します。 | `NULL` |
-| `leased_until` | `BIGINT` | 不可 | — | 現在の所有者のリース期限。受付時に `0` を書き込み、取得後に設定して更新します。 | `0` |
-| `queue_until` | `BIGINT` | 不可 | — | 受付時に `queueTimeoutMs` から計算した待機期限。 | `1796083500000` |
-| `run_until` | `BIGINT` | 不可 | — | 取得時に保存済みの `runTimeoutMs` から計算した実行期限。受付時は `0` を書き込みます。 | `0` |
+| `leased_until` | `TEXT` | 可 | — | 現在の所有者のリース期限。受付時に `NULL` を書き込み、取得後に設定して更新します。 | `NULL` |
+| `queue_until` | `TEXT` | 可 | — | 受付時に `queueTimeoutMs` から計算した待機期限。 | `2026-12-01T00:05:00.000Z` |
+| `run_until` | `TEXT` | 可 | — | 取得時に保存済みの `runTimeoutMs` から計算した実行期限。受付時は `NULL` を書き込みます。 | `NULL` |
 | `event_sequence` | `BIGINT` | 不可 | — | 最後に確定したイベントの連番。Runner が `0` から始めます。 | `1` |
 | `event_bytes` | `BIGINT` | 不可 | `0` | 実行のイベント JSON に使ったバイト数。`value` で包んだ分を含みます。 | `29` |
 | `cpu_milli` | `BIGINT` | 不可 | — | スケジューラーが予約した CPU 容量。単位はミリコアです。 | `0` |
@@ -131,11 +133,11 @@ Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状
 | `scratch_mib` | `BIGINT` | 不可 | — | スケジューラーが予約した書き込み可能な一時領域。単位は MiB です。 | `0` |
 | `nested_podman` | `BIGINT` | 不可 | `0` | 双層 Podman タスクは `1`。取得時にディスク枠を計上し、未照合の `unknown` も枠を保持します。 | `1` |
 | `result_json` | `JSON` | 可 | — | 成功が確定した結果を `value` に保存し、受付結果の `output` として返します。 | `{"value":{"month":"2026-11","rows":120}}` |
-| `created_at` | `BIGINT` | 不可 | — | 実行記録を最初に書き込んだ時刻。 | `1796083200000` |
-| `updated_at` | `BIGINT` | 不可 | — | リース更新や終了状態の確定など、最後に記録を更新した時刻。 | `1796083202000` |
+| `created_at` | `TEXT` | 不可 | — | 実行記録を最初に書き込んだ時刻。 | `2026-12-01T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 不可 | — | リース更新や終了状態の確定など、最後に記録を更新した時刻。 | `2026-12-01T00:00:02.000Z` |
 | `container_json` | `JSON` | 可 | — | コンテナーの作成と後処理を照合する情報。エンジン、一時領域の識別情報、作成試行または完全なコンテナー ID を含みます。 | `NULL` |
 | `reconciliation_json` | `JSON` | 可 | — | 元の実行ノードに記録した担当者、理由、該当する場合はリソース停止の確認。 | `{"operatorId":"ops-1","reason":"Report worker stopped","hostResourcesStopped":true}` |
-| `reconciled_at` | `BIGINT` | 可 | — | リソース照合の結果を記録した時刻。 | `NULL` |
+| `reconciled_at` | `TEXT` | 可 | — | リソース照合の結果を記録した時刻。 | `NULL` |
 | `capacity_class` | `TEXT` | 不可 | — | 容量の区分。送信値の既定は `default` で、信頼済みのツールジョブは `tool` を使えます。 | `default` |
 | `concurrency_key` | `TEXT` | 可 | — | ジョブ種別と同時実行キーから導出した共有グループ。例えば同じ MCP 文書サービスのジョブが 1 つのグループを共有します。 | `NULL` |
 | `concurrency_limit` | `BIGINT` | 不可 | — | グループの同時実行上限。グループ未指定時は `0` を書き込みます。 | `0` |
@@ -197,7 +199,7 @@ Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状
   },
   "state": "queued",
   "owner_node": null,
-  "queue_until": 1796083500000,
+  "queue_until": "2026-12-01T00:05:00.000Z",
   "event_sequence": 0,
   "event_bytes": 0
 }
@@ -219,13 +221,13 @@ Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状
 | `replay` | `BIGINT` | 不可 | 0 | 再読可能なら 1 | `1` |
 | `acknowledged` | `BIGINT` | 不可 | 0 | 連続確定した元の連番 | `3` |
 | `pending_json` | `LONGTEXT` | 可 | — | 未確定の 1 件。確定後は空 | `NULL` |
-| `pending_at` | `BIGINT` | 不可 | 0 | 受付時刻 | `0` |
+| `pending_at` | `TEXT` | 可 | — | 受付時刻 | `NULL` |
 | `pending_bytes` | `BIGINT` | 不可 | 0 | 計上したバイト数 | `0` |
-| `retry_at` | `BIGINT` | 不可 | 0 | 次回取得可能時刻 | `0` |
+| `retry_at` | `TEXT` | 可 | — | 次回取得可能時刻 | `NULL` |
 | `attempts` | `BIGINT` | 不可 | 0 | 現在の試行回数 | `0` |
 | `blocked` | `BIGINT` | 不可 | 0 | 競合または試行上限で 1 | `0` |
 
-`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. 時刻はデータベースのミリ秒です。障害中は未確定本文を保持し、自動削除と手動削除を保留します。外部配信分は `hai_runner_events` に保存しません。元の連番と製品の連番は独立です。 [ホストによるイベント保存](../function/runner.ja.md#event-delivery)
+`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. 時刻はデータベースの UTC 文字列です。障害中は未確定本文を保持し、自動削除と手動削除を保留します。外部配信分は `hai_runner_events` に保存しません。元の連番と製品の連番は独立です。 [ホストによるイベント保存](../function/runner.ja.md#event-delivery)
 
 <a id="events"></a>
 <a id="table-hai-runner-events"></a>
@@ -238,7 +240,7 @@ Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状
 | `execution_id` | `TEXT` | 不可 | — | イベントを発行した実行の ID。Runner が関連を管理します。 | `<report-id>` |
 | `sequence_number` | `BIGINT` | 不可 | — | 実行内で `1` から増えるイベントの連番。 | `1` |
 | `event_json` | `JSON` | 可 | — | `context.emit` に渡された JSON を `value` で包んで保存します。 | `{"value":{"phase":"reading"}}` |
-| `created_at` | `BIGINT` | 不可 | — | イベントの書き込みに成功したときのデータベース時刻。 | `1796083201100` |
+| `created_at` | `TEXT` | 不可 | — | イベントの書き込みに成功したときのデータベース時刻。 | `2026-12-01T00:00:01.100Z` |
 
 `hai_runner_event_cursor_idx` の列順は `(execution_id, sequence_number)` です。Runner は実行側のイベント計数の更新とイベント行の挿入を同じトランザクションで行います。イベント 1 件の内容は最大 512 KiB です。1 回の実行につき `maxEvents` の件数制限とイベント JSON 合計 16 MiB の制限があり、件数の既定値は 10,000 です。実行の削除時は同じトランザクションで関連イベントを削除します。 [Runner の設定一覧](../configuration/runner.ja.md#configuration-fields)
 
@@ -255,11 +257,11 @@ Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状
   "execution_id": "11dd5ca46347e93111bd771e6bd59e04d4f9c8b4ba9f2b545313eebfc8da83fd",
   "sequence_number": 1,
   "event_json": { "value": { "phase": "reading" } },
-  "created_at": 1796083201100
+  "created_at": "2026-12-01T00:00:01.100Z"
 }
 ```
 
-初回は `runner.events(scope, id, 0, 100)` を実行します。成功時の `data` はイベントの昇順配列です。この行は `{ sequence: 1, data: { phase: 'reading' }, createdAt: 1796083201100 }` として返ります。読み終えたら `sequence: 1` を保存し、再接続時は `after: 1` を渡して後続のイベントを読みます。空配列は照会時点で続きの確定済みイベントがない状態です。実行の終了は `runner.get` で確認します。
+初回は `runner.events(scope, id, 0, 100)` を実行します。成功時の `data` はイベントの昇順配列です。この行は `{ sequence: 1, data: { phase: 'reading' }, createdAt: "2026-12-01T00:00:01.100Z" }` として返ります。読み終えたら `sequence: 1` を保存し、再接続時は `after: 1` を渡して後続のイベントを読みます。空配列は照会時点で続きの確定済みイベントがない状態です。実行の終了は `runner.get` で確認します。
 
 <a id="table-hai-runner-idempotency"></a>
 
@@ -341,8 +343,8 @@ PostgreSQL では通常の親なしジョブを取得するとき、1 行目を 
 | `generation` | `TEXT` | 不可 | — | 起動ごとに変わる世代の主キー | `38be7f17-b70c-4931-ad32-0f8b9c583e82` |
 | `node_id` | `TEXT` | 不可 | — | デプロイで指定するノード名 | `report-worker` |
 | `draining` | `BIGINT` | 不可 | — | 格納値は `0` または `1`、API では真偽値 | `1` |
-| `seen_at` | `BIGINT` | 不可 | — | 最終心拍、DB 時刻の Unix ミリ秒 | `1794873600000` |
-| `expires_at` | `BIGINT` | 不可 | — | `leaseMs` を加えた心拍期限、Unix ミリ秒 | `1794873610000` |
+| `seen_at` | `TEXT` | 不可 | — | 最終心拍、DB 時刻の UTC 文字列 | `2026-11-17T00:00:00.000Z` |
+| `expires_at` | `TEXT` | 不可 | — | `leaseMs` を加えた心拍期限、UTC 文字列 | `2026-11-17T00:00:10.000Z` |
 | `limits_json` | `JSON` | 可 | — | 起動時に記録する分類ごとの同時実行上限 | `{"default":8,"tool":4,"host-tool":4,"control":8}` |
 
 例のリース期間は 10,000 ミリ秒です。期限切れの世代は検索対象から外れ、後で削除されます。正常終了時は自身の行を削除します。`active` は実行表から世代別に集計し、`slots` は同名ノードの全世代に残る未確認の予約も含みます。

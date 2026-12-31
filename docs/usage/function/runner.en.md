@@ -14,6 +14,8 @@ Start by [submitting and executing a report in one process](#quick-start). Then 
 
 Independent root submissions use 16 subject-based partitions. Capacity boundaries, child tasks, reuse and external events retain shared coordination. Match queue limits and drain old writers before upgrading.
 
+Absolute timestamps in execution receipts, events, external deliveries, heartbeats and statistics use `YYYY-MM-DDTHH:mm:ss.SSSZ`. PostgreSQL and SQLite store UTC text. MySQL columns retain milliseconds. Initialization rejects incompatible tables and never converts existing data.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

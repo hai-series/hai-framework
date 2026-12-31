@@ -2,9 +2,9 @@
 
 本文件承载 `SKILL.md` 中不常用但仍需要保留的 API 参考。优先读取 `SKILL.md`；只有当任务需要完整方法清单、错误码或长示例时再读取本文件。
 
-PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。
+PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。受管 ACP 的审批与表单事件 `deadline`、回执 `acceptedAt` 和授权 `expiresAt` 均为 UTC 字符串。
 
-建表进程只需初始化 RelDB。运行端先初始化 RelDB、VecDB 和所需 Runner，再校验结构。缺少对象时核对错误中的表、列或索引，不给运行账号补 DDL 权限。
+建表进程只需初始化 RelDB。运行端先初始化 RelDB、VecDB 和所需 Runner，再校验结构。缺少对象时核对错误中的表、列或索引，不给运行账号补 DDL 权限。执行回执、事件、外置交付、心跳和统计中的绝对时间统一使用 `YYYY-MM-DDTHH:mm:ss.SSSZ`。PostgreSQL 和 SQLite 存储 UTC 文本，MySQL 物理列保留毫秒。旧表不自动转换，结构不符时初始化失败。
 
 ## 初始化与依赖
 

@@ -4,7 +4,7 @@
 
 [Quick start](../function/ai.en.md#quick-start) · [API reference](../function/ai.en.md#api-reference) · [Data structures](../data/ai.en.md) · [Settings and owners](#configuration-fields)
 
-Use `ai.prepareSchema()` to provision PostgreSQL or SQLite tables. `ai.init(config, { schemaMode: 'validate' })` checks the schema without DDL. [Provision and validate relational tables separately](../function/ai.en.md#schema-setup)
+Use `ai.prepareSchema()` to provision PostgreSQL or SQLite tables. `ai.init(config, { schemaMode: 'validate' })` checks the schema without DDL. Managed ACP uses UTC strings for approval and elicitation deadlines (`deadline`), receipt times (`acceptedAt`), and grant expiration times (`expiresAt`). [Provision and validate relational tables separately](../function/ai.en.md#schema-setup)
 
 ## Configuration entry
 

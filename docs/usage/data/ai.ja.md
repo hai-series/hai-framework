@@ -10,6 +10,8 @@
 
 `hai_ai_a2a_events` にタスク、実行世代、連番ごとのイベントを保存し、`hai_ai_a2a_journal` は `eventCount` と `eventBytes` を保持します。世代交代時に旧イベントを削除し、旧形式は引き続き読み取れます。`hai_ai_memory_extractions` は主体のダイジェストごとに抽出世代を管理します。
 
+PostgreSQL と SQLite の 5 つの `hai_ai_acp_managed_*` テーブルでは `created_at`、`updated_at`、承認の `deadline`、`receipt.acceptedAt`、権限の `expires` は 24 文字の UTC 文字列です。MySQL と他の AI テーブルの保存形式は変わりません。検証で既存の行は変更されません。
+
 <a id="database"></a>
 
 ## データベース
@@ -880,8 +882,8 @@ owner:null は操作担当なしで、利用権や削除済みの証明ではあ
 | `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `session-42` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 不可 | — | `scope`、`workerScope`、`workerId` は呼び出し元と実行側の紐付け、`request`、`mode`、任意の履歴とフラグは実行状態です。 | [業務データの例](#アプリ会話と実行側を結ぶ) |
-| `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 不可 | — | 作成時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 不可 | — | 最終更新時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
 
 バックグラウンド処理は `(updated_at, id)` の索引でページを取得します。
 
@@ -909,8 +911,8 @@ worker-42 は実行側番号で shared モードですが、番号だけでは�
 | `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `<request-key>` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 不可 | — | `fingerprint` で同じリクエスト ID の内容が一致するか確認します。 | [業務データの例](#同じ提出かを判別) |
-| `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 不可 | — | 作成時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 不可 | — | 最終更新時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
 
 バックグラウンド処理は `(updated_at, id)` の索引でページを取得します。
 
@@ -937,8 +939,8 @@ fingerprint は内容の摘要で、入力文や応答本文ではありませ�
 | `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `approval-42` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 不可 | — | `scope`、`sessionId`、`deadline` が所有者と期限を指定します。受け付けると `receipt` が加わります。通常の応答では消費前は `decision` または `elicitation.decision` に応答が入ります。 | [業務データの例](#人の承認を待つ操作) |
-| `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 不可 | — | 作成時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 不可 | — | 最終更新時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
 
 バックグラウンド処理は `(updated_at, id)` の索引でページを取得します。
 
@@ -951,7 +953,7 @@ fingerprint は内容の摘要で、入力文や応答本文ではありませ�
 ```json
 {
   "sessionId": "acp-session-42",
-  "deadline": 1794873660000
+  "deadline": "2026-11-17T00:01:00.000Z"
 }
 ```
 
@@ -963,10 +965,10 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 
 文字列項目の一つでも `writeOnly: true` ならイベントに `delivery: "memory"` が付きます。回答全体は元の実行プロセスで一度だけ受け取ります。表示前にそのプロセスへ送信できることを確認してください。サーバーが主体、セッション、タスク、実行世代、期限と各項目の制約を再確認します。待機中は所有者と配送情報のみを記録し、受理後は回答やそのダイジェストを含まない受領記録を 24 時間保持します。二重送信は `ACP_CONFLICT`、別ノード、再起動後や配送未確認の場合は `ACP_DELIVERY_UNAVAILABLE`（`hai:ai:085`、409）を返します。元のノードに戻るか新しいフォームを要求し、自動再送は避けてください。
 
-通常のフォーム回答を消費した後の `data.receipt` の抜粋です。時刻は DB の Unix ミリ秒です。ダイジェストは省略しています。 [応答を送る](../function/ai.ja.md#acp-replies)
+通常のフォーム回答を消費した後の `data.receipt` の抜粋です。時刻は DB の UTC 文字列です。ダイジェストは省略しています。 [応答を送る](../function/ai.ja.md#acp-replies)
 
 ```json
-{"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}
+{"type":"elicitation","acceptedAt":"2026-11-17T00:00:00.000Z","digest":"…"}
 ```
 
 <a id="table-hai-ai-acp-managed-grants"></a>
@@ -978,8 +980,8 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 | `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `grant-42` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 不可 | — | `id`、`scopeKey`、`summary` は許可の識別情報です。`sessionId` で会話を絞り、`expires` と `revoked` で有効性を判断します。 | [業務データの例](#後で再利用できる許可範囲) |
-| `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 不可 | — | 作成時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 不可 | — | 最終更新時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
 
 バックグラウンド処理は `(updated_at, id)` の索引でページを取得します。
 
@@ -994,7 +996,7 @@ decision がないので未承認で、期限経過も同意を意味しませ�
   "id": "grant-42",
   "scopeKey": "scope-42",
   "summary": "Read project files",
-  "expires": 1794873660000
+  "expires": "2026-11-17T00:01:00.000Z"
 }
 ```
 
@@ -1009,8 +1011,8 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 | `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `<execution-key>` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 不可 | — | `scope` と `workerScope` に元の呼び出し範囲と実行範囲を保存します。 | [業務データの例](#復旧時に元の呼び出し範囲を確認) |
-| `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
-| `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
+| `created_at` | `TEXT` | 不可 | — | 作成時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 不可 | — | 最終更新時刻。UTC 文字列。 | `2026-11-17T00:00:00.000Z` |
 
 バックグラウンド処理は `(updated_at, id)` の索引でページを取得します。
 

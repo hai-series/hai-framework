@@ -89,7 +89,12 @@ describe('managed ACP planning', () => {
       await interactions.save('approval', { scope, sessionId: 'session', deadline: Date.now() + 5000 })
       const approvals = ai.acp.scoped(scope).approvals
       const accepted = await approvals.respond('approval', 'allow-once')
-      expect(accepted.success).toBe(true)
+      expect(accepted).toMatchObject({
+        success: true,
+        data: {
+          acceptedAt: new Date().toISOString(),
+        },
+      })
       await vi.advanceTimersByTimeAsync(31000)
       expect(await tasks.get('task')).toBeDefined()
       expect(await interactions.get('approval')).not.toHaveProperty('decision')

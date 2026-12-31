@@ -10,6 +10,8 @@ Alice 在 `demo` 租户生成 2026 年 11 月的报表。API 节点保存提交�
 
 同一批表也保存 ACP 会话、会话消息和文档工具作业。它们和报表共用状态、事件和保留规则，只是部分字段的取值不同，[这些字段对应哪些业务场景](#field-scenarios)有对照。
 
+执行回执、事件、外置交付、心跳和统计中的绝对时间统一使用 `YYYY-MM-DDTHH:mm:ss.SSSZ`。PostgreSQL 和 SQLite 存储 UTC 文本，MySQL 物理列保留毫秒。旧表不自动转换，结构不符时初始化失败。 执行表的租约、运行截止和核验时间在尚未发生时为 `NULL`。预热记录没有排队截止，空交付槽没有待发或重试时间。实际 Unix 起点保存为 `1970-01-01T00:00:00.000Z`。时长、序号、修订号仍为数字。以下时间列展示 PostgreSQL 和 SQLite 的结构。
+
 <a id="report-receipt"></a>
 
 ## 从报表回执查看执行和进度
@@ -34,14 +36,14 @@ if (!accepted.success)
 const id = accepted.data.id
 ```
 
-首次提交返回 `success: true` 时，`data` 中已有以下执行回执。`queued` 表示数据库已保存任务。处理器成功返回后，由 Runner 提交输出。时间是示例数据库记录的 Unix 毫秒。
+首次提交返回 `success: true` 时，`data` 中已有以下执行回执。`queued` 表示数据库已保存任务。处理器成功返回后，由 Runner 提交输出。时间是示例数据库记录的 UTC 文本。
 
 ```json
 {
   "id": "11dd5ca46347e93111bd771e6bd59e04d4f9c8b4ba9f2b545313eebfc8da83fd",
   "status": "queued",
-  "createdAt": 1796083200000,
-  "updatedAt": 1796083200000
+  "createdAt": "2026-12-01T00:00:00.000Z",
+  "updatedAt": "2026-12-01T00:00:00.000Z"
 }
 ```
 
@@ -78,7 +80,7 @@ const id = accepted.data.id
 
 ## 数据库
 
-Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置交付状态、别名、排队锁和节点心跳。初始化创建缺失的表和索引，并检查已有表包含所有必需列；列缺失时初始化失败。时间与截止点统一使用数据库时钟和 Unix 毫秒，字段表中的 `—` 表示未声明数据库默认值。 [RelDB 数据结构](reldb.md)
+Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置交付状态、别名、排队锁和节点心跳。初始化创建缺失的表和索引，并检查已有表包含所有必需列；列缺失时初始化失败。时间与截止点统一使用数据库时钟和 UTC 文本，字段表中的 `—` 表示未声明数据库默认值。 [RelDB 数据结构](reldb.md)
 
 | 表名 | 记什么（一句话） | 谁写入 | 什么时候删 |
 | --- | --- | --- | --- |
@@ -122,9 +124,9 @@ Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置
 | `pinned_node` | `TEXT` | 是 | — | 显式指定或从父任务继承的目标节点。 | `NULL` |
 | `pinned_generation` | `TEXT` | 是 | — | 控制子任务从父任务继承的目标代次。 | `NULL` |
 | `parent_id` | `TEXT` | 是 | — | 控制子任务关联的父执行 ID。ACP 会话里，用户的下一条消息用它指向会话执行。Runner 在应用层维护此关联。 | `NULL` |
-| `leased_until` | `BIGINT` | 否 | — | 所有者的当前租约截止时间。首次入队写入 `0`，领取后设置并续租。 | `0` |
-| `queue_until` | `BIGINT` | 否 | — | 接收提交时按 `queueTimeoutMs` 算出的排队截止时间。 | `1796083500000` |
-| `run_until` | `BIGINT` | 否 | — | 领取时按保存的 `runTimeoutMs` 算出的运行截止时间。首次入队写入 `0`。 | `0` |
+| `leased_until` | `TEXT` | 是 | — | 所有者的当前租约截止时间。首次入队写入 `NULL`，领取后设置并续租。 | `NULL` |
+| `queue_until` | `TEXT` | 是 | — | 接收提交时按 `queueTimeoutMs` 算出的排队截止时间。 | `2026-12-01T00:05:00.000Z` |
+| `run_until` | `TEXT` | 是 | — | 领取时按保存的 `runTimeoutMs` 算出的运行截止时间。首次入队写入 `NULL`。 | `NULL` |
 | `event_sequence` | `BIGINT` | 否 | — | 最近一次成功提交的事件序号。Runner 首次写入 `0`。 | `1` |
 | `event_bytes` | `BIGINT` | 否 | `0` | 本次执行已经保存的事件 JSON 字节数，计入 `value` 包装。 | `29` |
 | `cpu_milli` | `BIGINT` | 否 | — | 调度预留的 CPU 毫核数。 | `0` |
@@ -133,11 +135,11 @@ Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置
 | `scratch_mib` | `BIGINT` | 否 | — | 调度预留的临时写入空间 MiB。 | `0` |
 | `nested_podman` | `BIGINT` | 否 | `0` | 双层 Podman 任务为 `1`。领取时计入节点磁盘预留，未核验的 `unknown` 继续占位。 | `1` |
 | `result_json` | `JSON` | 是 | — | 成功提交的结果以 `value` 保存，读取回执时展开为 `output`。 | `{"value":{"month":"2026-11","rows":120}}` |
-| `created_at` | `BIGINT` | 否 | — | 执行记录首次写入的时间。 | `1796083200000` |
-| `updated_at` | `BIGINT` | 否 | — | 最近一次更新记录时写入的时间，例如续租或写入终态。 | `1796083202000` |
+| `created_at` | `TEXT` | 否 | — | 执行记录首次写入的时间。 | `2026-12-01T00:00:00.000Z` |
+| `updated_at` | `TEXT` | 否 | — | 最近一次更新记录时写入的时间，例如续租或写入终态。 | `2026-12-01T00:00:02.000Z` |
 | `container_json` | `JSON` | 是 | — | 容器创建和清理凭据，包含引擎、暂存身份，以及创建尝试或完整容器 ID。 | `NULL` |
 | `reconciliation_json` | `JSON` | 是 | — | 原执行节点记录的核验人、原因和适用时的资源停止声明。 | `{"operatorId":"ops-1","reason":"Report worker stopped","hostResourcesStopped":true}` |
-| `reconciled_at` | `BIGINT` | 是 | — | 写入资源核验结果的时间。 | `NULL` |
+| `reconciled_at` | `TEXT` | 是 | — | 写入资源核验结果的时间。 | `NULL` |
 | `capacity_class` | `TEXT` | 否 | — | 调度容量类别，提交参数默认 `default`，可信工具作业可用 `tool`。 | `default` |
 | `concurrency_key` | `TEXT` | 是 | — | 任务类型和并发键派生的共享并发组标识。例如同一 MCP 文档服务的所有作业共用一个组。 | `NULL` |
 | `concurrency_limit` | `BIGINT` | 否 | — | 并发组的运行上限，无并发分组时写入 `0`。 | `0` |
@@ -199,7 +201,7 @@ Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置
   },
   "state": "queued",
   "owner_node": null,
-  "queue_until": 1796083500000,
+  "queue_until": "2026-12-01T00:05:00.000Z",
   "event_sequence": 0,
   "event_bytes": 0
 }
@@ -221,13 +223,13 @@ Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置
 | `replay` | `BIGINT` | 否 | 0 | 支持回读时为 1 | `1` |
 | `acknowledged` | `BIGINT` | 否 | 0 | 已连续确认的源序号 | `3` |
 | `pending_json` | `LONGTEXT` | 是 | — | 单条待交付信封，确认后清空 | `NULL` |
-| `pending_at` | `BIGINT` | 否 | 0 | 受理时间 | `0` |
+| `pending_at` | `TEXT` | 是 | — | 受理时间 | `NULL` |
 | `pending_bytes` | `BIGINT` | 否 | 0 | 计入预算的载荷字节 | `0` |
-| `retry_at` | `BIGINT` | 否 | 0 | 下次可领取时间 | `0` |
+| `retry_at` | `TEXT` | 是 | — | 下次可领取时间 | `NULL` |
 | `attempts` | `BIGINT` | 否 | 0 | 当前记录的尝试次数 | `0` |
 | `blocked` | `BIGINT` | 否 | 0 | 冲突或耗尽重试时为 1 | `0` |
 
-`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. 时间为数据库毫秒。待发正文可能在故障期间保留，未确认时阻止过期删除和手工清理。已外置的事件不写入 `hai_runner_events`。源序号与产品序号分开计数。 [由宿主保存事件](../function/runner.md#event-delivery)
+`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. 绝对时间使用数据库时钟生成的 UTC 文本。待发正文可能在故障期间保留，未确认时阻止过期删除和手工清理。已外置的事件不写入 `hai_runner_events`。源序号与产品序号分开计数。 [由宿主保存事件](../function/runner.md#event-delivery)
 
 <a id="events"></a>
 <a id="table-hai-runner-events"></a>
@@ -240,7 +242,7 @@ Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置
 | `execution_id` | `TEXT` | 否 | — | 产生事件的执行 ID，由 Runner 关联。 | `<report-id>` |
 | `sequence_number` | `BIGINT` | 否 | — | 执行内递增的序号，第一条为 `1`。 | `1` |
 | `event_json` | `JSON` | 是 | — | Runner 用 `value` 包装并保存处理器传给 `context.emit` 的 JSON。 | `{"value":{"phase":"reading"}}` |
-| `created_at` | `BIGINT` | 否 | — | 事件成功提交的数据库时间。 | `1796083201100` |
+| `created_at` | `TEXT` | 否 | — | 事件成功提交的数据库时间。 | `2026-12-01T00:00:01.100Z` |
 
 `hai_runner_event_cursor_idx` 按 `(execution_id, sequence_number)` 建索引。Runner 在同一事务中更新执行的事件计数并插入事件。单条事件数据最多 512 KiB，单次执行受 `maxEvents` 和 16 MiB 事件 JSON 总量限制，默认事件数上限为 10,000。执行清理时在同一事务中删除关联事件。 [Runner 配置清单](../configuration/runner.md#configuration-fields)
 
@@ -257,11 +259,11 @@ Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置
   "execution_id": "11dd5ca46347e93111bd771e6bd59e04d4f9c8b4ba9f2b545313eebfc8da83fd",
   "sequence_number": 1,
   "event_json": { "value": { "phase": "reading" } },
-  "created_at": 1796083201100
+  "created_at": "2026-12-01T00:00:01.100Z"
 }
 ```
 
-初次用 `runner.events(scope, id, 0, 100)`，成功时 `data` 为升序的事件数组。该记录返回 `{ sequence: 1, data: { phase: 'reading' }, createdAt: 1796083201100 }`。消费后保存 `sequence: 1`，重连时传 `after: 1` 获取序号更大的事件。空数组表示当前没有更多已提交事件，用 `runner.get` 判断任务是否结束。
+初次用 `runner.events(scope, id, 0, 100)`，成功时 `data` 为升序的事件数组。该记录返回 `{ sequence: 1, data: { phase: 'reading' }, createdAt: "2026-12-01T00:00:01.100Z" }`。消费后保存 `sequence: 1`，重连时传 `after: 1` 获取序号更大的事件。空数组表示当前没有更多已提交事件，用 `runner.get` 判断任务是否结束。
 
 <a id="table-hai-runner-idempotency"></a>
 
@@ -343,8 +345,8 @@ PostgreSQL 的普通根任务用 `FOR NO KEY UPDATE` 锁住第 1 行后复核容
 | `generation` | `TEXT` | 否 | — | 进程代次主键，每次启动需区分 | `38be7f17-b70c-4931-ad32-0f8b9c583e82` |
 | `node_id` | `TEXT` | 否 | — | 业务部署指定的节点标识 | `report-worker` |
 | `draining` | `BIGINT` | 否 | — | 应用写入 `0` 或 `1`，API 映射为布尔值 | `1` |
-| `seen_at` | `BIGINT` | 否 | — | 数据库时钟记录的最近心跳，Unix 毫秒 | `1794873600000` |
-| `expires_at` | `BIGINT` | 否 | — | 心跳截止时间，写入时按 `leaseMs` 计算 | `1794873610000` |
+| `seen_at` | `TEXT` | 否 | — | 数据库时钟记录的最近心跳，UTC 文本 | `2026-11-17T00:00:00.000Z` |
+| `expires_at` | `TEXT` | 否 | — | 心跳截止时间，写入时按 `leaseMs` 计算 | `2026-11-17T00:00:10.000Z` |
 | `limits_json` | `JSON` | 是 | — | 进程写入各类并发上限，正常心跳提供完整值 | `{"default":8,"tool":4,"host-tool":4,"control":8}` |
 
 示例租期为 10,000 毫秒。到期后查询会排除该代次，过期行由后台清理。正常退出按代次删除。`active` 从执行表按代次计算，`slots` 汇总同名节点所有代次的占用，包含未核验的占位。

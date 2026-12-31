@@ -109,7 +109,12 @@ describe('managed execution', () => {
       const { id } = task.data
       await status(id, 'succeeded')
       expect(delayed).toBe(true)
-      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = 0 WHERE id = ?', [id])).success).toBe(true)
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = ? WHERE id = ?', [
+        reldb.config?.type === 'mysql'
+          ? 0
+          : new Date(0).toISOString(),
+        id,
+      ])).success).toBe(true)
       await expect.poll(() => runner.find(scope, request.kind, request.idempotencyKey), { timeout: 5000 })
         .toEqual({ success: true, data: undefined })
       expect(await runner.submit(request)).toMatchObject({
@@ -374,12 +379,21 @@ describe('managed execution', () => {
         },
       })
       expect(await runner.purge(scope, 'control', control)).toMatchObject(conflict)
-      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET reconciled_at = 1 WHERE id = ?', [control.id])).success).toBe(true)
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET reconciled_at = ? WHERE id = ?', [
+        reldb.config?.type === 'mysql'
+          ? 1
+          : new Date(1).toISOString(),
+        control.id,
+      ])).success).toBe(true)
       expect(await runner.listInputs(scope, 'control', { limit: 1 })).toMatchObject({
         success: true,
         data: {
           items: [
-            { id: control.id, status: 'unknown', reconciledAt: 1 },
+            {
+              id: control.id,
+              status: 'unknown',
+              reconciledAt: new Date(1).toISOString(),
+            },
           ],
         },
       })
@@ -676,7 +690,12 @@ describe('managed execution', () => {
       success: true,
       data: { cursorExpired: true, minRetainedSequence: 2 },
     })
-    expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = 0 WHERE id = ?', [id])).success).toBe(true)
+    expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = ? WHERE id = ?', [
+      reldb.config?.type === 'mysql'
+        ? 0
+        : new Date(0).toISOString(),
+      id,
+    ])).success).toBe(true)
     await expect.poll(read, { timeout: 4000 }).toMatchObject({
       success: false,
       error: { code: HaiRunnerError.NOT_FOUND.code },
@@ -987,7 +1006,12 @@ describe('managed execution', () => {
     const execute = reldb.sql.execute
     const renewal = vi.spyOn(reldb.sql, 'execute').mockImplementation(async (sql, params) => {
       if (sql.startsWith('UPDATE hai_runner_executions SET leased_until =')) {
-        expect(await execute('UPDATE hai_runner_executions SET run_until = 0 WHERE kind = ?', [kind]))
+        expect(await execute('UPDATE hai_runner_executions SET run_until = ? WHERE kind = ?', [
+          reldb.config?.type === 'mysql'
+            ? 0
+            : new Date(0).toISOString(),
+          kind,
+        ]))
           .toMatchObject({
             success: true,
             data: { changes: 1 },
@@ -1108,7 +1132,12 @@ describe('managed execution', () => {
       error: { code: HaiRunnerError.CONFLICT.code },
     })
 
-    expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = 0 WHERE id = ?', [id])).success).toBe(true)
+    expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = ? WHERE id = ?', [
+      reldb.config?.type === 'mysql'
+        ? 0
+        : new Date(0).toISOString(),
+      id,
+    ])).success).toBe(true)
     await expect.poll(() => runner.find(scope, kind, 'original'), { timeout: 5000 }).toEqual({ success: true, data: undefined })
     expect(await runner.submit({ ...request, idempotencyKey: 'original' })).toMatchObject({
       success: true,
@@ -1277,7 +1306,12 @@ describe('managed execution', () => {
       if (!first.success)
         throw new Error('submission failed')
       await status(first.data.id, 'running')
-      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = 0 WHERE id = ?', [first.data.id])).success).toBe(true)
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = ? WHERE id = ?', [
+        reldb.config?.type === 'mysql'
+          ? 0
+          : new Date(0).toISOString(),
+        first.data.id,
+      ])).success).toBe(true)
       done.resolve()
       await status(first.data.id, 'unknown')
       expect(await runner.reconcileUnknown(scope, first.data.id, { operatorId: 'ops', reason: 'Container evidence required' }))

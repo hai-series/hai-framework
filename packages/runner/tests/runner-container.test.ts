@@ -299,7 +299,7 @@ exec '${executable}' "$@"
           success: true,
           data: {
             status: 'unknown',
-            reconciledAt: expect.any(Number),
+            reconciledAt: expect.any(String),
           },
         })
       await expect(stat(unknown.directory)).rejects.toMatchObject({ code: 'ENOENT' })
@@ -459,7 +459,12 @@ exec '${executable}' "$@"
           ],
         })
       expect(await runner.reconcileUnknown(scope, id, review)).toMatchObject({ success: false })
-      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = 0 WHERE id = ?', [id])).success).toBe(true)
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = ? WHERE id = ?', [
+        reldb.config?.type === 'mysql'
+          ? 0
+          : new Date(0).toISOString(),
+        id,
+      ])).success).toBe(true)
       await expect.poll(() => runner.get(scope, id), { timeout: 8000 })
         .toMatchObject({
           success: true,
@@ -471,7 +476,7 @@ exec '${executable}' "$@"
           success: true,
           data: {
             status: 'unknown',
-            reconciledAt: expect.any(Number),
+            reconciledAt: expect.any(String),
           },
         })
       expect(await runner.reconcileUnknown(scope, id, review)).toMatchObject({ success: false })
@@ -483,7 +488,7 @@ exec '${executable}' "$@"
           data: {
             id,
             status: 'unknown',
-            reconciledAt: expect.any(Number),
+            reconciledAt: expect.any(String),
           },
         })
       const replacement = await runner.submit({
@@ -775,7 +780,12 @@ describe('isolated artifact export', () => {
       expect(await readyId()).toBeUndefined()
 
       // 失租后不得在原已认领容器上注入迟到的文件或启动工具。
-      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = 0 WHERE id = ?', [alice.data.id])).success).toBe(true)
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = ? WHERE id = ?', [
+        reldb.config?.type === 'mysql'
+          ? 0
+          : new Date(0).toISOString(),
+        alice.data.id,
+      ])).success).toBe(true)
       release.resolve()
       await expect.poll(() => runner.get({ ...scope, userId: 'alice' }, alice.data.id), { timeout: 8000 })
         .toMatchObject({

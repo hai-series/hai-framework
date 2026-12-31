@@ -4,6 +4,8 @@
 
 [Quick start](../function/runner.en.md#quick-start) · [API reference](../function/runner.en.md#api-reference) · [Data structures](../data/runner.en.md) · [Settings and owners](#configuration-fields)
 
+Absolute timestamps in execution receipts, events, external deliveries, heartbeats and statistics use `YYYY-MM-DDTHH:mm:ss.SSSZ`. PostgreSQL and SQLite store UTC text. MySQL columns retain milliseconds. Initialization rejects incompatible tables and never converts existing data.
+
 ## Configuration entry
 
 Runner reads the object that the Node.js host passes to `runner.init(config)`. Initialize RelDB first and check the Runner initialization result. The host can provide settings directly, for example `await runner.init({ nodeId: 'report-local' })`. A local report job can be submitted and executed in the same process with `environments` omitted.

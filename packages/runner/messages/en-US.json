@@ -1,6 +1,7 @@
 {
   "runner_notInitialized": "Runner is not initialized",
   "runner_alreadyInitialized": "Runner is already initialized or starting",
+  "runner_timeSchema": "Incompatible Runner time schema or data ({field}). Stop writes and check the storage version.",
   "runner_invalid": "Invalid execution options",
   "runner_notFound": "Execution or environment not found",
   "runner_conflict": "The execution key has different options or execution state changed",

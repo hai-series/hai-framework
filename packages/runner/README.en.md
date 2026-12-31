@@ -28,6 +28,8 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 
 ## Features
 
+Absolute timestamps in execution receipts, events, external deliveries, heartbeats and statistics use `YYYY-MM-DDTHH:mm:ss.SSSZ`. PostgreSQL and SQLite store UTC text. MySQL columns retain milliseconds. Initialization rejects incompatible tables and never converts existing data.
+
 Independent root submissions use 16 subject-based partitions. Capacity boundaries, child tasks, reuse and external events retain shared coordination. Match queue limits and drain old writers before upgrading.
 
 On PostgreSQL, background renewals, event writes and settlement for a single execution commit in order. Different executions can settle in parallel with ordinary root job claims. Expiry checks skip locked rows, retain their slots and check database time again after the lock is available.

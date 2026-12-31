@@ -86,17 +86,17 @@ test('固定数据下用同一个聊天组件显示实时图表并恢复归档�
         : [
             {
               sequence: 1,
-              createdAt: 1,
+              createdAt: new Date(1).toISOString(),
               data: { type: 'text', text: '周二的出库量最高。' },
             },
             {
               sequence: 2,
-              createdAt: 2,
+              createdAt: new Date(2).toISOString(),
               data: { type: 'chart', chart: activity, textOffset: '周二的出库量最高。'.length },
             },
             {
               sequence: 3,
-              createdAt: 3,
+              createdAt: new Date(3).toISOString(),
               data: { type: 'text', text: '建议提前为高峰备货。' },
             },
           ]

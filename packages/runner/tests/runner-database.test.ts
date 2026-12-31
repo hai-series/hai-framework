@@ -16,7 +16,7 @@ const engine = (process.env.HAI_ACP_E2E_ENGINE ?? process.env.HAI_TEST_CONTAINER
 
 async function leaseEnd(id: string) {
   const row = value(await reldb.sql.get<{ leased_until: string | number }>('SELECT leased_until FROM hai_runner_executions WHERE id = ?', [id]))
-  return Number(row?.leased_until)
+  return leaseMillis(row?.leased_until)
 }
 
 for (const [backend, setup] of [
@@ -400,7 +400,12 @@ for (const [backend, setup] of [
           const partial = await submit('b', 'partial')
           const free = await submit('c', 'free')
           // 显式确保 B 排在 C 之前，验证首要排序依据是占用数。
-          value(await reldb.sql.execute('UPDATE hai_runner_executions SET created_at = 1 WHERE id = ?', [partial.id]))
+          value(await reldb.sql.execute('UPDATE hai_runner_executions SET created_at = ? WHERE id = ?', [
+            reldb.config?.type === 'mysql'
+              ? 1
+              : new Date(1).toISOString(),
+            partial.id,
+          ]))
           value(worker.register(kind, async (input) => {
             started.push(String(input))
             return input
@@ -524,7 +529,7 @@ for (const [backend, setup] of [
           const lock = value(await reldb.tx.begin())
           try {
             expect(value(await lock.get('SELECT id FROM hai_runner_executions WHERE id = ? FOR UPDATE', [id]))).toEqual({ id })
-            await expect.poll(() => lock.get(`SELECT leased_until <= EXTRACT(EPOCH FROM clock_timestamp()) * 1000 AS expired
+            await expect.poll(() => lock.get(`SELECT leased_until::timestamptz <= clock_timestamp() AS expired
               FROM hai_runner_executions WHERE id = ?`, [id]), { timeout: 5000 })
               .toMatchObject({
                 success: true,
@@ -700,7 +705,7 @@ for (const [backend, setup] of [
             if (operation === 'completion')
               release.resolve()
             const clock = backend === 'postgresql'
-              ? 'FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)'
+              ? `to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
               : 'CAST(UNIX_TIMESTAMP(SYSDATE(3)) * 1000 AS UNSIGNED)'
             await expect.poll(() => locked.data.get(`SELECT CASE WHEN leased_until <= ${clock} THEN 1 ELSE 0 END AS expired
               FROM hai_runner_executions WHERE id = ?`, [id]), { timeout: 5000 })
@@ -736,7 +741,7 @@ for (const [backend, setup] of [
       const queuedKind = 'queued-during-heartbeats.v1'
       const leaseMs = 1200
       const databaseClock = backend === 'postgresql'
-        ? 'FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)'
+        ? `to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
         : 'CAST(UNIX_TIMESTAMP(SYSDATE(3)) * 1000 AS UNSIGNED)'
       try {
         expect((await executor.init({ nodeId, leaseMs, pollMs: 20 })).success).toBe(true)
@@ -797,10 +802,10 @@ for (const [backend, setup] of [
               success: true,
               data: { expired: 1 },
             })
-          const minimumDeadline = Number(before.data.leased_until) + leaseMs
+          const minimumDeadline = leaseMillis(before.data.leased_until) + leaseMs
           await expect.poll(async () => {
             const observed = await lease()
-            return observed.success && Number(observed.data?.valid) === 1 && Number(observed.data?.leased_until) > minimumDeadline
+            return observed.success && Number(observed.data?.valid) === 1 && leaseMillis(observed.data?.leased_until) > minimumDeadline
           }, { timeout: 5000 }).toBe(true)
         }
         finally {
@@ -869,7 +874,12 @@ for (const [backend, setup] of [
               ],
             },
           ])
-        expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = 0 WHERE id = ?', [unresolved.data.id])).success).toBe(true)
+        expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = ? WHERE id = ?', [
+          reldb.config?.type === 'mysql'
+            ? 0
+            : new Date(0).toISOString(),
+          unresolved.data.id,
+        ])).success).toBe(true)
         await expect.poll(() => second.get(scope, unresolved.data.id)).toMatchObject({
           success: true,
           data: { status: 'unknown' },
@@ -886,7 +896,10 @@ for (const [backend, setup] of [
           },
         })
         expect((await first.submit(request)).success).toBe(true)
-        expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = 0 WHERE id IN (?, ?, ?)', [
+        expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = ? WHERE id IN (?, ?, ?)', [
+          reldb.config?.type === 'mysql'
+            ? 0
+            : new Date(0).toISOString(),
           parent.data.id,
           unresolved.data.id,
           terminal.data.id,
@@ -900,7 +913,12 @@ for (const [backend, setup] of [
         })
         const events = await reldb.sql.get<{ total: string | number }>('SELECT COUNT(*) AS total FROM hai_runner_events WHERE execution_id = ?', [terminal.data.id])
         expect(events.success && Number(events.data?.total)).toBe(0)
-        expect((await reldb.sql.execute('UPDATE hai_runner_executions SET reconciled_at = 1 WHERE id = ?', [unresolved.data.id])).success).toBe(true)
+        expect((await reldb.sql.execute('UPDATE hai_runner_executions SET reconciled_at = ? WHERE id = ?', [
+          reldb.config?.type === 'mysql'
+            ? 1
+            : new Date(1).toISOString(),
+          unresolved.data.id,
+        ])).success).toBe(true)
         await expect.poll(() => second.find(scope, request.kind, request.idempotencyKey), { timeout: 5000 })
           .toMatchObject({ success: true, data: undefined })
         expect(await first.events(scope, parent.data.id)).toMatchObject({ success: false })
@@ -952,7 +970,13 @@ for (const [backend, setup] of [
             },
           ],
         })
-        expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = 0 WHERE id IN (?, ?)', [parent.data.id, control.data.id])).success)
+        expect((await reldb.sql.execute('UPDATE hai_runner_executions SET leased_until = ? WHERE id IN (?, ?)', [
+          reldb.config?.type === 'mysql'
+            ? 0
+            : new Date(0).toISOString(),
+          parent.data.id,
+          control.data.id,
+        ])).success)
           .toBe(true)
         await expect.poll(() => second.get(scope, control.data.id)).toMatchObject({
           success: true,
@@ -995,7 +1019,7 @@ for (const [backend, setup] of [
           data: {
             status: 'unknown',
             failure: 'owner-lost',
-            reconciledAt: expect.any(Number),
+            reconciledAt: expect.any(String),
           },
         })
         expect(await replacement.reconcileUnknown(scope, control.data.id, review)).toMatchObject({
@@ -1003,7 +1027,7 @@ for (const [backend, setup] of [
           data: {
             status: 'unknown',
             failure: 'owner-lost',
-            reconciledAt: expect.any(Number),
+            reconciledAt: expect.any(String),
           },
         })
         await expect.poll(() => second.get(scope, queued.data.id)).toMatchObject({
@@ -1115,4 +1139,10 @@ for (const [backend, setup] of [
       }
     }, 30_000)
   })
+}
+
+function leaseMillis(time?: number | string) {
+  return typeof time === 'string' && time.length === 24
+    ? Date.parse(time)
+    : Number(time)
 }

@@ -6,7 +6,7 @@
 
 <a id="ai知识会话记忆与向量配置"></a>
 
-PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。 [分开准备和校验关系表](../function/ai.md#schema-setup)
+PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。受管 ACP 的审批与表单事件 `deadline`、回执 `acceptedAt` 和授权 `expiresAt` 均为 UTC 字符串。 [分开准备和校验关系表](../function/ai.md#schema-setup)
 
 <a id="configuration-entry"></a>
 

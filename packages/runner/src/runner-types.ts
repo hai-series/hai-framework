@@ -80,7 +80,7 @@ export interface RunnerOwner {
  * 跨实例可读取的执行状态和结果。
  * - status：queued 已受理、running 执行中、cancelling 停止中、succeeded/failed/cancelled 已结算、unknown 需原节点核验。
  * - owner 只在节点和代次都登记后出现；output 是处理器返回的 JSON；failure 是结算原因。
- * - createdAt、updatedAt、reconciledAt 都是数据库写入的 Unix 毫秒。
+ * - createdAt、updatedAt、reconciledAt 都是数据库写入的 UTC 文本（YYYY-MM-DDTHH:mm:ss.SSSZ）。
  * @example
  * ```ts
  * import type { RunnerExecution } from '@h-ai/runner'
@@ -96,14 +96,14 @@ export interface RunnerExecution {
   environmentId?: string
   output?: RunnerJson
   failure?: 'queue-timeout' | 'run-timeout' | 'handler-failed' | 'owner-lost' | 'parent-ended' | 'cleanup-unconfirmed' | 'event-storage'
-  createdAt: number
-  updatedAt: number
+  createdAt: string
+  updatedAt: string
   /** 运维核验容器和本地暂存已清理的时间；未知业务副作用仍保留。 */
-  reconciledAt?: number
+  reconciledAt?: string
 }
 
 /**
- * 可信服务端枚举的已存任务，不含结果、事件与执行环境。时间均为 Unix 毫秒。
+ * 可信服务端枚举的已存任务，不含结果、事件与执行环境。时间均为 UTC 文本（YYYY-MM-DDTHH:mm:ss.SSSZ）。
  * @example
  * ```ts
  * import type { RunnerStoredInput } from '@h-ai/runner'
@@ -165,11 +165,11 @@ export interface RunnerWarmPool {
 export interface RunnerEvent {
   sequence: number
   data: RunnerJson
-  createdAt: number
+  createdAt: string
 }
 
 /**
- * 提交给可信宿主的最小事件。sequence 从 1 开始，createdAt 为数据库 Unix 毫秒。
+ * 提交给可信宿主的最小事件。sequence 从 1 开始，createdAt 为数据库 UTC 文本（YYYY-MM-DDTHH:mm:ss.SSSZ）。
  * 同一 executionToken 和 sequence 重试必须原子去重，不得重复产生业务效果。
  * @example
  * ```ts
@@ -403,8 +403,8 @@ export interface RunnerStats {
   delivery: { pending: number, bytes: number, blocked: number }
   idempotencyKeys: number
   unresolved: number
-  oldestDueAt: number | null
-  oldestQueuedAt: number | null
+  oldestDueAt: string | null
+  oldestQueuedAt: string | null
   cleanup: { removed: number, failures: number, elapsedMs: number, perSecond: number }
   storage?: { table: string, tableBytes: number, indexBytes: number, deadTuples: number }[]
 }
@@ -419,8 +419,8 @@ export interface RunnerStats {
  */
 export interface RunnerNode extends RunnerOwner {
   draining: boolean
-  lastSeenAt: number
-  expiresAt: number
+  lastSeenAt: string
+  expiresAt: string
   active: number
   slots: Record<'default' | 'tool' | 'host-tool' | 'control', { used: number, limit: number }>
 }

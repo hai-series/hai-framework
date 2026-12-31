@@ -8,6 +8,8 @@ When a shipping support app opens `session-42` for `user-42`, it gets the title 
 
 `hai_ai_a2a_events` stores ordered events per task and execution. `hai_ai_a2a_journal` tracks `eventCount` and `eventBytes`. Starting a new execution removes prior events atomically. Inline journals remain readable. `hai_ai_memory_extractions` tracks the active extraction generation by subject digest.
 
+In PostgreSQL and SQLite the five `hai_ai_acp_managed_*` tables store `created_at`, `updated_at`, approval `deadline`, `receipt.acceptedAt` and grant `expires` as fixed 24-character UTC strings. MySQL and other AI tables retain their storage types. Validation never rewrites records.
+
 <a id="data-fields"></a>
 
 ## Database
@@ -878,8 +880,8 @@ owner:null means no registered operation owner, not user authorization or proof 
 | `id` | `TEXT` | No | — | Primary key of this record. | `session-42` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | No | — | `scope`, `workerScope` and `workerId` bind the caller and worker. `request`, `mode` and optional history or flags describe execution. | [Business data example](#connect-an-app-session-to-its-worker) |
-| `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
-| `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
+| `created_at` | `TEXT` | No | — | Creation time in UTC strings. | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | No | — | Last update time in UTC strings. | `2026-11-17T00:00:00.000Z` |
 
 Background workers page by the `(updated_at, id)` index.
 
@@ -907,8 +909,8 @@ worker-42 is the execution-side ID in shared mode. Full records also check both 
 | `id` | `TEXT` | No | — | Primary key of this record. | `<request-key>` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | No | — | `fingerprint` checks that a reused request ID identifies the same request. | [Business data example](#recognize-the-same-submission) |
-| `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
-| `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
+| `created_at` | `TEXT` | No | — | Creation time in UTC strings. | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | No | — | Last update time in UTC strings. | `2026-11-17T00:00:00.000Z` |
 
 Background workers page by the `(updated_at, id)` index.
 
@@ -935,8 +937,8 @@ fingerprint is a digest placeholder, not prompt or response text. A mismatch mus
 | `id` | `TEXT` | No | — | Primary key of this record. | `approval-42` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | No | — | `scope`, `sessionId` and `deadline` identify ownership and expiry. Acceptance adds `receipt`. An ordinary pending decision lives in `decision` or `elicitation.decision` until consumption. | [Business data example](#an-operation-awaiting-human-approval) |
-| `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
-| `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
+| `created_at` | `TEXT` | No | — | Creation time in UTC strings. | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | No | — | Last update time in UTC strings. | `2026-11-17T00:00:00.000Z` |
 
 Background workers page by the `(updated_at, id)` index.
 
@@ -949,7 +951,7 @@ Persist pending approval and its deadline so another node can inspect or decide 
 ```json
 {
   "sessionId": "acp-session-42",
-  "deadline": 1794873660000
+  "deadline": "2026-11-17T00:01:00.000Z"
 }
 ```
 
@@ -961,10 +963,10 @@ Optional `execution.nodeId` targets the top-level worker. The deployment must au
 
 When any string field has `writeOnly: true`, the event carries `delivery: "memory"`. Route the entire reply to the original process once. Check that routing is available before displaying the form. The server verifies the subject, session, task, execution generation, deadline and field constraints. Pending records contain only ownership and delivery metadata. After acceptance the server retains a receipt for 24 hours without an answer or answer digest. A repeated submission returns `ACP_CONFLICT`. Another node, a restart or uncertain delivery returns `ACP_DELIVERY_UNAVAILABLE` (`hai:ai:085`, 409). Return to the original node or request a new form. Never replay the reply automatically.
 
-Excerpt from `data.receipt` after an ordinary form reply is consumed. The timestamp is database time in Unix milliseconds. The digest is abbreviated. [Submit a reply](../function/ai.en.md#acp-replies)
+Excerpt from `data.receipt` after an ordinary form reply is consumed. The timestamp is database time in UTC strings. The digest is abbreviated. [Submit a reply](../function/ai.en.md#acp-replies)
 
 ```json
-{"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}
+{"type":"elicitation","acceptedAt":"2026-11-17T00:00:00.000Z","digest":"…"}
 ```
 
 <a id="table-hai-ai-acp-managed-grants"></a>
@@ -976,8 +978,8 @@ Excerpt from `data.receipt` after an ordinary form reply is consumed. The timest
 | `id` | `TEXT` | No | — | Primary key of this record. | `grant-42` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | No | — | `id`, `scopeKey` and `summary` identify the grant. Optional `sessionId` limits it to a session. `expires` and `revoked` control validity. | [Business data example](#a-reusable-granted-permission) |
-| `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
-| `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
+| `created_at` | `TEXT` | No | — | Creation time in UTC strings. | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | No | — | Last update time in UTC strings. | `2026-11-17T00:00:00.000Z` |
 
 Background workers page by the `(updated_at, id)` index.
 
@@ -992,7 +994,7 @@ Persist a scoped permission after an ongoing approval, checking subject, session
   "id": "grant-42",
   "scopeKey": "scope-42",
   "summary": "Read project files",
-  "expires": 1794873660000
+  "expires": "2026-11-17T00:01:00.000Z"
 }
 ```
 
@@ -1007,8 +1009,8 @@ grant-42 covers the described project-file read until expires. It is not permane
 | `id` | `TEXT` | No | — | Primary key of this record. | `<execution-key>` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | No | — | `scope` and `workerScope` retain the original caller and worker scopes. | [Business data example](#check-original-scopes-during-recovery) |
-| `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
-| `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
+| `created_at` | `TEXT` | No | — | Creation time in UTC strings. | `2026-11-17T00:00:00.000Z` |
+| `updated_at` | `TEXT` | No | — | Last update time in UTC strings. | `2026-11-17T00:00:00.000Z` |
 
 Background workers page by the `(updated_at, id)` index.
 

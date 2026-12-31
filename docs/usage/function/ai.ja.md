@@ -90,7 +90,7 @@ finally {
 
 #### リレーショナル表の準備と検証を分ける
 
-PostgreSQL と SQLite の表は `ai.prepareSchema()` で準備します。実行時は `ai.init(config, { schemaMode: 'validate' })` で DDL を発行せずに検証します。
+PostgreSQL と SQLite の表は `ai.prepareSchema()` で準備します。実行時は `ai.init(config, { schemaMode: 'validate' })` で DDL を発行せずに検証します。管理対象 ACP の承認・入力要求イベントの期限 `deadline`、受理時刻 `acceptedAt`、権限の期限 `expiresAt` は UTC 文字列です。
 
 準備用プロセスでは所有者のアカウントで RelDB を初期化し、下の `provision()` を呼びます。表、インデックス、書き込み調整行、管理対象 ACP、ナレッジ目録を繰り返し準備できます。モデルやベクトル接続は不要です。完了後に RelDB を閉じます。
 
@@ -2215,8 +2215,8 @@ const event = ai.AgentEvent.message(message)
 | `scoped.tasks.cancel(id)` | 取消を要求 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
 | `scoped.approvals.rules(offset?, limit?)` | 有効なルールを取得 | `offset = 0, limit = 50` | `HaiResult<Array<{ id, summary, sessionId, expiresAt }>>` | `await scoped.approvals.rules()` |
 | `scoped.approvals.revoke(id)` | 対象のルールを取り消す | `id: string` | `HaiResult<void>` | `await scoped.approvals.revoke(ruleId)` |
-| `scoped.approvals.respond(approvalId, decision)` | 承認結果を送信 | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: number }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
-| `scoped.elicitations.respond(id, response)` | 認証済みユーザーの入力要求に応答 | `id: string`、応答は `accept`、`decline`、`cancel`。フォームを受け入れる際は `content` を渡せます。 | `HaiResult<{ id: string, acceptedAt: number }>`。サーバーが所有者、期限、入力値を検証します。 | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `scoped.approvals.respond(approvalId, decision)` | 承認結果を送信 | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: string }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
+| `scoped.elicitations.respond(id, response)` | 認証済みユーザーの入力要求に応答 | `id: string`、応答は `accept`、`decline`、`cancel`。フォームを受け入れる際は `content` を渡せます。 | `HaiResult<{ id: string, acceptedAt: string }>`。サーバーが所有者、期限、入力値を検証します。 | `await scoped.elicitations.respond(id, { action: "decline" })` |
 | `session.status()` | 管理セッションを確認 | — | `HaiResult<"active" \| "closed" \| "expired">` | `await session.status()` |
 | `session.steer(command)` | 実行中に指示を追加 | `{ taskId, generation, executionToken, commandId, text }` | `HaiResult<{ taskId, commandId, mode }>` | `await session.steer(command)` |
 | `session.setConfigOption(id, value)`（管理対象のセッション） | ターンの間に許可済みの設定を更新 | `id: string, value: string \| boolean`。Agent が公開した選択肢に対応する値です。 | 最新の設定を含む `HaiResult`。共有セッションの設定は読み取り専用です。 | `await session.setConfigOption("speed", true)` |
@@ -2404,7 +2404,7 @@ export async function decline(scope: RunnerScope, id: string) {
   const reply = await scoped.elicitations.respond(id, { action: 'decline' })
   if (!reply.success)
     return reply
-  const receipt: { id: string, acceptedAt: number } = reply.data
+  const receipt: { id: string, acceptedAt: string } = reply.data
   return receipt
 }
 ```

@@ -6,6 +6,8 @@
 
 <a id="runner-配置"></a>
 
+执行回执、事件、外置交付、心跳和统计中的绝对时间统一使用 `YYYY-MM-DDTHH:mm:ss.SSSZ`。PostgreSQL 和 SQLite 存储 UTC 文本，MySQL 物理列保留毫秒。旧表不自动转换，结构不符时初始化失败。
+
 <a id="configuration-entry"></a>
 
 ## 配置入口

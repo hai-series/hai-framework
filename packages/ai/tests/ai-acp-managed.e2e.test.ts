@@ -700,6 +700,8 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
       expect(value(await external)).toMatchObject({
         output: { text: 'accept' },
       })
+      const utc = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+      expect(urlEvents).toContainEqual(expect.objectContaining({ type: 'elicitation', deadline: utc }))
       expect(urlEvents).toContainEqual({ type: 'elicitation-complete', id: urlId })
       expect(urlEvents).toContainEqual(expect.objectContaining({
         type: 'config',
@@ -716,19 +718,24 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         streamed.push(event)
       expect(streamed).toContainEqual({ type: 'text', text: 'streamed' })
       let approvalId: string | undefined
+      let approvalDeadline: unknown
       const waiting = review.prompt('approval', {
         onEvent: (event) => {
-          if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'approval' && typeof event.approvalId === 'string')
+          if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'approval' && typeof event.approvalId === 'string') {
             approvalId = event.approvalId
+            approvalDeadline = event.deadline
+          }
         },
       })
       await expect.poll(() => approvalId).toBeDefined()
+      expect(approvalDeadline).toEqual(utc)
       expect(await bob.approvals.respond(approvalId!, 'allow-session')).toMatchObject({ success: false })
       const replies = await Promise.all([
         alice.approvals.respond(approvalId!, 'allow-session'),
         alice.approvals.respond(approvalId!, 'allow-session'),
       ])
       const receipt = value(replies[0])
+      expect(receipt.acceptedAt).toEqual(utc)
       expect(value(replies[1])).toEqual(receipt)
       expect(value(await waiting)).toMatchObject({
         output: { text: 'once' },
@@ -740,7 +747,7 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
       expect(await alice.approvals.respond(approvalId!, 'deny')).toMatchObject({ success: false })
       const rules = value(await alice.approvals.rules())
       expect(rules).toMatchObject([
-        { sessionId: review.id, summary: 'Read project' },
+        { sessionId: review.id, summary: 'Read project', expiresAt: utc },
       ])
       expect(value(await bob.approvals.rules())).toEqual([])
       expect(await bob.approvals.revoke(rules[0]!.id)).toMatchObject({ success: false })

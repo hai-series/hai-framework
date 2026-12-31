@@ -13,6 +13,7 @@ import { reldb } from '@h-ai/reldb'
 import { storedRequestSchema } from './runner-config.js'
 import { createEventDelivery, DELIVERY, deliveryColumns } from './runner-delivery.js'
 import { runnerM } from './runner-i18n.js'
+import { checkTimeSchema, isoTime, readTime, runnerClock, timeColumns } from './runner-time.js'
 import { HaiRunnerError } from './runner-types.js'
 
 /**
@@ -253,15 +254,6 @@ export interface RunnerClaim extends RunnerLease {
  */
 export type RunnerStore = ReturnType<typeof makeStore>
 
-/** 按数据库类型生成毫秒时钟表达式；租约、排队期限和清理都以存储端时间为准，避免各节点时钟偏差。 */
-function clock() {
-  if (reldb.config?.type === 'postgresql')
-    return 'CAST(FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000) AS BIGINT)'
-  if (reldb.config?.type === 'mysql')
-    return 'CAST(UNIX_TIMESTAMP(SYSDATE(3)) * 1000 AS UNSIGNED)'
-  return 'CAST((julianday(\'now\') - 2440587.5) * 86400000 AS INTEGER)'
-}
-
 /** 对已校验 JSON 递归排序属性后序列化；重试时属性顺序变化不会改变幂等身份。 */
 function canonical(value: RunnerJson): string {
   if (Array.isArray(value))
@@ -335,11 +327,11 @@ function project(row: ExecutionSummary, environmentId?: string): RunnerExecution
       ? undefined
       : databaseValue<{ value: RunnerJson }>(row.result_json).value,
     failure: row.reason ?? undefined,
-    createdAt: Number(row.created_at),
-    updatedAt: Number(row.updated_at),
+    createdAt: isoTime(row.created_at),
+    updatedAt: isoTime(row.updated_at),
     reconciledAt: row.reconciled_at === null
       ? undefined
-      : Number(row.reconciled_at),
+      : isoTime(row.reconciled_at),
   }
 }
 
@@ -472,6 +464,90 @@ function within(actual: RunnerResources, ceiling: RunnerResources) {
     && actual.pids <= ceiling.pids && actual.scratchMiB <= ceiling.scratchMiB
 }
 
+const indexes: [string, string, string[]][] = [
+  [
+    EXECUTIONS,
+    'hai_runner_queue_idx',
+    ['state', 'kind', 'created_at'],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_owner_idx',
+    ['owner_node', 'state', 'leased_until'],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_scope_idx',
+    ['scope_key', 'capacity_class', 'state'],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_input_idx',
+    [
+      'scope_key',
+      'kind',
+      'created_at',
+      'id',
+    ],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_concurrency_idx',
+    ['concurrency_key', 'state'],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_parent_idx',
+    ['parent_id'],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_retention_idx',
+    [
+      'manual_retention',
+      'state',
+      'reconciled_at',
+      'updated_at',
+      'id',
+    ],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_queue_due_idx',
+    ['state', 'queue_until'],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_lease_due_idx',
+    ['state', 'leased_until'],
+  ],
+  [
+    EXECUTIONS,
+    'hai_runner_run_due_idx',
+    ['state', 'run_until'],
+  ],
+  [
+    DELIVERY,
+    'hai_runner_delivery_due_idx',
+    [
+      'sink_id',
+      'replay',
+      'blocked',
+      'retry_at',
+    ],
+  ],
+  [
+    EVENTS,
+    'hai_runner_event_cursor_idx',
+    ['execution_id', 'sequence_number'],
+  ],
+  [
+    IDEMPOTENCY,
+    'hai_runner_idempotency_execution_idx',
+    ['execution_id'],
+  ],
+]
+
 /**
  * 初始化可重复执行；SQLite 用于单机，所有后端都使用同一套事务门闩。
  * @example 模块内部上下文
@@ -482,10 +558,34 @@ function within(actual: RunnerResources, ceiling: RunnerResources) {
 export async function readyStore(): Promise<HaiResult<void>> {
   if (!reldb.isInitialized)
     return unavailable()
-  const initialized = await reldb.prepareSchema('hai:runner:schema', readySchema)
-  return initialized.success
-    ? initialized
-    : unavailable()
+  const type = reldb.config?.type
+  const initialized = await reldb.prepareSchema('hai:runner:schema', async (db) => {
+    if (type === 'mysql')
+      return readySchema(db)
+    const pg = type === 'postgresql'
+    const before = await checkTimeSchema(db.sql, pg)
+    if (!before.success)
+      return before
+    const ready = await readySchema(db)
+    if (!ready.success || before.data)
+      return ready
+    // 仅在首次建空表的事务内固定排序规则。运行账号对已建表只做校验。
+    if (pg) {
+      for (const [name, fields] of Object.entries(timeColumns)) {
+        const columns = Object.keys(fields).map(field => `ALTER COLUMN ${field} TYPE TEXT COLLATE "C"`)
+        const result = await db.sql.execute(`ALTER TABLE ${name} ${columns.join(', ')}`)
+        if (!result.success)
+          return result
+      }
+    }
+    const checked = await checkTimeSchema(db.sql, pg)
+    return checked.success
+      ? core.ok(undefined)
+      : checked
+  })
+  if (initialized.success || initialized.error.code === HaiRunnerError.UNAVAILABLE.code)
+    return initialized
+  return core.err(HaiRunnerError.UNAVAILABLE, runnerM('runner_unavailable'), initialized.error)
 }
 
 /**
@@ -536,7 +636,12 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
       },
     ],
   ] satisfies [string, ReldbTableDef][]) {
-    const result = await ddl.createTable(name, def)
+    const columns: ReldbTableDef = { ...def }
+    if (type !== 'mysql') {
+      for (const [field, required] of Object.entries(timeColumns[name] ?? {}))
+        columns[field] = required ? text : nullableText
+    }
+    const result = await ddl.createTable(name, columns)
     if (!result.success && type === 'postgresql')
       return result
     const existing = await reldb.schemaColumns(name, sql)
@@ -544,89 +649,7 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
       return unavailable()
   }
 
-  for (const [table, name, fields] of [
-    [
-      EXECUTIONS,
-      'hai_runner_queue_idx',
-      ['state', 'kind', 'created_at'],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_owner_idx',
-      ['owner_node', 'state', 'leased_until'],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_scope_idx',
-      ['scope_key', 'capacity_class', 'state'],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_input_idx',
-      [
-        'scope_key',
-        'kind',
-        'created_at',
-        'id',
-      ],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_concurrency_idx',
-      ['concurrency_key', 'state'],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_parent_idx',
-      ['parent_id'],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_retention_idx',
-      [
-        'manual_retention',
-        'state',
-        'reconciled_at',
-        'updated_at',
-        'id',
-      ],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_queue_due_idx',
-      ['state', 'queue_until'],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_lease_due_idx',
-      ['state', 'leased_until'],
-    ],
-    [
-      EXECUTIONS,
-      'hai_runner_run_due_idx',
-      ['state', 'run_until'],
-    ],
-    [
-      DELIVERY,
-      'hai_runner_delivery_due_idx',
-      [
-        'sink_id',
-        'replay',
-        'blocked',
-        'retry_at',
-      ],
-    ],
-    [
-      EVENTS,
-      'hai_runner_event_cursor_idx',
-      ['execution_id', 'sequence_number'],
-    ],
-    [
-      IDEMPOTENCY,
-      'hai_runner_idempotency_execution_idx',
-      ['execution_id'],
-    ],
-  ] satisfies [string, string, string[]][]) {
+  for (const [table, name, fields] of indexes) {
     const result = await ddl.createIndex(table, name, { columns: fields })
     if (!result.success) {
       // MySQL 缺少 CREATE INDEX IF NOT EXISTS；并发初始化后核对索引实际列。
@@ -682,20 +705,15 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
   const kindFilter = databaseType === 'mysql'
     ? 'kind = CAST(? AS BINARY)'
     : 'kind = ?'
-  const now = clock()
-  const delivery = createEventDelivery(config, owner, now, eventSink)
+  const clock = runnerClock(databaseType)
+  const { now, statementTime, extend, cutoff, empty } = clock
+  const delivery = createEventDelivery(config, owner, clock, eventSink)
   const executionWrites = new Map<string, Promise<unknown>>()
   const resultValue = databaseType === 'postgresql'
     ? 'CAST(? AS JSONB)'
     : databaseType === 'mysql'
       ? 'CAST(CONVERT(? USING utf8mb4) AS JSON)'
       : '?'
-  // 清理比较用数据库语句时间，保持同一语句内的索引范围稳定；执行栅栏仍使用实时的 now。
-  const statementTime = databaseType === 'postgresql'
-    ? 'CAST(FLOOR(EXTRACT(EPOCH FROM statement_timestamp()) * 1000) AS BIGINT)'
-    : databaseType === 'mysql'
-      ? 'CAST(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3)) * 1000 AS SIGNED)'
-      : now
   const processJson = ownerProcess
     ? JSON.stringify(ownerProcess)
     : null
@@ -819,7 +837,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         WHERE q.manual_retention = 0 AND q.state = ? AND q.reconciled_at ${state === 'unknown'
           ? 'IS NOT NULL'
           : 'IS NULL'}
-          AND ${endedAt} <= ${statementTime} - ?
+          AND ${endedAt} <= ${cutoff}
           AND NOT EXISTS (SELECT 1 FROM ${DELIVERY} pending WHERE pending.id = q.id AND pending.pending_json IS NOT NULL)
           AND NOT EXISTS (SELECT 1 FROM ${EXECUTIONS} child WHERE child.parent_id = q.id)
         ORDER BY ${endedAt}, q.updated_at, q.id LIMIT ?
@@ -862,7 +880,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         ? 'ON DUPLICATE KEY UPDATE draining = VALUES(draining), seen_at = VALUES(seen_at), expires_at = VALUES(expires_at)'
         : 'ON CONFLICT (generation) DO UPDATE SET draining = excluded.draining, seen_at = excluded.seen_at, expires_at = excluded.expires_at'
       const saved = await reldb.sql.execute(`INSERT INTO ${NODES} (generation, node_id, draining, seen_at, expires_at, limits_json)
-        VALUES (?, ?, ?, ${now}, ${now} + ?, ${resultValue}) ${update}`, [
+        VALUES (?, ?, ?, ${now}, ${extend}, ${resultValue}) ${update}`, [
         owner.generation,
         owner.nodeId,
         Number(draining),
@@ -910,8 +928,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
             nodeId: row.node_id,
             generation: row.generation,
             draining: !!Number(row.draining),
-            lastSeenAt: Number(row.seen_at),
-            expiresAt: Number(row.expires_at),
+            lastSeenAt: isoTime(row.seen_at),
+            expiresAt: isoTime(row.expires_at),
             active: 0,
             slots: {
               'default': { used: 0, limit: limits.default },
@@ -979,11 +997,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           idempotencyKeys: Number(counts.keys_count),
           unresolved: Number(counts.unresolved),
           oldestDueAt: oldest
-            ? Number(oldest.ended_at) + config.retentionMs
+            ? isoTime(readTime(oldest.ended_at) + config.retentionMs)
             : null,
           oldestQueuedAt: counts.oldest === null
             ? null
-            : Number(counts.oldest),
+            : isoTime(counts.oldest),
           cleanup: { ...cleanup, perSecond: cleanup.removed * 1000 / Math.max(1, cleanup.elapsedMs) },
           storage,
         })
@@ -1171,7 +1189,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         data(await sql.execute(`INSERT INTO ${EXECUTIONS}
           (id, execution_token, manual_retention, scope_key, reuse_key, request_key, kind, request_json, environment_key, state, pinned_node, pinned_generation, parent_id,
             leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib, nested_podman, created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ${empty}, ${extend}, ${empty}, 0, ?, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
           id,
           randomUUID().replaceAll('-', ''),
           Number(request.retentionMode === 'manual'),
@@ -1304,7 +1322,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         const time = Number(match?.[1])
         if (!match || !Number.isSafeInteger(time) || encode(time, match[2]) !== cursor)
           return core.err(HaiRunnerError.INVALID, runnerM('runner_invalid'))
-        params.push(time, time, match[2])
+        params.push(clock.bind(time), clock.bind(time), match[2])
       }
       const after = cursor === undefined
         ? ''
@@ -1326,11 +1344,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           executionToken: row.execution_token,
           input: request.input,
           status: row.state,
-          createdAt: Number(row.created_at),
-          updatedAt: Number(row.updated_at),
+          createdAt: isoTime(row.created_at),
+          updatedAt: isoTime(row.updated_at),
           reconciledAt: row.reconciled_at === null
             ? undefined
-            : Number(row.reconciled_at),
+            : isoTime(row.reconciled_at),
           retentionMode: Number(row.manual_retention) === 1
             ? 'manual'
             : 'auto',
@@ -1340,7 +1358,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       return core.ok({
         items,
         nextCursor: result.data.length > limit
-          ? encode(last.createdAt, last.id)
+          ? encode(readTime(last.createdAt), last.id)
           : undefined,
       })
     },
@@ -1441,7 +1459,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           (id, execution_token, scope_key, request_key, kind, request_json, environment_key, state, owner_node, owner_generation,
            leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib,
            created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit, warm_state)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ${now} + ?, 0, ${now} + ?, 0, ?, ?, ?, ?,
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ${extend}, ${empty}, ${extend}, 0, ?, ?, ?, ?,
             ${now}, ${now}, 'tool', ?, ?, ?, ?, 'starting')`, [
           id,
           executionToken,
@@ -1679,7 +1697,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         if (!await lockExecutionRow(sql, row.id, true) || (standby && !await lockExecutionRow(sql, standby.id, true)))
           return core.ok(null)
         const changed = data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'running', owner_node = ?, owner_generation = ?,
-          container_json = ${resultValue}, owner_process_json = ${resultValue}, leased_until = ${now} + ?, run_until = ${now} + ?, updated_at = ${now}
+          container_json = ${resultValue}, owner_process_json = ${resultValue}, leased_until = ${extend}, run_until = ${extend}, updated_at = ${now}
           WHERE id = ? AND state = 'queued' AND queue_until > ${now}`, [
           owner.nodeId,
           owner.generation,
@@ -1842,7 +1860,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      */
     async renew({ id, executionToken }: RunnerLease, skipLocked = false): Promise<HaiResult<'running' | 'cancelling' | 'busy'>> {
       const write = () => withExecutionLock<void | 'busy'>(id, async (sql) => {
-        const renewed = await sql.execute(`UPDATE ${EXECUTIONS} SET leased_until = ${now} + ?, updated_at = ${now}
+        const renewed = await sql.execute(`UPDATE ${EXECUTIONS} SET leased_until = ${extend}, updated_at = ${now}
           WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [
           config.leaseMs,
           id,
@@ -2082,7 +2100,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
             : page.data.map(row => ({
                 sequence: Number(row.sequence_number),
                 data: databaseValue<{ value: RunnerJson }>(row.event_json).value,
-                createdAt: Number(row.created_at),
+                createdAt: isoTime(row.created_at),
               })),
         })
       }
@@ -2140,9 +2158,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           : null
         const parentUntil = child.parent_id
           ? parent?.state === 'running' && parent.owner_generation === owner.generation
-            ? Math.min(Number(parent.leased_until), Number(parent.run_until))
-            : 0
-          : Number.MAX_SAFE_INTEGER
+            ? clock.bind(Math.min(readTime(parent.leased_until), readTime(parent.run_until)))
+            : clock.bind(0)
+          : databaseType !== 'mysql'
+            ? '9999-12-31T23:59:59.999Z'
+            : Number.MAX_SAFE_INTEGER
         const changed = data(await sql.execute(`UPDATE ${EXECUTIONS}
           SET result_json = CASE WHEN state = 'running' AND run_until > ${now} AND ? > ${now} THEN ${resultValue} ELSE NULL END,
             reason = CASE WHEN reason = 'run-timeout' OR run_until <= ${now} THEN 'run-timeout'
