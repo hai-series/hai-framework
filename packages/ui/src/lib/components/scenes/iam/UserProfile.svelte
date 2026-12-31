@@ -22,7 +22,7 @@
 <script lang='ts'>
   import type { DataAttributes } from '../../../types.js'
   import type { UserProfileField, UserProfileProps, UserProfileSubmitData } from '../types.js'
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { uiM } from '../../../messages.js'
   import { toast, useToastFeedback } from '../../../toast.svelte.js'
   import { cn, getDataAttributes } from '../../../utils.js'
@@ -65,25 +65,40 @@
   let editMode = $state(false)
   let submitting = $state(false)
   const busy = $derived(loading || submitting)
-  let formData = $state<UserProfileSubmitData>({
-    username: '',
-    email: '',
-    displayName: '',
-    phone: '',
-    bio: '',
-  })
-
-  // 初始化表单数据
-  $effect(() => {
-    if (user) {
-      formData = {
-        username: user.username || '',
-        email: user.email || '',
-        displayName: user.displayName || user.nickname || '',
-        phone: user.phone || '',
-        bio: user.bio || '',
-      }
+  function readProfile(): Required<UserProfileSubmitData> {
+    return {
+      username: user?.username || '',
+      email: user?.email || '',
+      displayName: user?.displayName || user?.nickname || '',
+      phone: user?.phone || '',
+      bio: user?.bio || '',
     }
+  }
+
+  let baseline = untrack(readProfile)
+  let identity = untrack(() => user?.id ?? user?.username)
+  let formData = $state<Required<UserProfileSubmitData>>({ ...baseline })
+
+  /** 保存时去掉首尾空白，刷新草稿也按相同的值判断是否已编辑。 */
+  function changedValue(value: string, previous: string) {
+    const normalized = value.trim()
+    return normalized === previous.trim()
+      ? undefined
+      : normalized
+  }
+
+  // 头像或偏好刷新只同步未编辑的字段。切换账号时不得带入旧账号的草稿。
+  $effect(() => {
+    const next = readProfile()
+    const nextIdentity = user?.id ?? user?.username
+    const draft = untrack(() => ({ ...formData }))
+    for (const key of Object.keys(next) as (keyof UserProfileSubmitData)[]) {
+      if (!user || nextIdentity !== identity || changedValue(draft[key], baseline[key]) === undefined)
+        draft[key] = next[key]
+    }
+    identity = nextIdentity
+    baseline = next
+    formData = draft
   })
 
   const containerClass = $derived(
@@ -141,16 +156,7 @@
    */
   function cancelEdit() {
     editMode = false
-    // 重置表单数据
-    if (user) {
-      formData = {
-        username: user.username || '',
-        email: user.email || '',
-        displayName: user.displayName || user.nickname || '',
-        phone: user.phone || '',
-        bio: user.bio || '',
-      }
-    }
+    formData = { ...baseline }
   }
 
   /**
@@ -159,17 +165,45 @@
    * @param e 表单提交事件
    * @returns 无返回值
    */
-  async function handleSubmit(e: SubmitEvent) {
+  async function handleSubmit(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
     e.preventDefault()
     if (busy)
       return
 
+    const changes: UserProfileSubmitData = {}
+    for (const field of fields) {
+      if (field === 'avatar')
+        continue
+      const key = getModelKey(field)
+      const value = changedValue(formData[key], baseline[key])
+      if (value === undefined)
+        continue
+      // 只对将要提交的控件执行原生校验，避免历史值阻塞无关字段的保存。
+      const control = e.currentTarget.elements.namedItem(key)
+      if ((control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) && !control.reportValidity())
+        return
+      changes[key] = value
+    }
+    if (!Object.keys(changes).length) {
+      cancelEdit()
+      return
+    }
+
     submitting = true
     try {
-      const saved = await onsubmit?.(formData)
+      const previous = baseline
+      const saved = await onsubmit?.(changes)
       await tick()
-      if (saved === true)
-        editMode = false
+      if (saved === true) {
+        // 优先采用宿主回填的规范化数据，未回填时只接受刚提交的字段。
+        if (previous === baseline) {
+          baseline = {
+            ...baseline,
+            ...changes,
+          }
+        }
+        cancelEdit()
+      }
     }
     catch {
       // 回调抛错时保留草稿，统一用 Toast 提供可重试的失败说明。
@@ -200,7 +234,7 @@
 </script>
 
 <div {...dataAttributes} class={containerClass}>
-  <form onsubmit={handleSubmit}>
+  <form novalidate onsubmit={handleSubmit}>
     <FormLayout {columns} {labelPosition} {labelWidth}>
       {#each fields as field (field)}
         {@const modelKey = getModelKey(field)}

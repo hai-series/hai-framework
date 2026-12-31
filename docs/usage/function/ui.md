@@ -296,7 +296,7 @@ npm install -D @iconify/tailwind4 @iconify-json/tabler
 
 `UserProfile.fieldConstraints` 按字段接收 `required`、`minlength`、`maxlength`、`pattern` 和 `validationMessage`（`pattern` 用于单行输入），让应用的用户名等业务规则复用失焦校验；`validationMessage` 支持延迟翻译函数。
 
-`UserProfile.onsubmit` 必须返回 `true` 确认保存成功，返回 `false` 时保留编辑器和草稿；抛错也保留草稿并通过统一 Toast 提示。取消编辑恢复 `user` 中已保存的值。
+`UserProfile.onsubmit` 接收 `UserProfileSubmitData`，其中每个字段都可省略。只提交已变化的可见字段，空字符串表示主动清空。没有改动时不会调用回调。返回 `true` 表示保存成功并退出编辑。返回 `false` 或抛错时保留草稿，抛错时还会显示统一提示。取消编辑可恢复 `user` 中已保存的值。
 
 `CrudEditPanel.onsubmit` 只接收表单声明的可写字段，编辑时排除 `readonly` 字段；新建时仍可填写该字段。主键、关联展示值和审计时间不从整行记录自动回传，空值、`false` 和 `0` 保持原值。服务端继续使用严格 schema 校验。
 
@@ -1050,6 +1050,8 @@ AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LD
 
 认证错误统一使用 `ui.authErrorMessage(error)`（从 `@h-ai/ui/components/scenes/iam/index` 导入）：按公开错误码显示当前 UI 语言，用户名不存在、凭据错误和账号停用统一提示“用户名或密码不正确，或账号状态异常。”，未知错误及服务异常不显示原文，保留有效 `traceId`。AuthPanel、验证码发送、敏感操作确认与 fullstack 改密共用此映射。首次改密、密码过期、当前密码复用（`hai:iam:034`）和会话上限各有操作指引；操作成功和错误均使用统一 Toast。确认密码与服务端一样逐字符比较，不归一化 Unicode 或裁剪空白，输入不一致时由 Toast 提示，并保留字段关联。Kit 和 API Client 确认的时间窗口错误会在认证提示中显示服务器 UTC 时间及校时建议。
 
+注册时，如果服务器返回 `USER_ALREADY_EXISTS`（HTTP 409）和 `error.ext.field`，`AuthPanel` 在相应的用户名、邮箱或手机号输入框旁显示本地化提示与追踪编号。字段缺失或不在当前表单时使用通用提示。
+
 AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事件后自动开放输入，避免接管时丢失早到的输入。应用无需额外的就绪适配；E2E 等待控件可编辑，并覆盖客户端脚本延迟加载的场景。
 
 认证链接指向当前完整 URL 时，AuthPanel 只切换场景并阻止重复导航，返回登录后可立即输入。路径、查询串或 hash 不同时交给应用路由处理；Ctrl/Cmd 等修改键点击保留浏览器行为。
@@ -1652,6 +1654,10 @@ const acceptedSubmission: ToolRun = {
 ### 组织查询与编辑流程：`CrudPage`
 
 资源定义连接查询、创建、更新与删除回调；页面控制器管理加载、导航和编辑状态。
+
+`CrudPage` 编辑只提交相对打开时有变化的可写字段，新建提交全部可写字段。`UserProfile` 只提交有变化的可见资料字段。两者均保留主动清空的值，无变化时跳过保存。更新接口须保留未传入的字段。多选按集合比较，日期时间按控件显示精度比较。
+
+编辑时只对变化字段执行内置格式校验。CRUD 自定义校验仍可检查跨字段约束。`UserProfile` 比较草稿和提交资料时都会去掉首尾空白。
 
 #### 接口清单
 

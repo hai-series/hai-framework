@@ -572,6 +572,7 @@
   "auth_network_error": "Unable to connect. Please try again later.",
   "auth_error_credentials": "Username or password is incorrect, or the account is unavailable.",
   "auth_error_locked": "Your account is temporarily locked. Try again later.",
+  "auth_error_duplicate_field": "{label} is already registered.",
   "auth_error_duplicate": "This username or contact address is already registered.",
   "auth_error_password_expired": "Your password has expired. Reset it before signing in.",
   "auth_error_password_policy": "Your password does not meet the current requirements.",

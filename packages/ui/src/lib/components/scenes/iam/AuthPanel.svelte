@@ -59,15 +59,34 @@
   let renewalIdentifier = $state('')
   let actionError = $state<HaiError>()
   let networkFailed = $state(false)
-  const errors = $derived<Record<string, string>>(actionError
-    ? {
+  const errors = $derived.by((): Record<string, string> => {
+    if (!actionError) {
+      return networkFailed
+        ? {
+          general: uiM('auth_network_error'),
+        }
+        : {}
+    }
+
+    // 仅注册冲突可定位公开字段，消息由客户端翻译，不展示服务端原文。
+    const field = actionError.ext?.field
+    const contact = config?.passwordReset.mode === 'phone'
+      ? 'phone'
+      : 'email'
+    if (mode === 'register' && actionError.code === 'hai:iam:006' && actionError.httpStatus === 409 && (field === 'username' || field === contact)) {
+      return {
+        [field]: core.error.formatMessage({
+          message: uiM('auth_error_duplicate_field', {
+            label: uiM(`register_${field}`),
+          }),
+          traceId: actionError.traceId,
+        }),
+      }
+    }
+    return {
       general: authErrorMessage(actionError),
     }
-    : networkFailed
-    ? {
-      general: uiM('auth_network_error'),
-    }
-    : {})
+  })
   let notice = $state<UIMessageKey | ''>('')
   // SSR 表单先显示但不可编辑；客户端绑定事件后开放输入，避免接管时丢失早到的输入。
   let interactive = $state(false)

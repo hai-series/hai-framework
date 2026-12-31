@@ -877,6 +877,10 @@ Forms collect credentials and call host authentication actions. Public policy co
 
 Use `ui.authErrorMessage(error)` from `@h-ai/ui/i18n` for localized sign-in errors. Missing users, invalid credentials and disabled accounts share the message “Username or password is incorrect, or the account is unavailable.”
 
+On registration, `AuthPanel` uses `error.ext.field` from a `USER_ALREADY_EXISTS` response (HTTP 409) to show a localized message and trace ID on the username, email or phone field. A missing or hidden field falls back to a general message.
+
+`UserProfile.onsubmit` receives `UserProfileSubmitData` with all fields optional. It includes only changed visible fields. An empty string clears a value. The callback is skipped when nothing changes. Return `true` to confirm a save and exit editing. Returning `false` or throwing keeps the draft. An exception also displays a notification. Canceling restores the saved values from `user`.
+
 `UserProfile` calls `onavatarchange(file)` when an image is selected. With `avatarUploadUrl`, it calls `onavatarchange(file, avatarUploadUrl)`. The app validates the file and destination and performs the upload.
 
 `LoginForm` counts down to the resend deadline and stops its timer at expiry or unmount. The server decides whether another code can be sent.
@@ -1435,6 +1439,10 @@ Charts consume supplied data and fields; metric cards display computed values wi
 ### Build query and edit workflows: `CrudPage`
 
 Resource definitions connect list, create, update and delete callbacks; controllers manage loading, navigation and editing.
+
+`CrudPage` submits changed writable fields on edit and all writable fields on create. `UserProfile` submits only changed visible profile fields. Both preserve deliberate clears and skip unchanged submissions. The update handler must preserve omitted fields. Multi-select values are compared as sets and dates at the precision shown by the control.
+
+On edit, built-in format checks run only on changed fields. Custom CRUD validators can still check related fields. `UserProfile` trims surrounding whitespace when comparing drafts and submitting values.
 
 #### Interface list
 

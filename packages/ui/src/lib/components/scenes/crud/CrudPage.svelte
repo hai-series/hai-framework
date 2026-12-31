@@ -38,6 +38,7 @@
   import Button from '../../primitives/Button.svelte'
   import IconButton from '../../primitives/IconButton.svelte'
   import { formatCrudValue } from './crud-field-display.js'
+  import { isCrudValueChanged } from './crud-form-validation.js'
   import CrudDeleteConfirm from './CrudDeleteConfirm.svelte'
   import CrudDetailPanel from './CrudDetailPanel.svelte'
   import CrudEditPanel from './CrudEditPanel.svelte'
@@ -311,6 +312,8 @@
 
   /** 表格行的主键字段。 */
   const keyField = $derived(crud.resource.keyField ?? 'id')
+  /** 编辑面板及提交时共用的字段定义。 */
+  const editFields = $derived(crud.getEditFields() as FieldDef[])
   /** 当前资源的本地化标题。 */
   const resourceLabel = $derived(resolveText(crud.resource.label))
   /** 同名导航已显示标题时，将页面操作并入筛选工具栏。 */
@@ -619,7 +622,8 @@
 
   /** 打开编辑面板并复制当前记录作为草稿。 */
   function openEdit(item: Record<string, unknown>) {
-    selectedItem = item
+    // 保留打开时的值，列表刷新不能改变当前草稿的比较基准。
+    selectedItem = $state.snapshot(item)
     formData = { ...item }
     formError = ''
     panelMode = 'edit'
@@ -641,6 +645,13 @@
 
   // ─── 提交 ───
 
+  /** 面板已过滤不可写字段，这里只提交相对打开时发生的变化。 */
+  function changedFields(original: Record<string, unknown>, submitted: Record<string, unknown>) {
+    const fields = new Map(editFields.map(field => [field.id, field]))
+    return Object.fromEntries(Object.entries(submitted).filter(([key, value]) =>
+      isCrudValueChanged(fields.get(key), original[key], value)))
+  }
+
   /** 根据当前面板模式调用新建或更新 API。 */
   async function handleSubmit(submitData: Record<string, unknown>) {
     formError = ''
@@ -659,8 +670,13 @@
       else if (panelMode === 'edit' && crud.api.update && selectedItem) {
         /** 当前编辑记录的稳定主键。 */
         const id = String(selectedItem[keyField])
+        const changes = changedFields(selectedItem, submitData)
+        if (!Object.keys(changes).length) {
+          closePanel()
+          return
+        }
         /** 更新 API 返回的记录。 */
-        const result = await crud.api.update(id, submitData)
+        const result = await crud.api.update(id, changes)
         const submitted = (result ?? {}) as Record<string, unknown>
         closePanel()
         toast.success(uiM('crud_submit_success'))
@@ -764,8 +780,6 @@
   // 构建编辑/新建字段
   /** 新建面板字段。 */
   const createFields = $derived(crud.getCreateFields() as FieldDef[])
-  /** 编辑面板字段。 */
-  const editFields = $derived(crud.getEditFields() as FieldDef[])
   /** 详情面板字段。 */
   const detailFields = $derived(crud.getDetailFields() as FieldDef[])
   /** 工具栏筛选字段。 */

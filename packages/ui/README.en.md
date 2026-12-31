@@ -36,6 +36,10 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 [CrudPage](../../docs/usage/function/ui.en.md#crud-filters) lets you choose the heading and actions. Use `filterControl` for individual filters, `errorDisplay="inline"` for field errors and `Drawer.footer` for fixed actions. [GuideHost](../../docs/usage/function/ui.en.md#guide) supports account progress hooks.
 
+`CrudPage` submits changed writable fields on edit and all writable fields on create. `UserProfile` submits only changed visible profile fields. Both preserve deliberate clears and skip unchanged submissions.
+
+On edit, built-in format checks run only on changed fields. Custom CRUD validators can still check related fields. `UserProfile` trims surrounding whitespace when comparing drafts and submitting values.
+
 [Design guidelines](../../docs/usage/design/README.en.md) · [Layout examples](../../docs/usage/design/layouts.en.md) · [Interaction examples](../../docs/usage/design/interactions.en.md)
 
 Use `WorkspaceSidebar`, `WorkspaceNavigation` and `WorkspaceLink` for [workspace navigation](../../docs/usage/function/ui.en.md#workspace-navigation). In [responsive lists](../../docs/usage/function/ui.en.md#responsive-records), enable `responsiveCards` to generate cards from list fields and use `quickFilter` to share applied filters. Supply `card` for a custom layout. For long records, [choose card fields with `cardFields`](../../docs/usage/design/layouts.en.md#cards) and keep all table and detail fields.

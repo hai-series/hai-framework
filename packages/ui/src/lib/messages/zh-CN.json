@@ -572,6 +572,7 @@
   "auth_network_error": "网络连接失败，请稍后重试",
   "auth_error_credentials": "用户名或密码不正确，或账号状态异常。",
   "auth_error_locked": "账号暂时锁定，请稍后再试",
+  "auth_error_duplicate_field": "{label}已注册",
   "auth_error_duplicate": "用户名或联系方式已注册",
   "auth_error_password_expired": "密码已过期，请重置后登录",
   "auth_error_password_policy": "密码不符合当前策略，请检查密码要求",

@@ -105,6 +105,175 @@ it.each(['create', 'edit'] as const)('表单 %s 只提交声明的可写字段�
   }
 })
 
+it('编辑只检查改动字段的格式，仍检查其他字段的联动规则', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const item = { id: 'record', username: 'first@example.org', name: 'Before' }
+  const data = {
+    items: [item],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  }
+  const update = vi.fn(async () => item)
+  const crud = ui.defineCrud({
+    name: 'members',
+    label: 'Members',
+    fields: [
+      {
+        id: 'username',
+        label: 'Username',
+        validation: { required: true, pattern: '\\w{3,20}' },
+      },
+      { id: 'name', label: 'Name' },
+      {
+        id: 'expiry',
+        label: 'Expiry',
+        validation: {
+          validate: (value, fields) => fields.name === 'Temporary' && !value
+            ? 'Missing expiry'
+            : undefined,
+        },
+      },
+    ],
+    api: {
+      list: async () => data,
+      update,
+    },
+  })
+  const component = mount(CrudPage, {
+    target,
+    props: {
+      crud,
+      data,
+      permissions: { update: true },
+      nav: {
+        navigate: vi.fn(),
+      },
+    },
+  })
+  try {
+    flushSync()
+    target.querySelector<HTMLButtonElement>(`[aria-label="${uiM('crud_edit')}"]`)!.click()
+    flushSync()
+    const username = document.querySelector<HTMLInputElement>('input[name=username]')!
+    const name = document.querySelector<HTMLInputElement>('input[name=name]')!
+    const submit = (login: string, display: string) => {
+      username.value = login
+      username.dispatchEvent(new Event('input', { bubbles: true }))
+      name.value = display
+      name.dispatchEvent(new Event('input', { bubbles: true }))
+      flushSync()
+      name.form!.requestSubmit()
+      flushSync()
+    }
+    submit('x', 'After')
+    expect(username.getAttribute('aria-invalid')).toBe('true')
+    submit(item.username, 'Temporary')
+    expect(name.form!.querySelector('input[name=expiry]')?.getAttribute('aria-invalid')).toBe('true')
+    expect(update).not.toHaveBeenCalled()
+    submit(item.username, 'After')
+    await vi.waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith(item.id, { name: 'After' }))
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})
+
+it.each([true, false])('编辑按打开时的快照判断，只提交变化项，无变化跳过更新，清空邮箱 %s', async (clearEmail) => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const item = {
+    id: 'record',
+    name: 'Before',
+    email: 'old@example.com',
+    roles: ['a', 'b'],
+    expires: '2099-02-21T10:30:42.555Z',
+  }
+  const data = {
+    items: [item],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  }
+  const update = vi.fn(async () => item)
+  const crud = ui.defineCrud({
+    name: 'records',
+    label: 'Records',
+    fields: [
+      { id: 'name', label: 'Name' },
+      { id: 'email', type: 'email', label: 'Email' },
+      { id: 'expires', type: 'datetime', label: 'Expiry' },
+      {
+        id: 'roles',
+        type: 'multi-select',
+        label: 'Roles',
+        options: [
+          { label: 'A', value: 'a' },
+          { label: 'B', value: 'b' },
+        ],
+      },
+    ],
+    api: {
+      list: async () => data,
+      update,
+    },
+  })
+  const component = mount(CrudPage, {
+    target,
+    props: {
+      crud,
+      data,
+      permissions: { create: false, update: true, delete: false },
+      nav: {
+        navigate: vi.fn(),
+        refresh: vi.fn(),
+      },
+    },
+  })
+  try {
+    flushSync()
+    target.querySelector<HTMLButtonElement>(`[aria-label="${uiM('crud_edit')}"]`)!.click()
+    flushSync()
+    const name = document.querySelector<HTMLInputElement>('input[name="name"]')!
+    const drawer = name.closest('[role="dialog"]')!
+    expect(drawer.getAttribute('aria-modal')).toBe('true')
+    const email = document.querySelector<HTMLInputElement>('input[name="email"]')!
+    const expires = document.querySelector<HTMLInputElement>('input[name="expires"]')!
+    const original = expires.value
+    const change = (input: HTMLInputElement, value: string) => {
+      input.value = value
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      flushSync()
+    }
+    change(name, 'Draft')
+    change(name, 'Before')
+    change(expires, '2099-01-01T13:00')
+    change(expires, original)
+    const first = name.form!.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    first.click()
+    flushSync()
+    first.click()
+    flushSync()
+    // 列表更新不应改变当前草稿的比较基准。
+    item.name = 'Changed elsewhere'
+    if (clearEmail)
+      change(email, '')
+    name.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    if (!clearEmail) {
+      flushSync()
+      await vi.waitFor(() => expect(drawer.hasAttribute('aria-modal')).toBe(false))
+      expect(update).not.toHaveBeenCalled()
+      return
+    }
+    await vi.waitFor(() => expect(update).toHaveBeenCalledOnce())
+    expect(update).toHaveBeenCalledWith('record', { email: '' })
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})
+
 it('cRUD 删除失败没有回调时仍 Toast 提示，保留确认框以重试并显示成功结果', async () => {
   const target = document.body.appendChild(document.createElement('div'))
   const remove = vi.fn().mockRejectedValueOnce(new Error('Private SQL details (traceId: 0123456789abcdef0123456789abcdef)')).mockResolvedValueOnce(undefined)

@@ -36,6 +36,10 @@ pnpm add @h-ai/ui
 
 [CrudPage](../../docs/usage/function/ui.ja.md#crud-filters) で見出しや操作を選択できます。`filterControl` で個別の入力、`errorDisplay="inline"` で項目ごとのエラー、`Drawer.footer` で固定ボタンを設定できます。[GuideHost](../../docs/usage/function/ui.ja.md#guide) はアカウントごとの進捗同期に対応します。
 
+`CrudPage` は編集時に変更した書き込み可能な項目だけを、新規作成時にすべての書き込み可能な項目を送信します。`UserProfile` は表示項目の変更分だけを送信します。どちらも明示的なクリアを送信し、変更がなければ保存しません。
+
+編集時の組み込み形式チェックは変更項目だけが対象です。CRUD のカスタム検証では項目間の制約も確認できます。`UserProfile` は下書きの比較時と送信時に前後の空白を除きます。
+
 [設計ガイド](../../docs/usage/design/README.ja.md) · [レイアウト例](../../docs/usage/design/layouts.ja.md) · [操作例](../../docs/usage/design/interactions.ja.md)
 
 [ワークスペースのナビゲーション](../../docs/usage/function/ui.ja.md#workspace-navigation) には `WorkspaceSidebar`、`WorkspaceNavigation` と `WorkspaceLink` を使用します。[レスポンシブな一覧](../../docs/usage/function/ui.ja.md#responsive-records) では `responsiveCards` で一覧の項目からカードを生成し、`quickFilter` で適用中の条件を共用します。配置を変えるときは `card` を指定します。項目が多い場合は [`cardFields` でカードの項目を選択](../../docs/usage/design/layouts.ja.md#cards)し、表と詳細には全項目を残せます。

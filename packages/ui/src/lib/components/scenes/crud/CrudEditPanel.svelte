@@ -36,7 +36,7 @@
   import Select from '../../primitives/Select.svelte'
   import Textarea from '../../primitives/Textarea.svelte'
   import { passwordPolicyError, passwordPolicyHint } from '../iam/password-utils.js'
-  import { getCrudValidationIssue } from './crud-form-validation.js'
+  import { crudInputText, getCrudValidationIssue, isCrudValueChanged } from './crud-form-validation.js'
 
   let {
     open = $bindable(false),
@@ -123,14 +123,16 @@
       if ((!attempted && !touched[field.id]) || (mode === 'edit' && field.readonly))
         continue
       const value = formData[field.id]
-      const issue = getCrudValidationIssue(field, value)
+      // 格式规则仅用于本次写入的值，自定义校验可能依赖其他字段，仍需检查。
+      const checkValue = mode !== 'edit' || !editingItem || isCrudValueChanged(field, editingItem[field.id], value)
+      const issue = checkValue && getCrudValidationIssue(field, value)
       if (issue) {
         errors[field.id] = field.validation?.message
           ? resolveText(field.validation.message)
           : uiM(issue.key, issue.params)
         continue
       }
-      const policyIssue = field.type === 'password' && passwordPolicy && typeof value === 'string' && value.length
+      const policyIssue = checkValue && field.type === 'password' && passwordPolicy && typeof value === 'string' && value.length
         ? passwordPolicyError(value, passwordPolicy)
         : ''
       const message = policyIssue || field.validation?.validate?.(value, formData)
@@ -180,19 +182,6 @@
         : [field.id])
     const data = Object.fromEntries(keys.filter(key => Object.hasOwn(formData, key)).map(key => [key, formData[key]]))
     await onsubmit?.(data)
-  }
-
-  function inputText(field: CrudFieldDef, value: unknown) {
-    if (field.type !== 'datetime' || !value)
-      return String(value ?? '')
-    if (typeof value === 'string' && !value.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(value))
-      return value
-    const date = value instanceof Date
-      ? value
-      : new Date(String(value))
-    if (Number.isNaN(date.getTime()))
-      return ''
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
   }
 
   function getInputType(fieldType: string): 'email' | 'url' | 'tel' | 'password' | 'number' | 'datetime-local' | 'text' {
@@ -339,7 +328,7 @@
             name={field.id}
             type={getInputType(field.type)}
             size={controlSize}
-            value={inputText(field, fieldValue)}
+            value={crudInputText(field, fieldValue)}
             {placeholder}
             disabled={submitting || isReadonly}
             required={isRequired}

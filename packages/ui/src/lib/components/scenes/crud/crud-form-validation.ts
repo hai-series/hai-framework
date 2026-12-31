@@ -3,6 +3,50 @@ import type { FormValidationIssue } from '../../../internal/form-validation.svel
 import type { CrudFieldDef } from './crud-controller.svelte.js'
 
 /**
+ * 输入框显示和改动判断使用同一个本地时间值，避免原样保存时丢失秒和毫秒。
+ * @param field - 当前编辑字段。
+ * @param value - 列表记录或编辑器中的原值。
+ * @returns 适合输入控件显示的文本。
+ * @example 模块内部上下文
+ * ```ts
+ * const value = crudInputText({ id: 'time', type: 'datetime', label: 'Time' }, '2027-01-01T08:00')
+ * ```
+ */
+export function crudInputText(field: CrudFieldDef, value: unknown): string {
+  if (field.type !== 'datetime' || !value)
+    return String(value ?? '')
+  if (typeof value === 'string' && !value.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(value))
+    return value
+  const date = value instanceof Date
+    ? value
+    : new Date(String(value))
+  if (Number.isNaN(date.getTime()))
+    return ''
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
+/**
+ * 编辑校验与提交共用同一比较规则。多选按集合比较，时间按控件显示精度比较。
+ * @example 模块内部上下文
+ * ```ts
+ * const changed = isCrudValueChanged({ id: 'name', label: 'Name', type: 'text' }, 'Ada', 'Lin')
+ * ```
+ */
+export function isCrudValueChanged(field: CrudFieldDef | undefined, previous: unknown, value: unknown): boolean {
+  if (Object.is(previous, value))
+    return false
+  if (field?.type === 'multi-select' && Array.isArray(value)) {
+    const before = new Set(Array.isArray(previous)
+      ? previous.map(String)
+      : [])
+    return before.size !== value.length || value.some(option => !before.has(String(option)))
+  }
+  if (field?.type === 'datetime')
+    return crudInputText(field, previous) !== crudInputText(field, value)
+  return (previous ?? '') !== (value ?? '')
+}
+
+/**
  * 按字段类型和声明约束生成可翻译错误，不承担服务端验证。
  * @param field - 需要校验的 CRUD 字段定义。
  * @param value - 待处理或校验的值。

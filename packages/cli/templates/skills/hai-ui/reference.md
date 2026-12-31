@@ -432,7 +432,9 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 
 提供 `avatarUploadUrl` 后，`UserProfile` 将上传地址作为 `onavatarchange(file, avatarUploadUrl)` 的第二个参数传给应用。由应用校验文件、确认目标并上传。
 
-`UserProfile.onsubmit` 必须返回 `true` / `false` 表示保存成功 / 失败；仅成功退出编辑，失败保留编辑器与草稿。宿主在失败时更新错误提示并返回 `false`，不要把失败转换成正常关闭。
+`UserProfile.onsubmit` 接收 `UserProfileSubmitData`，各字段均可省略。只传变化的可见字段，空字符串表示清空，没有变化时跳过回调。回调必须返回 `true` / `false` 表示保存成功 / 失败；仅成功退出编辑，失败保留编辑器与草稿。宿主在失败时更新错误提示并返回 `false`，不要把失败转换成正常关闭。
+
+`UserProfile` 在草稿刷新和提交时都去掉首尾空白后判断改动，只校验实际提交的字段。保存后单独处理页面刷新错误，避免把已提交的写入报为失败。
 
 #### 错误页 / 设置场景组件
 
@@ -773,6 +775,8 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 配置同时提供协议 Markdown 正文和 URL 时，弹窗先显示正文，链接提供另一个查看入口。使用安全 MarkdownRenderer，关闭原始 HTML、脚本和代码复制。仅有 URL 时使用隔离 iframe。协议字段可从安装版本的公开 IAM 配置或已交付的 `hai-iam` 核对。
 
 AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/OAuth2/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。认证提示复用 `ui.authErrorMessage`，状态层从 `@h-ai/ui/i18n` 导入。账号不存在、密码错误和账号停用共用提示。其他安全错误码和服务端校时走内置映射。自定义业务提示先转为安全本地化文案。
+
+注册时，如果服务器返回 `USER_ALREADY_EXISTS`（HTTP 409）和 `error.ext.field`，`AuthPanel` 在相应的用户名、邮箱或手机号输入框旁显示本地化提示与追踪编号。字段缺失或不在当前表单时使用通用提示。
 
 `AuthPanel` 根据 `config.externalProviders` 显示 LDAP 目录和 OAuth2 按钮。回调地址指向同源登录页。仅启用 OAuth2 时同时提供 `startOAuth2` 和 `loginWithOAuth2`，由面板显示失败提示。收到 `bindingRequired` 时通过 `bindExternal` 验证本地密码，取消后清空表单，绑定完成前不触发 `onauthenticated`。个人中心将 `requireOldPassword` 设为 `!user.localPasswordPending`，由服务端验证首次设密资格。
 

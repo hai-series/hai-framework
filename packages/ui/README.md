@@ -36,6 +36,10 @@ pnpm add @h-ai/ui
 
 用 [CrudPage](../../docs/usage/function/ui.md#crud-filters) 控制标题、说明和操作。用 `filterControl` 定制单个筛选项，`errorDisplay="inline"` 把校验提示放在字段旁，`Drawer.footer` 固定保存按钮。[GuideHost](../../docs/usage/function/ui.md#guide) 可按账号加载和回写导览进度。
 
+`CrudPage` 编辑只提交相对打开时有变化的可写字段，新建提交全部可写字段。`UserProfile` 只提交有变化的可见资料字段。两者均保留主动清空的值，无变化时跳过保存。
+
+编辑时只对变化字段执行内置格式校验。CRUD 自定义校验仍可检查跨字段约束。`UserProfile` 比较草稿和提交资料时都会去掉首尾空白。
+
 [设计规范](../../docs/usage/design/README.md) · [布局实例](../../docs/usage/design/layouts.md) · [交互实例](../../docs/usage/design/interactions.md)
 
 从 [工作区导航](../../docs/usage/function/ui.md#workspace-navigation) 接入 `WorkspaceSidebar`、`WorkspaceNavigation` 和 `WorkspaceLink`。在[响应式列表](../../docs/usage/function/ui.md#responsive-records)中，`responsiveCards` 从列表字段生成名片，`quickFilter` 复用已提交的筛选。需要自定义布局时再提供 `card`。字段较多时，用 [`cardFields` 选择名片字段](../../docs/usage/design/layouts.md#cards)，保留表格与详情的完整信息。

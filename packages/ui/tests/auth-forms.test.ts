@@ -42,6 +42,62 @@ function snippet(text: string) {
 }
 
 describe('authentication form extensions and agreements', () => {
+  it.each([
+    ['username', '用户名'],
+    ['email', '邮箱'],
+    ['phone', '手机号'],
+  ] as const)('注册时只在冲突的 %s 字段展示本地化提示和追踪编号', async (field, label) => {
+    setUILocale('zh-CN')
+    const target = document.body.appendChild(document.createElement('div'))
+    const action = async () => core.ok(undefined)
+    const traceId = '1234567890abcdef1234567890abcdef'
+    const component = mount(AuthPanel, {
+      target,
+      props: {
+        config: {
+          ...config,
+          passwordReset: {
+            enabled: true,
+            mode: field === 'phone'
+              ? 'phone'
+              : 'email',
+          },
+        },
+        initialMode: 'register',
+        actions: {
+          login: action,
+          register: async () => core.err({
+            code: 'hai:iam:006',
+            httpStatus: 409,
+            message: 'Private account lookup failure',
+            ext: { field },
+            traceId,
+          }),
+          sendOtp: action,
+          requestPasswordReset: action,
+          confirmPasswordReset: action,
+        },
+      },
+    })
+    try {
+      flushSync()
+      for (const input of target.querySelectorAll<HTMLInputElement>('input[autocomplete=new-password]')) {
+        input.value = 'ExamplePassword123!'
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      flushSync()
+      target.querySelector('form')!.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
+      await vi.waitFor(() => expect(target.querySelector(`#register-${field}`)?.getAttribute('aria-invalid')).toBe('true'))
+      expect(target.textContent).toContain(`${label}已注册`)
+      expect(target.textContent).toContain(traceId)
+      expect(target.textContent).not.toContain('Private account lookup failure')
+    }
+    finally {
+      await unmount(component)
+      target.remove()
+    }
+  })
+
   it('验证码到期后停止计时并允许再次发送，卸载时释放仍在运行的计时器', async () => {
     vi.useFakeTimers({
       toFake: ['Date', 'setInterval', 'clearInterval'],

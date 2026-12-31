@@ -618,20 +618,20 @@ export interface UserProfileData {
 }
 
 /**
- * 个人资料表单的标准提交值；验证和保存由宿主负责。
+ * 个人资料表单只提交已修改的可见字段。空字符串表示主动清空。
  *
  * @example
  * ```ts
  * import type { UserProfileSubmitData } from '@h-ai/ui'
- * const example: UserProfileSubmitData = { username: 'ada', email: 'ada@example.com', displayName: 'Ada', phone: '', bio: 'Developer' }
+ * const example: UserProfileSubmitData = { displayName: 'Ada', phone: '' }
  * ```
  */
 export interface UserProfileSubmitData {
-  username: string
-  email: string
-  displayName: string
-  phone: string
-  bio: string
+  username?: string
+  email?: string
+  displayName?: string
+  phone?: string
+  bio?: string
 }
 
 /**
@@ -669,7 +669,7 @@ export interface UserProfileProps extends FormLayoutOptions, DataAttributes {
   class?: string
   /** 错误信息 */
   errors?: Record<string, string>
-  /** 保存事件；只有 true 表示成功并退出编辑，false 保留编辑器与草稿。 */
+  /** 有改动时调用。只有 true 表示保存成功，false 保留编辑器与草稿。 */
   onsubmit?: (data: UserProfileSubmitData) => boolean | Promise<boolean>
   /** 头像变更事件 */
   onavatarchange?: (file: File, avatarUploadUrl?: string) => void | Promise<void>

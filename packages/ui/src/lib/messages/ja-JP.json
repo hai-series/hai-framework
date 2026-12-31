@@ -572,6 +572,7 @@
   "auth_network_error": "接続できません。しばらくしてから再試行してください。",
   "auth_error_credentials": "ユーザー名またはパスワードが正しくないか、アカウントを利用できません。",
   "auth_error_locked": "アカウントが一時的にロックされています。しばらくしてから再試行してください。",
+  "auth_error_duplicate_field": "この{label}は既に登録されています。",
   "auth_error_duplicate": "このユーザー名または連絡先は既に登録されています。",
   "auth_error_password_expired": "パスワードの有効期限が切れています。リセットしてからログインしてください。",
   "auth_error_password_policy": "パスワードが現在の要件を満たしていません。",
