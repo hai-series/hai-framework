@@ -47,4 +47,6 @@
 
 ## 版本与示例
 
+升级前请阅读[版本记录与迁移说明](../../CHANGELOG.md)，核对接口、配置和数据准备要求。
+
 [核对 Node.js、pnpm 和 CLI 版本](overview/environment.md#development-tools)后，按[快速开始](getting-started/README.md)登录应用，或[用内存缓存验证单包接入](getting-started/package.md)。

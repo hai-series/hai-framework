@@ -9,7 +9,7 @@
 
 **Hai は TypeScript で AI を組み込んだフルスタックアプリを開発するためのオープンソースフレームワークです。** Web、モバイル、デスクトップで Svelte の画面を共有し、共通の API 契約を通じて Node.js のサービスを呼び出します。画面から注文を検索できるようにしたら、権限を確認するツールを通じて AI アシスタントからも同じ検索を実行できます。
 
-[アプリを作成](#first-app) · [クライアントの比較](#clients) · [注文チュートリアル](#fullstack) · [AI ツール](#ai-agent) · [パッケージ単体で使う](docs/usage/getting-started/package.ja.md) · [オンラインマニュアル](https://framework.hai-infra.com/docs/ja/)
+[アプリを作成](#first-app) · [クライアントの比較](#clients) · [注文チュートリアル](#fullstack) · [AI ツール](#ai-agent) · [パッケージ単体で使う](docs/usage/getting-started/package.ja.md) · [オンラインマニュアル](https://framework.hai-infra.com/docs/ja/) · [更新履歴と移行手順（中国語）](CHANGELOG.md)
 
 <a id="first-app"></a>
 

@@ -9,7 +9,7 @@
 
 **Hai 是用 TypeScript 构建 AI 全栈应用的开源框架。** Web、移动端和桌面端共用 Svelte 页面，通过同一份 API 契约调用 Node.js 服务。你可以先在页面查询订单，再让 AI 助手通过授权工具调用同一条查询。
 
-[新建应用](#first-app) · [多端预览](#clients) · [订单教程](#fullstack) · [AI 工具](#ai-agent) · [接入一个包](docs/usage/getting-started/package.md) · [在线手册](https://framework.hai-infra.com/docs/)
+[新建应用](#first-app) · [多端预览](#clients) · [订单教程](#fullstack) · [AI 工具](#ai-agent) · [接入一个包](docs/usage/getting-started/package.md) · [在线手册](https://framework.hai-infra.com/docs/) · [版本与迁移](CHANGELOG.md)
 
 <a id="first-app"></a>
 

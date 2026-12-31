@@ -45,4 +45,6 @@ Hai と TypeScript で AI を組み込んだフルスタックアプリを開発
 
 ## バージョンと実行例
 
+アップグレードの前に[変更履歴と移行手順](../../CHANGELOG.md)を読み、API と設定の変更点、データの準備手順を確認してください。
+
 [Node.js、pnpm、CLI のバージョンを確認](overview/environment.ja.md#development-tools)してから、[アプリの作成とログイン](getting-started/README.ja.md)または[メモリキャッシュの導入](getting-started/package.ja.md)を試します。

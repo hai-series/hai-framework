@@ -9,7 +9,7 @@
 
 **Hai is an open-source TypeScript framework for full-stack AI apps.** Web, mobile and desktop clients share Svelte pages and a typed API contract with the Node.js service. Start with an order lookup in the UI, then let an AI assistant run the same query through a tool that checks permissions.
 
-[Quick start](#first-app) · [Client previews](#clients) · [Order tutorial](#fullstack) · [AI tools](#ai-agent) · [Use one package](docs/usage/getting-started/package.en.md) · [Documentation](https://framework.hai-infra.com/docs/en/)
+[Quick start](#first-app) · [Client previews](#clients) · [Order tutorial](#fullstack) · [AI tools](#ai-agent) · [Use one package](docs/usage/getting-started/package.en.md) · [Documentation](https://framework.hai-infra.com/docs/en/) · [Release notes and migration guide (Chinese)](CHANGELOG.md)
 
 <a id="first-app"></a>
 

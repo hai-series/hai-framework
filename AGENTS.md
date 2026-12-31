@@ -48,6 +48,8 @@ hai-framework monorepo：`packages/*` 为框架包，`apps/*` 为应用，`packa
 - 新增或修改日志与错误处理时遵循 [日志与错误诊断](packages/cli/templates/skills/hai-app-create/logging.md)，验证业务返回、日志级别、追踪编号及脱敏。
 - 公开 API、配置、类型、错误码或模板变动，全局核对并同步实现、调用方、测试、README、skills、LLMS.txt 和注释。
 
+- 每次新增版本都按[工作规范](.agents/instructions/workspace.md#文档与-skills)评估 [CHANGELOG.md](CHANGELOG.md) 是否需要更新，包含预发布版本。交付时说明评估结论。
+
 ## 验证与报告
 
 按 [工作规范](.agents/instructions/workspace.md#验证与交付) 分轮验证：AI 先分析差异、调用方与受影响流程，默认只选变更相关 test/E2E 及必要门禁，用户明确要求时才全量。所选范围按 typecheck → lint → build（构建/模板/发布/跨包契约）→ test → 相关 E2E 调度，优先 workspace/文件/用例过滤；收集后集中修复并定向复测，不因局部修复重跑全仓。真实前置失败只阻塞依赖检查，不使用旧产物补成通过。

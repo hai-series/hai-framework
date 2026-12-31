@@ -27,6 +27,15 @@ describe('公开手册的静态阅读契约', () => {
     expect(contentHref('../../tmp/private.md', 'README.md', base)).toBe('#')
   })
 
+  it.each(docLocales)('使用指南 %s 链接到公开的版本记录和迁移说明', async (locale) => {
+    const page = await getDocumentPage({
+      slug: docSlug('README.md'),
+      locale,
+    }, base)
+    const html = page?.sections.map(section => section.html).join('\n') ?? ''
+    expect(html).toContain('href="https://github.com/hai-series/hai-framework/blob/main/CHANGELOG.md"')
+  })
+
   it('导航中的每个公开文档都存在，生成的标题和锚点不依赖服务器', async () => {
     const routes = await routeDocuments()
     expect(routes).toContain('configuration/README.md')

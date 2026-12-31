@@ -42,4 +42,6 @@ The [design guidelines](design/README.en.md) include an AI generation checklist 
 
 ## Versions and examples
 
+Before upgrading, check the [release notes and migration guide](../../CHANGELOG.md) for API changes, configuration updates, and data preparation.
+
 [Check Node.js, pnpm and CLI versions](overview/environment.en.md#development-tools). Then [create an app and sign in](getting-started/README.en.md) or [try the in-memory cache](getting-started/package.en.md) in an existing project.
