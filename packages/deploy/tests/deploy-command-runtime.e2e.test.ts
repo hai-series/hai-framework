@@ -38,7 +38,7 @@ function execute(script: string): string {
 }
 
 /** 复制 core 的真实可移植运行依赖，不使用 Windows 二进制或另写进程控制替身。 */
-function copyDependency(name: string, from: string, copied: Set<string>): void {
+function copyDependency(name: string, from: string, destination: string, copied = new Set<string>()): void {
   if (copied.has(name))
     return
   const require = createRequire(path.join(from, 'package.json'))
@@ -54,22 +54,23 @@ function copyDependency(name: string, from: string, copied: Set<string>): void {
   }
   copied.add(name)
   const manifest: { dependencies?: Record<string, string>, optionalDependencies?: Record<string, string> } = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'))
-  cpSync(directory, path.join(root, 'node_modules', name), {
+  cpSync(directory, path.join(destination, 'node_modules', name), {
     recursive: true,
     dereference: true,
+    // 只跳过包根目录下的开发文件。OpenTelemetry 等依赖从 build/src 加载运行时代码。
     filter: file => ![
       'node_modules',
       'src',
       'tests',
       'tmp',
       '.turbo',
-    ].includes(path.basename(file)),
+    ].includes(path.relative(directory, file)),
   })
   for (const dependency of Object.keys(manifest.dependencies ?? {}))
-    copyDependency(dependency, directory, copied)
+    copyDependency(dependency, directory, destination, copied)
   for (const dependency of Object.keys(manifest.optionalDependencies ?? {})) {
     try {
-      copyDependency(dependency, directory, copied)
+      copyDependency(dependency, directory, destination, copied)
     }
     catch {
       // 真正可选的 logger adapter 未安装时沿用 core 的可选加载契约。
@@ -105,6 +106,20 @@ function application(name: string, projectName = name): string {
   }))
   return app
 }
+
+it.runIf(enabled)('隔离目录中的 core 和追踪依赖可以脱离工作区加载', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'hai-command-import-'))
+  try {
+    copyDependency('@h-ai/core', path.join(repository, 'packages/deploy'), directory)
+    execFileSync(process.execPath, ['--input-type=module', '--eval', 'import "@h-ai/core"'], {
+      cwd: directory,
+      timeout: 15_000,
+    })
+  }
+  finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}, 30_000)
 
 describe.skipIf(!enabled)('linux process groups and real ssh execution', () => {
   beforeAll(async () => {
@@ -145,7 +160,7 @@ describe.skipIf(!enabled)('linux process groups and real ssh execution', () => {
       : ''
     writeFileSync(path.join(root, 'package.json'), '{"type":"module"}')
     writeFileSync(path.join(root, 'runtime-preparation.mjs'), readFileSync(new URL('./fixtures/runtime-preparation.mjs', import.meta.url)))
-    copyDependency('@h-ai/core', path.join(repository, 'packages/deploy'), new Set())
+    copyDependency('@h-ai/core', path.join(repository, 'packages/deploy'), root)
     const source = path.join(repository, 'packages/deploy/src/container/deploy-command.ts').replaceAll('\\', '/')
     const recovery = path.join(repository, 'packages/deploy/src/deploy-recovery.ts').replaceAll('\\', '/')
     const sshSource = path.join(repository, 'packages/deploy/src/container/deploy-ssh.ts').replaceAll('\\', '/')
