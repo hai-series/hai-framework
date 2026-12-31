@@ -10,7 +10,7 @@ import type { DmlWithTxOperations, ReldbCrudFieldDefinition } from '@h-ai/reldb'
 import type { ApiKeySortField, ListApiKeysOptions, StoredApiKey } from './iam-authn-apikey-types.js'
 import { core } from '@h-ai/core'
 import { BaseReldbCrudRepository, reldb } from '@h-ai/reldb'
-import { guardIamMutation } from '../../iam-cache.js'
+import { guardIamMutation, protectIamTransaction } from '../../iam-cache.js'
 import { iamM } from '../../iam-i18n.js'
 import { HaiIamError } from '../../iam-types.js'
 
@@ -191,6 +191,36 @@ export async function createDbApiKeyRepository(): Promise<ApiKeyRepository> {
   apiKeyRepoInstance = repo
   apiKeyRepoSqlOps = reldb.sql
   return repo
+}
+
+/**
+ * 在持有账号行锁的删除事务内清理程序凭据。停用 API Key 后仍可清理旧表，不为此创建表。
+ * @internal
+ * @param tx - 已锁定账号的删除事务。
+ * @param userId - 被删除的账号 ID。
+ * @returns 没有凭据表或删除成功时返回成功，其余错误交给账号事务回滚。
+ * @example 模块内部上下文
+ * ```ts
+ * async function cleanup(tx: DmlWithTxOperations, userId: string) {
+ *   return removeUserApiKeys(tx, userId)
+ * }
+ * ```
+ */
+export async function removeUserApiKeys(tx: DmlWithTxOperations, userId: string): Promise<HaiResult<void>> {
+  if (!apiKeyRepoInstance || apiKeyRepoSqlOps !== reldb.sql) {
+    const columns = await reldb.schemaColumns(TABLE_NAME, tx)
+    if (!columns.success)
+      return columns
+    if (!columns.data.length)
+      return core.ok(undefined)
+  }
+  const protectedTx = await protectIamTransaction(tx)
+  if (!protectedTx.success)
+    return protectedTx
+  const removed = await tx.execute(`DELETE FROM ${TABLE_NAME} WHERE user_id = ?`, [userId])
+  return removed.success
+    ? core.ok(undefined)
+    : removed
 }
 
 // ─── 存储实现 ───

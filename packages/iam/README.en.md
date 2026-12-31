@@ -26,6 +26,16 @@ Initialize the authorization cache revision in shared Redis before the first pro
 
 ## Features
 
+`iam.user.updateCurrentUser` · Profile updates by users and administrators merge `metadata` by key. Send `{ metadata: { theme: 'dark' } }` to keep other preferences or `{ metadata: { theme: null } }` to remove the theme. Profile updates reject `avatar` and `avatarUrl`. Use the dedicated upload endpoint for avatars.
+
+On the server, use `iam.user.replaceAvatar` to change an avatar or `iam.user.deleteUser` to delete an account and retrieve its last avatar URL. After a successful commit, the app can remove the previous file from its own storage.
+
+Password sign-in and reset try the original username first, then a unique email address or phone number. Whitespace and hyphens in phone numbers are optional.
+
+OTP registration generates a separate username. `iam.user.inviteUser` validates the email or phone number selected by `passwordReset.mode` before creating an account.
+
+`iam.user.deleteUser` removes the account, its role assignments and all its API keys in one transaction. If any step fails, the transaction rolls back.
+
 Initialize an empty database with `iam.user.bootstrapAdministrator`. Use `iam.user.runAdminMutation` to check the grant, generation and optional lease before a protected transaction commits. Inactivity uses UTC database time.
 
 For Core configuration updates, pass the validated settings to `iam.init` and preserve the `externalProviders` object reference.

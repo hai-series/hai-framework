@@ -53,15 +53,21 @@ function tests() {
       const user = await iam.user.createUser({ username: `audited-${crypto.randomUUID()}`, password: TEST_PASSWORD })
       if (!user.success)
         throw new Error(user.error.message)
+      const avatarUrl = `/assets/avatars/${user.data.user.id}/private-image.png`
+      expect((await iam.user.replaceAvatar(user.data.user.id, avatarUrl)).success).toBe(true)
       expect((await iam.user.updateUser(user.data.user.id, {
         accountStatus: 'dormant',
         metadata: { email: 'private@example.com' },
       })).success).toBe(true)
       expect((await iam.user.changePassword(user.data.user.id, 'wrong-password', 'NewSelected123!')).success).toBe(false)
+      expect(await iam.user.deleteUser(user.data.user.id)).toMatchObject({
+        success: true,
+        data: { previousAvatarUrl: avatarUrl },
+      })
       const logs = await audit.list({ requestId, resource: 'iam.users' })
       expect(logs).toMatchObject({
         success: true,
-        data: { total: 3 },
+        data: { total: 5 },
       })
       if (logs.success) {
         expect(logs.data.items).toEqual(expect.arrayContaining([
@@ -75,8 +81,20 @@ function tests() {
               roles: ['system-manager'],
             },
           }),
-          expect.objectContaining({ action: 'user.update', outcome: 'success', category: 'system' }),
+          expect.objectContaining({
+            action: 'user.update',
+            outcome: 'success',
+            resourceId: user.data.user.id,
+            details: expect.stringContaining('avatarUrl'),
+          }),
+          expect.objectContaining({
+            action: 'user.update',
+            outcome: 'success',
+            category: 'system',
+            details: expect.stringContaining('accountStatus'),
+          }),
           expect.objectContaining({ action: 'password.change', outcome: 'denied' }),
+          expect.objectContaining({ action: 'user.delete', resourceId: user.data.user.id, outcome: 'success' }),
         ]))
         const serialized = JSON.stringify(logs.data.items)
         for (const secret of [
@@ -84,6 +102,7 @@ function tests() {
           'wrong-password',
           'NewSelected123!',
           'private@example.com',
+          avatarUrl,
         ])
           expect(serialized).not.toContain(secret)
       }

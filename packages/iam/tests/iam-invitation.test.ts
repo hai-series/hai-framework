@@ -7,6 +7,42 @@ import { createDbUserRepository } from '../src/user/iam-user-repository-user.js'
 import { defineIamSuite, initIam, postgresRedisEnv, sqliteMemoryEnv, TEST_PASSWORD } from './helpers/iam-test-suite.js'
 
 function tests() {
+  it.each([
+    [
+      'phone',
+      ' - -- ',
+      '+86 139-0013-9042',
+      '+8613900139042',
+    ],
+    [
+      'email',
+      '   ',
+      ' Invitee@Example.org ',
+      'invitee@example.org',
+    ],
+  ] as const)('邀请目标 %s 规范化后为空时不创建账号，修正后可直接重试', async (mode, empty, valid, expected) => {
+    const deliveries: Array<string | undefined> = []
+    const iam = await initIam({
+      initialCredentials: { enabled: true },
+      passwordReset: { mode },
+      onPasswordResetRequest: async (user) => { deliveries.push(user[mode]) },
+    })
+    const username = `invite-retry-${mode}`
+    for (const value of [undefined, empty, 'invalid']) {
+      expect(await iam.user.inviteUser({ username, [mode]: value })).toMatchObject({
+        success: false,
+        error: { code: HaiIamError.INVALID_ARGUMENT.code },
+      })
+    }
+    expect(deliveries).toEqual([])
+    expect(await iam.user.listUsers({ search: username })).toMatchObject({
+      success: true,
+      data: { total: 0 },
+    })
+    expect((await iam.user.inviteUser({ username, [mode]: valid })).success).toBe(true)
+    expect(deliveries).toEqual([expected])
+  })
+
   it('角色写失败不创建账户或发送邀请，发送时可读取已提交的角色', async () => {
     const deliveredFor: string[] = []
     const iam = await initIam({

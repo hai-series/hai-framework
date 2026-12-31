@@ -12,9 +12,10 @@
  */
 
 import type { IamFunctions } from '../src/iam-types.js'
-import { describe, expect, it, vi } from 'vitest'
+import { reldb } from '@h-ai/reldb'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HaiIamError, iam } from '../src/index.js'
-import { defineIamEnvSuite, defineIamSuite, sqliteMemoryEnv, TEST_PASSWORD } from './helpers/iam-test-suite.js'
+import { defineIamEnvSuite, defineIamSuite, postgresRedisEnv, sqliteMemoryEnv, TEST_PASSWORD } from './helpers/iam-test-suite.js'
 
 // =============================================================================
 // 未启用 apikey 时的行为
@@ -22,8 +23,11 @@ import { defineIamEnvSuite, defineIamSuite, sqliteMemoryEnv, TEST_PASSWORD } fro
 
 describe('iam.apiKey（未启用）', () => {
   defineIamEnvSuite('sqlite+memory', sqliteMemoryEnv(), () => {
-    it('默认配置下 apikey 未启用，iam.apiKey 调用应返回 NOT_INITIALIZED', async () => {
+    afterEach(async () => {
       await iam.close()
+    })
+
+    it('默认配置下 apikey 未启用，iam.apiKey 调用应返回 NOT_INITIALIZED', async () => {
       // 默认 login.apikey = false
       const initResult = await iam.init({})
       expect(initResult.success).toBe(true)
@@ -33,19 +37,38 @@ describe('iam.apiKey（未启用）', () => {
       if (!result.success) {
         expect(result.error.code).toBe(HaiIamError.NOT_INITIALIZED.code)
       }
-      await iam.close()
     })
 
     it('未启用 apikey 时 loginWithApiKey 应返回 LOGIN_DISABLED', async () => {
-      await iam.close()
-      await iam.init({})
+      expect((await iam.init({})).success).toBe(true)
 
       const result = await iam.auth.loginWithApiKey({ key: 'hai_fakekey123' })
       expect(result.success).toBe(false)
       if (!result.success) {
         expect(result.error.code).toBe(HaiIamError.LOGIN_DISABLED.code)
       }
+    })
+
+    it('未启用时删账号不建表，停用后仍清理已签发的 API Key', async () => {
+      expect((await iam.init({})).success).toBe(true)
+      const plain = await iam.user.register({ username: 'plain-delete', password: TEST_PASSWORD })
+      if (!plain.success)
+        throw new Error(plain.error.message)
+      expect((await iam.user.deleteUser(plain.data.user.id)).success).toBe(true)
+      expect(await reldb.schemaColumns('hai_iam_api_keys')).toEqual({ success: true, data: [] })
       await iam.close()
+      expect((await iam.init({
+        login: { apikey: true },
+      })).success).toBe(true)
+      const owner = await iam.user.register({ username: 'disabled-keys', password: TEST_PASSWORD })
+      if (!owner.success)
+        throw new Error(owner.error.message)
+      const id = owner.data.user.id
+      expect((await iam.apiKey.createApiKey(id, { name: 'existing' })).success).toBe(true)
+      await iam.close()
+      expect((await iam.init({})).success).toBe(true)
+      expect((await iam.user.deleteUser(id)).success).toBe(true)
+      expect(await reldb.sql.get('SELECT id FROM hai_iam_api_keys WHERE user_id = ?', [id])).toMatchObject({ success: true, data: null })
     })
   })
 })
@@ -222,6 +245,65 @@ describe('iam.apiKey（启用）', () => {
           expect(result.data).toBeNull()
         }
       })
+    })
+
+    it('删除本账号全部 API Key，保留其他用户的 Key', async () => {
+      const iam = getIam()
+      const owner = await registerUser('owner-delete')
+      const other = await registerUser('other-delete')
+      const first = await iam.apiKey.createApiKey(owner.id, { name: 'first' })
+      const second = await iam.apiKey.createApiKey(owner.id, { name: 'second' })
+      const retained = await iam.apiKey.createApiKey(other.id, { name: 'retained' })
+      if (!first.success || !second.success || !retained.success)
+        throw new Error('Expected issued API keys')
+      expect((await iam.apiKey.verifyApiKey(first.data.rawKey)).success).toBe(true)
+      expect((await iam.user.deleteUser(owner.id)).success).toBe(true)
+      expect(await iam.apiKey.listApiKeys(owner.id)).toMatchObject({
+        success: true,
+        data: { total: 0 },
+      })
+      expect(await iam.apiKey.getApiKey(first.data.apiKey.id)).toMatchObject({ success: true, data: null })
+      expect((await iam.apiKey.verifyApiKey(first.data.rawKey)).success).toBe(false)
+      expect((await iam.apiKey.verifyApiKey(retained.data.rawKey)).success).toBe(true)
+    })
+
+    it('清理 API Key 失败时回滚账号、头像和角色', async () => {
+      const iam = getIam()
+      const owner = await registerUser('rollback-keys')
+      const admin = await iam.authz.getRoleByCode('admin')
+      if (!admin.success || !admin.data)
+        throw new Error('Expected administrator role')
+      const id = owner.id
+      expect((await iam.user.replaceAvatar(id, '/original.png')).success).toBe(true)
+      expect((await iam.user.updateUserWithRoles(id, {
+        roleIds: [admin.data.id],
+      })).success).toBe(true)
+      const key = await iam.apiKey.createApiKey(id, { name: 'rollback' })
+      if (!key.success)
+        throw new Error(key.error.message)
+      expect((await reldb.ddl.raw(`CREATE TRIGGER prevent_key_delete BEFORE DELETE ON hai_iam_api_keys
+        BEGIN SELECT RAISE(ABORT, 'Injected key cleanup failure'); END`)).success).toBe(true)
+      try {
+        expect(await iam.user.deleteUser(id)).toMatchObject({
+          success: false,
+          error: { code: HaiIamError.REPOSITORY_ERROR.code },
+        })
+        expect(await iam.user.getUser(id, {
+          include: ['roles'],
+        })).toMatchObject({
+          success: true,
+          data: {
+            avatarUrl: '/original.png',
+            roles: [
+              { id: admin.data.id },
+            ],
+          },
+        })
+        expect((await iam.apiKey.verifyApiKey(key.data.rawKey)).success).toBe(true)
+      }
+      finally {
+        expect((await reldb.ddl.raw('DROP TRIGGER prevent_key_delete')).success).toBe(true)
+      }
     })
 
     describe('revokeApiKey', () => {
@@ -538,4 +620,28 @@ describe('iam.apiKey（启用）', () => {
     },
     apikey: { maxKeysPerUser: 2, defaultExpirationDays: 0, prefix: 'hai_' },
   }))
+
+  defineIamSuite('PostgreSQL 并发删除', postgresRedisEnv, (getIam) => {
+    it('并发签发 API Key 和删除账号不会留下孤立记录', async () => {
+      const iam = getIam()
+      const owner = await iam.user.register({ username: 'parallel-delete', password: TEST_PASSWORD })
+      if (!owner.success)
+        throw new Error(owner.error.message)
+      const id = owner.data.user.id
+      expect((await iam.apiKey.createApiKey(id, { name: 'first' })).success).toBe(true)
+      const [issued, removed] = await Promise.all([
+        iam.apiKey.createApiKey(id, { name: 'second' }),
+        iam.user.deleteUser(id),
+      ])
+      expect(removed.success).toBe(true)
+      if (!issued.success)
+        expect(issued.error.code).toBe(HaiIamError.USER_NOT_FOUND.code)
+      expect(await iam.apiKey.listApiKeys(id)).toMatchObject({
+        success: true,
+        data: { total: 0 },
+      })
+    })
+  }, {
+    login: { apikey: true },
+  })
 })

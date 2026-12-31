@@ -244,6 +244,8 @@ async function signInWithEmailCode(email: string, code: string, context: AuthReq
 
 验证码只对应签发时确认的账号或未注册联系方式。同一联系方式更换绑定后，旧码不能登录新主体。成功消费后验证码失效，发送冷却仍计时。允许公开注册时（`register.enabled`），账号和默认角色一起提交。 [验证码数据](../data/iam.md#cache-iam-otp)
 
+首次用验证码注册时，IAM 会生成独立用户名。按 `user.id` 关联账号，从 `email` 或 `phone` 读取联系方式。解绑后，其他账号可以使用该联系方式重新申请验证码。
+
 #### 场景：在自定义表单接入 ALTCHA
 
 启用 `captcha.enabled`。服务端为 `login` 创建挑战，页面用 Altcha 求解器计算 `solution`，当前请求的登录凭据带上 JSON 字符串 `{ id, solution }`。内置认证表单负责此过程。挑战失效或登录失败需重新申请。
@@ -392,6 +394,14 @@ async function setMaintenance(paused: boolean) {
 
 ### 管理账号、资料和密码 · `iam.user`
 
+IAM 将邮箱去除首尾空白并转为小写，将手机号去除空白和连字符，保存并返回规范化值。省略字段保留原值，空字符串解除绑定。实际换绑后需要重新登录。
+
+密码登录、续期和重置先精确查找用户名，再按规范化联系方式查询。找回密码始终返回统一结果，仅为匹配到的可用账号发送通知。
+
+`iam.user.deleteUser` 在同一事务中删除账号、角色关联及该账号的全部 API Key。任一步失败都会回滚。
+
+本人上传头像时传 `options: { accessToken }`。管理端须先核验操作权限。仅在 `success` 为真时清理 `previousAvatarUrl`，并检查存储来源、账号目录和文件类型。
+
 本人操作绑定已认证的访问令牌，管理端操作使用授权后的目标用户 ID。提交多项资料和目标角色时用组合接口完成一次事务。
 
 用户、权限和 API Key 列表的 `search` 都按字面查找子串。例如 `50%_off!` 中的 `%`、`_` 和 `!` 都匹配字符本身。大小写规则取决于数据库和列的排序规则。
@@ -408,9 +418,10 @@ async function setMaintenance(paused: boolean) {
 | `iam.user.listUsers(options?)` | 筛选并分页查询用户 | `options?: ListUsersOptions` · 选择账号范围并设置排序、分页和关联资料 · [对象参数](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ authSource: 'ldap', include: ['authSource', 'roles'] })` |
 | `iam.user.getCurrentUser(accessToken)` | 按当前令牌读取本人资料 | `accessToken: string` 当前会话的访问令牌 | `User` | `await iam.user.getCurrentUser(accessToken)` |
 | `iam.user.updateCurrentUser(accessToken, data)` | 按当前令牌更新本人资料 | `accessToken: string` 当前会话的访问令牌 · `data: UpdateCurrentUserInput` · [对象参数](#users-arguments) | `User` | `await iam.user.updateCurrentUser(accessToken, { displayName: 'Alice' })` |
-| `iam.user.updateUser(userId, data)` | 按 ID 修改用户资料 | `userId: string` 目标用户 ID · `data: Partial<User>` 由管理员传入要修改的字段，参见本节可写字段说明 | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
+| `iam.user.updateUser(userId, data)` | 按 ID 修改用户资料 | `userId: string` 目标用户 ID · `data: Partial<Omit<User, 'avatarUrl'>>` 由管理员传入要修改的字段，参见本节可写字段说明 | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
+| `iam.user.replaceAvatar(userId, avatarUrl, options?)` | 在账号行锁内更换头像 | `userId: string` 目标账号 · `avatarUrl: string` 非空新地址 · `options?: { accessToken: string }` 本人会话 | `{ previousAvatarUrl?: string }` 首次设置或地址未变时无旧地址 | `await iam.user.replaceAvatar(userId, avatarUrl, { accessToken })` |
 | `iam.user.updateUserWithRoles(userId, input)` | 一次事务保存资料、角色及可选的 `resetPassword`，任一校验失败都不更新 | `userId: string` · `input: UpdateUserWithRolesInput` | `User` 或回滚后的错误 | `await iam.user.updateUserWithRoles(userId, { profile: { displayName: 'Alice' }, roleIds: [reviewerRoleId] })` |
-| `iam.user.deleteUser(userId)` | 删除指定用户 | `userId: string` 目标用户 ID | `void` | `await iam.user.deleteUser(userId)` |
+| `iam.user.deleteUser(userId)` | 删除用户并取得最后绑定的头像 | `userId: string` 已获授权的目标账号 | `{ previousAvatarUrl?: string }` 未绑定时无旧地址 | `await iam.user.deleteUser(userId)` |
 | `iam.user.adminResetPassword(userId, newPassword)` | 由管理端重设用户密码 | `userId: string` 目标用户 ID · `newPassword: string` 要按当前策略设置的新密码 | `void` | `await iam.user.adminResetPassword(userId, newPassword)` |
 | `iam.user.renewPassword(input)` | 用原凭据完成到期或首次改密 | `input` 必填，含 `identifier`、当前 `password`、`newPassword` 和可选 `captcha` | `void` | `await iam.user.renewPassword({ identifier, password, newPassword })` |
 | `iam.user.changePassword(userId, oldPassword, newPassword)` | 验证旧密码后修改密码 | `userId: string` 目标用户 ID · `oldPassword: string` 当前密码 · `newPassword: string` 要按当前策略设置的新密码 | `void` | `await iam.user.changePassword(userId, oldPassword, newPassword)` |
@@ -428,7 +439,7 @@ async function setMaintenance(paused: boolean) {
 | --- | --- |
 | `RegisterOptions` | `username` 与 `password` 必填；可提供 `email`、`phone`、`displayName`、`metadata` 和公开注册挑战 `captcha`。`accountType` 默认 `permanent`，`temporary` 要求未来的 `accountExpiresAt: Date`。`accountStatus` 为 `active`、`dormant` 或 `closed`，公开注册由 `register.defaultAccountStatus` 决定。 |
 | `management.roleIds / UpdateUserWithRolesInput` | 管理端创建/邀请传完整角色 ID 集合。省略使用默认角色，`[]` 表示无角色。更新接口的 `profile` 是局部资料，`roleIds` 省略保留原分配，`[]` 清空。角色错误回滚整笔资料、状态与角色写入。 |
-| `UpdateCurrentUserInput` | 可修改 `username`、`email`、`phone`、`displayName`、`avatarUrl`、`metadata`。省略字段保留原值。更换或清空邮箱或手机会清除相应验证，并使旧会话与重置凭据失效。仅修改显示名等普通资料可继续使用当前会话。 |
+| `UpdateCurrentUserInput` | 允许更新 `username`、`email`、`phone`、`displayName` 和 `metadata`。本人和管理员通过 `metadata` 按键合并扩展属性。传入 `{ metadata: { theme: 'dark' } }` 保留语言等其他设置。传入 `{ metadata: { theme: null } }` 删除主题。普通资料更新拒绝 `avatar` 和 `avatarUrl`，更换头像请使用专用上传接口。 |
 | `ListUsersOptions / include` | `page` 从 1 开始，`pageSize` 默认 20、上限 200。`search` 匹配用户名、邮箱、手机或显示名，`roleCode` 在分页前精确匹配。`accountStatus` 可按状态筛选。`sortBy` 可用 `username`、`email`、`displayName`、`accountStatus`、`createdAt`，`sortDirection` 为 `asc` 或 `desc`，默认按创建时间降序。`include: ['roles']` 加载角色。批量读取最多 1000 个 ID，去重并保留输入顺序，省略未找到项。 |
 | `ListUsersOptions.authSource` | 分页前按 `local`、`ldap` 或 `oauth2` 筛选。传 `include: ['authSource']` 返回去重后的 `authSources`。无绑定时为 `['local']`。[响应示例](../data/iam.md#response-user-list) |
 | `User / RegisterResult` | `User` 含公开资料、账号状态、期限、联系方式验证状态和时间戳。`RegisterResult` 另有可选 `agreements`。管理查询还要遵循应用字段权限。 |
@@ -436,6 +447,8 @@ async function setMaintenance(paused: boolean) {
 #### 场景：邀请审核员并核对角色
 
 管理员已获准分配审核角色。启用 `initialCredentials.enabled`、`passwordReset.enabled` 和对应通知渠道。传入已核验的角色 ID，账号与角色提交后才发送单次邀请。通知结果未知时保留账号及角色，核对渠道记录再发起恢复。
+
+示例使用 `passwordReset.mode: email`。短信邀请设为 `phone`，并传入手机号。IAM 在创建账号前检查指定渠道的地址。邮箱去掉首尾空白后须符合邮箱格式，手机号去除空白和连字符后须为至少 8 位数字，可带前导 `+`。缺失或无效时返回 `INVALID_ARGUMENT`，修正后可以用原用户名重试。
 
 ```ts
 async function inviteReviewer(username: string, email: string, reviewerRoleId: string) {

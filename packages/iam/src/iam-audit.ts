@@ -154,6 +154,14 @@ export function observeUsers(operations: UserOperations): UserOperations {
           : {}),
       },
     }),
+    replaceAvatar: (id, avatarUrl, options) => observe(() => operations.replaceAvatar(id, avatarUrl, options), {
+      action: options ? 'user.profile' : 'user.update',
+      resource: 'iam.users',
+      resourceId: id,
+      details: {
+        fields: ['avatarUrl'],
+      },
+    }),
     updateUserWithRoles: (id, input) => observe(() => operations.updateUserWithRoles(id, input), {
       action: 'user.update',
       resource: 'iam.users',

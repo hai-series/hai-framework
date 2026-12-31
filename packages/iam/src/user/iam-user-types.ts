@@ -121,7 +121,7 @@ export interface UpdateUserWithRolesInput {
   /** 管理员重置的新密码。省略时保留现有密码，提供时与资料及角色一起提交。 */
   resetPassword?: string
   /** 局部资料更新，省略字段保留旧值。长期账号可传 null 显式清除到期时间。 */
-  profile?: Partial<User>
+  profile?: Partial<Omit<User, 'avatarUrl'>>
   /** 最终角色 ID 集合，省略时保留原分配，空数组清除分配。 */
   roleIds?: string[]
 }
@@ -242,7 +242,7 @@ export interface RegisterResult {
  * @example
  * ```ts
  * import type { UpdateCurrentUserInput } from '@h-ai/iam'
- * const value: UpdateCurrentUserInput = { displayName: 'Alice', avatarUrl: 'https://app.example.com/avatar/alice.png' }
+ * const value: UpdateCurrentUserInput = { displayName: 'Alice', metadata: { theme: 'dark' } }
  * ```
  */
 export interface UpdateCurrentUserInput {
@@ -252,11 +252,9 @@ export interface UpdateCurrentUserInput {
   email?: string
   /** 显示名称 */
   displayName?: string
-  /** 头像 URL */
-  avatarUrl?: string
   /** 手机号 */
   phone?: string
-  /** 扩展属性 */
+  /** 按 JSON Merge Patch 合并扩展属性，省略的键保留，值为 null 的键删除。 */
   metadata?: Record<string, unknown>
 }
 
@@ -327,8 +325,8 @@ export interface UserOperations {
   /**
    * 更新当前登录用户信息（通过 accessToken 识别用户）
    *
-   * 仅允许修改白名单字段（username、email、displayName、avatarUrl、phone、metadata），
-   * 禁止修改安全字段（accountStatus、emailVerified 等）。修改 username/email 时自动校验唯一性。
+   * 仅允许修改白名单字段（username、email、displayName、phone、metadata），
+   * 禁止修改安全字段（accountStatus、emailVerified 等）。修改用户名、邮箱或手机号时自动校验唯一性。
    *
    * @param accessToken - 访问令牌
    * @param data - 要更新的字段（仅白名单字段）
@@ -368,13 +366,32 @@ export interface UserOperations {
   /**
    * 更新用户信息
    *
-   * 空更新（无有效字段）时直接返回当前用户信息。
+   * 空更新时直接返回当前用户信息。metadata 按键合并，null 删除键。头像通过 replaceAvatar 更新。
    *
    * @param userId - 用户 ID
    * @param data - 要更新的字段（displayName、email 等）
    * @returns 成功返回更新后的用户信息；用户不存在返回 USER_NOT_FOUND
    */
-  updateUser: (userId: string, data: Partial<User>) => Promise<HaiResult<User>>
+  updateUser: (userId: string, data: Partial<Omit<User, 'avatarUrl'>>) => Promise<HaiResult<User>>
+
+  /**
+   * 在账号事务内换头像，提交成功后返回本次实际替换的旧地址。
+   * 调用方负责鉴权，为每次上传分配独立地址，并只清理本账号托管的旧文件。
+   * @param userId - 已获授权的目标账号 ID。
+   * @param avatarUrl - 新头像地址。
+   * @param options - 本人上传时传入会话信息。管理操作由调用方鉴权。
+   * @param options.accessToken - 本人的访问令牌，校验会话、目标账号及行锁内的凭据版本。
+   * @returns 首次设置或地址未变时没有可清理的旧地址。
+   * @example
+   * ```ts
+   * import { iam } from '@h-ai/iam'
+   * const result = await iam.user.replaceAvatar('user-1', '/assets/avatars/user-1/new.png')
+   * if (result.success) {
+   *   const previous = result.data.previousAvatarUrl
+   * }
+   * ```
+   */
+  replaceAvatar: (userId: string, avatarUrl: string, options?: { accessToken: string }) => Promise<HaiResult<{ previousAvatarUrl?: string }>>
 
   /**
    * 在同一数据库事务中保存账号资料、生命周期和角色。
@@ -399,12 +416,20 @@ export interface UserOperations {
   /**
    * 删除用户
    *
-   * 同时清理用户的角色关联数据。
+   * 在同一事务中删除账号、角色关联和该账号的全部 API Key。提交后清理会话。
    *
    * @param userId - 用户 ID
-   * @returns 成功返回 ok；用户不存在返回 USER_NOT_FOUND
+   * @returns 成功时返回原头像地址，未设置头像时地址为空。
+   * @example
+   * ```ts
+   * import { iam } from '@h-ai/iam'
+   * const removed = await iam.user.deleteUser('user-1')
+   * if (removed.success) {
+   *   const previous = removed.data.previousAvatarUrl
+   * }
+   * ```
    */
-  deleteUser: (userId: string) => Promise<HaiResult<void>>
+  deleteUser: (userId: string) => Promise<HaiResult<{ previousAvatarUrl?: string }>>
 
   /**
    * 管理员重置用户密码

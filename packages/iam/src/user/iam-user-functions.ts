@@ -5,8 +5,7 @@
  * @module iam-user-functions
  */
 
-import type { HaiError, HaiResult, PaginatedResult } from '@h-ai/core'
-import type { DmlWithTxOperations } from '@h-ai/reldb'
+import type { HaiResult, PaginatedResult } from '@h-ai/core'
 import type { PasswordStrategyResult } from '../authn/password/iam-authn-password-strategy.js'
 import type { AuthzOperations } from '../authz/iam-authz-types.js'
 import type { IamConfig, PasswordResetConfig, RegisterConfig, SecurityConfig } from '../iam-config.js'
@@ -19,6 +18,7 @@ import type {
   RegisterResult,
   StoredUser,
   UpdateCurrentUserInput,
+  UpdateUserWithRolesInput,
   User,
   UserOperations,
   UserSortField,
@@ -26,6 +26,8 @@ import type {
 import { core } from '@h-ai/core'
 import { crypto, HaiCryptoError } from '@h-ai/crypto'
 import { HaiReldbError, reldb } from '@h-ai/reldb'
+import { z } from 'zod'
+import { removeUserApiKeys } from '../authn/apikey/iam-authn-apikey-repository.js'
 import { verifyIamCaptcha } from '../authn/iam-authn-captcha.js'
 
 import { EXTERNAL_IDENTITY_TABLE } from '../authn/iam-authn-external-repository.js'
@@ -37,7 +39,7 @@ import { HaiIamError } from '../iam-types.js'
 import { generateToken } from '../session/iam-session-utils.js'
 import { bootstrapComplete, recordBootstrap, reserveBootstrap, runAdminMutation } from './iam-user-administration.js'
 import { createDbUserRepository, lockIamUser, updateIamUserProfile } from './iam-user-repository-user.js'
-import { isUserActive, toUser, validateAccountPolicy } from './iam-user-utils.js'
+import { isUserActive, normalizeIamContact, PHONE_IDENTIFIER_REGEX, toUser, validateAccountPolicy } from './iam-user-utils.js'
 
 const logger = core.logger.child({ module: 'iam', scope: 'user' })
 
@@ -148,64 +150,31 @@ function mapRepositoryError(messageKey: Parameters<typeof iamM>[0], message: str
 }
 
 /**
- * 将底层更新错误转换为领域层 IAM 错误。
- *
- * @param error 底层结构化错误
- * @returns 领域层错误结果
+ * 仅在唯一约束冲突且事务回滚后定位字段。正常写入不查重，也不解析驱动的错误文本。
+ * 冲突行可能已被并发删除，查不到时保留通用的用户冲突提示。
  */
-function mapUpdateErrorAsDomainError(error: HaiError): HaiResult<never> {
-  if (error.code === HaiReldbError.DUPLICATE_ENTRY.code) {
-    return core.err(
-      HaiIamError.USER_ALREADY_EXISTS,
-      iamM('iam_userAlreadyExist'),
-    )
-  }
-
-  return mapRepositoryError('iam_updateUserFailed', error.message)
-}
-
-/**
- * 更新用户前校验用户名和邮箱唯一性。
- *
- * @param userRepository - 用户仓库
- * @param current - 在同一事务中加锁的用户
- * @param data - 待更新用户字段
- * @param tx - 组合更新时与资料、角色使用同一个事务快照
- * @returns 唯一性校验结果
- */
-async function validateUniqueFieldsForUpdate(
-  userRepository: UserRepository,
-  current: StoredUser,
-  data: Partial<User>,
-  tx: DmlWithTxOperations,
-): Promise<HaiResult<void>> {
-  if (data.username && data.username !== current.username) {
-    const usernameExistsResult = await userRepository.existsByUsername(data.username, tx)
-    if (!usernameExistsResult.success) {
-      return mapRepositoryError('iam_queryUserFailed', usernameExistsResult.error.message) as HaiResult<void>
-    }
-    if (usernameExistsResult.data) {
-      return core.err(
-        HaiIamError.USER_ALREADY_EXISTS,
-        iamM('iam_usernameAlreadyExist'),
-      )
+async function accountConflict(repository: UserRepository, data: Partial<User>, userId?: string): Promise<HaiResult<never>> {
+  const messages = {
+    username: 'iam_usernameAlreadyExist',
+    email: 'iam_emailAlreadyUsed',
+    phone: 'iam_phoneAlreadyUsed',
+  } as const
+  for (const field of ['username', 'email', 'phone'] as const) {
+    const value = data[field]
+    if (!value)
+      continue
+    const owner = field === 'username'
+      ? await repository.findByUsername(value)
+      : await repository.findByContact(field, value)
+    if (owner.success && owner.data && owner.data.id !== userId) {
+      return core.err({
+        ...HaiIamError.USER_ALREADY_EXISTS,
+        message: iamM(messages[field]),
+        publicExt: { field },
+      })
     }
   }
-
-  if (data.email && data.email !== current.email) {
-    const emailExistsResult = await userRepository.existsByEmail(data.email, tx)
-    if (!emailExistsResult.success) {
-      return mapRepositoryError('iam_queryUserFailed', emailExistsResult.error.message) as HaiResult<void>
-    }
-    if (emailExistsResult.data) {
-      return core.err(
-        HaiIamError.USER_ALREADY_EXISTS,
-        iamM('iam_emailAlreadyUsed'),
-      )
-    }
-  }
-
-  return core.ok(undefined)
+  return core.err(HaiIamError.USER_ALREADY_EXISTS, iamM('iam_userAlreadyExist'))
 }
 
 function checkAccountUpdate(current: StoredUser, data: Partial<User>) {
@@ -280,47 +249,13 @@ function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'registe
   const { userRepository, authzFunctions, config, registerConfig, agreementConfig } = ctx
   const { validatePassword, hashPassword } = ctx
 
-  /**
-   * 校验注册前置条件
-   */
-  async function validateRegisterPreconditions(options: RegisterOptions): Promise<HaiResult<void>> {
+  async function createUser(options: RegisterOptions, managed: boolean, roleIds?: string[], bootstrap = false): Promise<HaiResult<RegisterResult>> {
     const accountPolicy = validateAccountPolicy(options)
     if (!accountPolicy.success)
       return accountPolicy
-    const validateResult = validatePassword(options.password)
-    if (!validateResult.success)
-      return validateResult
-
-    const existsResult = await userRepository.existsByUsername(options.username)
-    if (!existsResult.success)
-      return existsResult
-    if (existsResult.success && existsResult.data) {
-      return core.err(
-        HaiIamError.USER_ALREADY_EXISTS,
-        iamM('iam_usernameAlreadyExist'),
-      )
-    }
-
-    if (options.email) {
-      const emailExistsResult = await userRepository.existsByEmail(options.email)
-      if (!emailExistsResult.success)
-        return emailExistsResult
-      if (emailExistsResult.success && emailExistsResult.data) {
-        return core.err(
-          HaiIamError.USER_ALREADY_EXISTS,
-          iamM('iam_emailAlreadyUsed'),
-        )
-      }
-    }
-
-    return core.ok(undefined)
-  }
-
-  async function createUser(options: RegisterOptions, managed: boolean, roleIds?: string[], bootstrap = false): Promise<HaiResult<RegisterResult>> {
-    // 校验前置条件
-    const preResult = await validateRegisterPreconditions(options)
-    if (!preResult.success)
-      return preResult as HaiResult<RegisterResult>
+    const strength = validatePassword(options.password)
+    if (!strength.success)
+      return strength
 
     // 哈希密码
     const hashResult = await hashPassword(options.password)
@@ -345,8 +280,8 @@ function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'registe
       }
       const created = await userRepository.create({
         username: options.username,
-        email: options.email,
-        phone: options.phone,
+        email: normalizeIamContact('email', options.email) || undefined,
+        phone: normalizeIamContact('phone', options.phone) || undefined,
         displayName: options.displayName,
         accountType: options.accountType ?? 'permanent',
         accountStatus: options.accountStatus ?? 'active',
@@ -358,8 +293,11 @@ function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'registe
         passwordUpdatedAt: new Date(),
         metadata: options.metadata,
       }, tx)
-      if (!created.success)
-        return mapUpdateErrorAsDomainError(created.error)
+      if (!created.success) {
+        return created.error.code === HaiReldbError.DUPLICATE_ENTRY.code
+          ? created
+          : mapRepositoryError('iam_createUserFailed', created.error.message)
+      }
 
       const user = await userRepository.findByUsername(options.username, tx)
       if (!user.success)
@@ -386,6 +324,8 @@ function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'registe
       return core.ok(user.data)
     })
     if (!committed.success) {
+      if (committed.error.code === HaiReldbError.DUPLICATE_ENTRY.code)
+        return accountConflict(userRepository, options)
       return committed.error.code === HaiReldbError.TRANSACTION_FAILED.code
         ? mapRepositoryError('iam_createUserFailed', committed.error.message)
         : committed
@@ -620,16 +560,18 @@ function buildUserQueryOps(ctx: UserFnContext): Pick<UserOperations, 'getCurrent
 /**
  * 构建用户变更操作（更新、删除）
  */
-function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateCurrentUser' | 'updateUser' | 'updateUserWithRoles' | 'deleteUser'> {
+function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateCurrentUser' | 'updateUser' | 'replaceAvatar' | 'updateUserWithRoles' | 'deleteUser'> {
   const { userRepository, sessionFunctions, authzFunctions, revokeCredentialSessions } = ctx
 
-  async function updateAccount(
+  async function commitAccount(
     userId: string,
     profile: Partial<User>,
-    roleIds?: string[],
-    expectedCredentialVersion?: string,
-    resetPassword?: string,
-  ): Promise<HaiResult<User>> {
+    { roleIds, resetPassword, expectedCredentialVersion }: Pick<UpdateUserWithRolesInput, 'roleIds' | 'resetPassword'> & { expectedCredentialVersion?: string } = {},
+  ): Promise<HaiResult<{ user: User, previousAvatarUrl?: string }>> {
+    const { metadata } = profile
+    if (metadata !== undefined && (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)))
+      return core.err(HaiIamError.INVALID_ARGUMENT, iamM('iam_metadataInvalid'))
+
     // 密码验证与哈希在锁外完成。事务内核对凭据版本，避免覆盖并发改密。
     let replacement: { version: string, hash: string } | undefined
     if (resetPassword !== undefined) {
@@ -647,7 +589,7 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
       replacement = { version: snapshot.data.credentialVersion ?? '', hash: hashed.data }
     }
     const changesProfile = hasUpdateFields(profile)
-    const committed = await reldb.tx.wrapResult(async (tx): Promise<HaiResult<{ user: User, revokedVersion?: string }>> => {
+    const committed = await reldb.tx.wrapResult(async (tx): Promise<HaiResult<{ user: User, revokedVersion?: string, previousAvatarUrl?: string }>> => {
       const locked = await lockIamUser(tx, userId)
       if (!locked.success)
         return locked
@@ -681,15 +623,9 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
         revokedVersion = credentialVersion
       }
       if (changesProfile) {
-        const unique = await validateUniqueFieldsForUpdate(userRepository, current.data, profile, tx)
-        if (!unique.success)
-          return unique
         const updated = await updateIamUserProfile(userRepository, tx, current.data, profile, replacement !== undefined)
-        if (!updated.success) {
-          return updated.error.code === HaiReldbError.DUPLICATE_ENTRY.code
-            ? mapUpdateErrorAsDomainError(updated.error)
-            : updated
-        }
+        if (!updated.success)
+          return updated
         if (updated.data)
           revokedVersion = credentialVersion
       }
@@ -710,11 +646,17 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
         return core.err(HaiIamError.USER_NOT_FOUND, iamM('iam_userNotExist'))
       return core.ok({
         user: toUser(updated.data),
+        previousAvatarUrl: current.data.avatarUrl !== updated.data.avatarUrl
+          ? current.data.avatarUrl ?? undefined
+          : undefined,
         revokedVersion,
       })
     })
-    if (!committed.success)
-      return committed
+    if (!committed.success) {
+      return committed.error.code === HaiReldbError.DUPLICATE_ENTRY.code
+        ? accountConflict(userRepository, profile, userId)
+        : committed
+    }
 
     if (committed.data.revokedVersion !== undefined) {
       const revoked = await revokeCredentialSessions(userId, committed.data.revokedVersion)
@@ -729,7 +671,56 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
       if (!refreshed.success)
         logger.warn('User roles committed; session authorization refresh failed', { userId, code: refreshed.error.code })
     }
-    return core.ok(committed.data.user)
+    const { user, previousAvatarUrl } = committed.data
+    return core.ok({ user, previousAvatarUrl })
+  }
+
+  async function updateAccount(userId: string, { profile = {}, roleIds, resetPassword }: UpdateUserWithRolesInput, expectedCredentialVersion?: string): Promise<HaiResult<User>> {
+    if ('avatar' in profile || 'avatarUrl' in profile)
+      return core.err(HaiIamError.INVALID_ARGUMENT, iamM('iam_avatarUpdateOnly'))
+    const result = await commitAccount(userId, profile, { roleIds, resetPassword, expectedCredentialVersion })
+    return result.success
+      ? core.ok(result.data.user)
+      : result
+  }
+
+  /** 删除和换头像竞争同一行锁，只有成功提交的删除操作取得最终清理地址。 */
+  async function deleteUser(userId: string): Promise<HaiResult<{ previousAvatarUrl?: string }>> {
+    logger.debug('Deleting user', { userId })
+    const committed = await reldb.tx.wrapResult(async (tx): Promise<HaiResult<{ previousAvatarUrl?: string }>> => {
+      const locked = await lockIamUser(tx, userId)
+      if (!locked.success)
+        return mapRepositoryError('iam_deleteUserFailed', locked.error.message)
+      const current = await userRepository.findById(userId, tx)
+      if (!current.success)
+        return mapRepositoryError('iam_queryUserFailed', current.error.message)
+      if (!current.data)
+        return core.err(HaiIamError.USER_NOT_FOUND, iamM('iam_userNotExist'))
+
+      const roles = await authzFunctions.syncRoles(userId, [], tx)
+      if (!roles.success)
+        return mapRepositoryError('iam_deleteUserFailed', roles.error.message)
+      const keys = await removeUserApiKeys(tx, userId)
+      if (!keys.success)
+        return mapRepositoryError('iam_deleteUserFailed', keys.error.message)
+      const removed = await userRepository.deleteById(userId, tx)
+      if (!removed.success)
+        return mapRepositoryError('iam_deleteUserFailed', removed.error.message)
+      if (removed.data.changes !== 1)
+        return core.err(HaiIamError.USER_NOT_FOUND, iamM('iam_userNotExist'))
+      return core.ok({ previousAvatarUrl: current.data.avatarUrl ?? undefined })
+    })
+    if (!committed.success) {
+      return committed.error.code === HaiReldbError.TRANSACTION_FAILED.code
+        ? mapRepositoryError('iam_deleteUserFailed', committed.error.message)
+        : committed
+    }
+
+    const revoked = await sessionFunctions.deleteByUserId(userId)
+    if (!revoked.success)
+      logger.warn('User deleted but session cleanup failed', { userId, code: revoked.error.code, traceId: revoked.error.traceId })
+    logger.info('User deleted', { userId })
+    return committed
   }
 
   return {
@@ -738,80 +729,41 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
       if (!verified.success)
         return verified
 
-      // 显式构造字段白名单，忽略调用方传入的账号状态、角色和验证标记。
-      const { username, email, displayName, avatarUrl, phone, metadata } = data
+      // 仅本人可改的资料字段进入事务，忽略账号状态、角色和验证标记。
+      if ('avatar' in data || 'avatarUrl' in data)
+        return core.err(HaiIamError.INVALID_ARGUMENT, iamM('iam_avatarUpdateOnly'))
+      const { username, email, displayName, phone, metadata } = data
       return updateAccount(verified.data.userId, {
-        username,
-        email,
-        displayName,
-        avatarUrl,
-        phone,
-        metadata,
-      }, undefined, verified.data.credentialVersion)
+        profile: {
+          username,
+          email,
+          displayName,
+          phone,
+          metadata,
+        },
+      }, verified.data.credentialVersion)
     },
 
-    updateUser: (userId, data) => updateAccount(userId, data),
-    updateUserWithRoles: (userId, { profile = {}, roleIds, resetPassword }) => updateAccount(userId, profile, roleIds, undefined, resetPassword),
-
-    async deleteUser(userId: string): Promise<HaiResult<void>> {
-      logger.debug('Deleting user', { userId })
-
-      const userResult = await userRepository.findById(userId)
-      if (!userResult.success) {
-        return mapRepositoryError('iam_queryUserFailed', userResult.error.message) as HaiResult<void>
+    updateUser: (userId, profile) => updateAccount(userId, { profile }),
+    async replaceAvatar(userId, avatarUrl, options) {
+      if (!avatarUrl?.trim())
+        return core.err(HaiIamError.INVALID_ARGUMENT, iamM('iam_avatarUrlRequired'))
+      let expectedVersion: string | undefined
+      if (options !== undefined) {
+        const verified = await sessionFunctions.verifyToken(options.accessToken)
+        if (!verified.success)
+          return verified
+        if (verified.data.userId !== userId)
+          return core.err(HaiIamError.SESSION_INVALID, iamM('iam_sessionExpired'))
+        expectedVersion = verified.data.credentialVersion
       }
-      if (!userResult.data) {
-        return core.err(
-          HaiIamError.USER_NOT_FOUND,
-          iamM('iam_userNotExist'),
-        )
-      }
-
-      const txResult = await reldb.tx.begin()
-      if (!txResult.success) {
-        return mapRepositoryError('iam_deleteUserFailed', txResult.error.message) as HaiResult<void>
-      }
-      const tx = txResult.data
-
-      try {
-        // 通过 authz 子模块清理用户角色关联
-        const syncResult = await authzFunctions.syncRoles(userId, [], tx)
-        if (!syncResult.success) {
-          await tx.rollback()
-          return mapRepositoryError('iam_deleteUserFailed', syncResult.error.message) as HaiResult<void>
-        }
-
-        // 删除用户记录
-        const deleteResult = await userRepository.deleteById(userId, tx)
-        if (!deleteResult.success) {
-          await tx.rollback()
-          return mapRepositoryError('iam_deleteUserFailed', deleteResult.error.message) as HaiResult<void>
-        }
-
-        const commitResult = await tx.commit()
-        if (!commitResult.success) {
-          return mapRepositoryError('iam_deleteUserFailed', commitResult.error.message) as HaiResult<void>
-        }
-      }
-      catch (error) {
-        await tx.rollback()
-        return core.err(
-          HaiIamError.REPOSITORY_ERROR,
-          iamM('iam_deleteUserFailed', {
-            params: {
-              message: String(error),
-            },
-          }),
-          error,
-        )
-      }
-
-      // 事务提交后：最佳努力清理会话
-      await sessionFunctions.deleteByUserId(userId)
-
-      logger.info('User deleted', { userId })
-      return core.ok(undefined)
+      const result = await commitAccount(userId, { avatarUrl }, { expectedCredentialVersion: expectedVersion })
+      if (!result.success)
+        return result
+      return core.ok({ previousAvatarUrl: result.data.previousAvatarUrl })
     },
+    updateUserWithRoles: (userId, input) => updateAccount(userId, input),
+    deleteUser,
   }
 }
 
@@ -1109,18 +1061,25 @@ function buildUserFunctions(deps: UserBuilderDeps): UserOperations {
     ...passwordChanges,
     ...buildPasswordResetOps(ctx),
     async inviteUser(options, management) {
-      const destination = ctx.resetConfig.mode === 'phone'
-        ? options.phone
-        : options.email
-      if (!deps.config.initialCredentials?.enabled || !ctx.resetConfig.enabled || !ctx.onPasswordResetRequest || !destination)
+      if (!deps.config.initialCredentials?.enabled || !ctx.resetConfig.enabled || !ctx.onPasswordResetRequest)
         return core.err(HaiIamError.INVITATION_DISABLED, iamM('iam_invitationDisabled'))
+      const { mode } = ctx.resetConfig
+      const destination = normalizeIamContact(mode, options[mode])
+      const format = mode === 'phone'
+        ? PHONE_IDENTIFIER_REGEX
+        : z.regexes.email
+      if (!format.test(destination)) {
+        return core.err(HaiIamError.INVALID_ARGUMENT, iamM(mode === 'phone'
+          ? 'iam_invitationPhoneInvalid'
+          : 'iam_invitationEmailInvalid'))
+      }
       const policy = deps.passwordStrategyResult.passwordConfig
       const length = Math.min(policy.maxLength, Math.max(32, policy.minLength))
       // 初始秘密只用于内部独立散列，从不返回、投递或写入业务元数据。
       const password = (`Aa1!${Array.from({
         length: Math.ceil(length / 32),
       }, () => generateToken()).join('')}`).slice(0, length)
-      const created = await registration.createUser({ ...options, password }, management)
+      const created = await registration.createUser({ ...options, [mode]: destination, password }, management)
       if (!created.success)
         return created
       const stored = await deps.userRepository.findById(created.data.user.id)

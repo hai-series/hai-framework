@@ -243,6 +243,8 @@ async function signInWithEmailCode(email: string, code: string, context: AuthReq
 
 コードは発行時に特定したアカウントか未登録の連絡先に結び付いています。連絡先の付け替え後も、古いコードを新しい主体のログインに使えません。使用後にコードは失効し、再送の待機時間は続きます。公開登録 (`register.enabled`) が有効な場合はアカウントと既定ロールを一緒に確定します。 [確認コードのデータ](../data/iam.ja.md#cache-iam-otp)
 
+確認コードで初めて登録すると、IAM は連絡先とは別のユーザー名を生成します。アカウントの識別には `user.id` を使い、連絡先は `email` または `phone` から取得します。紐付けを解除すると、別のアカウントが同じ連絡先で新しいコードを申請できます。
+
 #### 利用例：独自フォームで ALTCHA を使う
 
 `captcha.enabled` を有効にします。サーバーが `login` 用チャレンジを発行し、ブラウザーの Altcha ソルバーが `solution` を計算します。ログイン時に認証情報と JSON 文字列 `{ id, solution }` を送ります。標準フォームはこの流れを自動で処理します。ログイン失敗や期限切れの後は新しいチャレンジを取得します。
@@ -391,6 +393,14 @@ async function setMaintenance(paused: boolean) {
 
 ### アカウント、プロフィール、パスワードの管理 · `iam.user`
 
+メールアドレスは前後の空白を除いて小文字に、電話番号は空白とハイフンを除いた形にして保存し、同じ形で返します。省略した値は保持し、空文字列で登録を解除します。連絡先が変わると再ログインが必要です。
+
+ログイン、パスワード更新、再設定では入力したユーザー名を先に検索し、次に正規化した連絡先を検索します。再設定の応答は統一し、利用可能なアカウントだけに通知します。
+
+`iam.user.deleteUser` はアカウント、ロールの割り当て、対象アカウントの全 API キーを同じトランザクションで削除します。途中で失敗するとロールバックします。
+
+本人がアバターを変更する場合は第 3 引数に `{ accessToken }` を渡します。管理操作では呼び出す前に権限を確認します。`success` が真の場合に限り、保存先、アカウントのディレクトリ、形式を確認して `previousAvatarUrl` のファイルを削除します。
+
 本人の操作では認証済みのアクセストークンを使い、管理操作では認可済みの対象ユーザー ID を使います。プロフィールとロールを変更するときは一つのトランザクションで保存するメソッドを使います。
 
 ユーザー、権限、API キーの一覧では `search` をそのまま部分一致で検索します。`50%_off!` の `%`、`_`、`!` はそれぞれ文字自体に一致します。大文字と小文字の区別はデータベースと列の照合順序に従います。
@@ -407,9 +417,10 @@ async function setMaintenance(paused: boolean) {
 | `iam.user.listUsers(options?)` | 絞り込んでユーザーをページ取得 | `options?: ListUsersOptions` · アカウントの範囲、順序、ページ、関連データを指定 · [オブジェクト引数](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ authSource: 'ldap', include: ['authSource', 'roles'] })` |
 | `iam.user.getCurrentUser(accessToken)` | 現在のトークン所有者の情報を取得 | `accessToken: string` 現在のセッションのアクセストークン | `User` | `await iam.user.getCurrentUser(accessToken)` |
 | `iam.user.updateCurrentUser(accessToken, data)` | 現在のトークン所有者の情報を更新 | `accessToken: string` 現在のセッションのアクセストークン · `data: UpdateCurrentUserInput` · [オブジェクト引数](#users-arguments) | `User` | `await iam.user.updateCurrentUser(accessToken, { displayName: 'Alice' })` |
-| `iam.user.updateUser(userId, data)` | ID でユーザー情報を更新 | `userId: string` 対象ユーザー ID · `data: Partial<User>` に管理者が変更する項目を渡す。この節の変更可能項目を参照 | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
+| `iam.user.updateUser(userId, data)` | ID でユーザー情報を更新 | `userId: string` 対象ユーザー ID · `data: Partial<Omit<User, 'avatarUrl'>>` に管理者が変更する項目を渡す。この節の変更可能項目を参照 | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
+| `iam.user.replaceAvatar(userId, avatarUrl, options?)` | アカウントの行をロックしてアバターを変更 | `userId: string` 対象 ID · `avatarUrl: string` 空でない URL · `options?: { accessToken: string }` 本人のセッション | `{ previousAvatarUrl?: string }` 初回設定時と URL が同じ場合は旧 URL なし | `await iam.user.replaceAvatar(userId, avatarUrl, { accessToken })` |
 | `iam.user.updateUserWithRoles(userId, input)` | 利用者情報・ロール・任意の `resetPassword` を同じトランザクションで保存。パスワード検証に失敗すると変更なし | `userId: string` · `input: UpdateUserWithRolesInput` | `User` またはロールバック後のエラー | `await iam.user.updateUserWithRoles(userId, { profile: { displayName: 'Alice' }, roleIds: [reviewerRoleId] })` |
-| `iam.user.deleteUser(userId)` | 指定ユーザーを削除 | `userId: string` 対象ユーザー ID | `void` | `await iam.user.deleteUser(userId)` |
+| `iam.user.deleteUser(userId)` | ユーザーを削除し最後のアバター URL を取得 | `userId: string` 権限確認済みの対象 ID | `{ previousAvatarUrl?: string }` 未設定なら URL なし | `await iam.user.deleteUser(userId)` |
 | `iam.user.adminResetPassword(userId, newPassword)` | 管理者としてパスワードを再設定 | `userId: string` 対象ユーザー ID · `newPassword: string` 現在のポリシーに従う新しいパスワード | `void` | `await iam.user.adminResetPassword(userId, newPassword)` |
 | `iam.user.renewPassword(input)` | 元の資格情報で期限切れ・初期パスワードを更新 | `input` は必須。`identifier`、現在の `password`、`newPassword` と任意の `captcha` を指定 | `void` | `await iam.user.renewPassword({ identifier, password, newPassword })` |
 | `iam.user.changePassword(userId, oldPassword, newPassword)` | 旧パスワード検証後に変更 | `userId: string` 対象ユーザー ID · `oldPassword: string` 現在のパスワード · `newPassword: string` 現在のポリシーに従う新しいパスワード | `void` | `await iam.user.changePassword(userId, oldPassword, newPassword)` |
@@ -427,7 +438,7 @@ async function setMaintenance(paused: boolean) {
 | --- | --- |
 | `RegisterOptions` | `username` と `password` が必須です。`email`、`phone`、`displayName`、`metadata`、公開登録の `captcha` は任意です。`accountType` の既定は `permanent` で、`temporary` には未来の `accountExpiresAt: Date` が必要です。`accountStatus` は `active`、`dormant`、`closed` のいずれかで、公開登録は `register.defaultAccountStatus` に従います。 |
 | `management.roleIds / UpdateUserWithRolesInput` | 管理者の作成・招待では、割り当てるロール ID をすべて指定します。省略時は既定ロール、`[]` は割り当てなしです。更新時の `profile` は差分で、`roleIds` の省略は現在の割り当てを維持し、`[]` は全解除します。ロールで失敗すると更新全体が取り消されます。 |
-| `UpdateCurrentUserInput` | 変更できるのは `username`、`email`、`phone`、`displayName`、`avatarUrl`、`metadata` です。省略した項目は維持されます。メールや電話の変更・削除時は該当の確認状態が解除され、旧セッションと再設定資格情報が失効します。表示名などの変更ではセッションを継続できます。 |
+| `UpdateCurrentUserInput` | `username`、`email`、`phone`、`displayName`、`metadata` を更新できます。本人と管理者の更新では `metadata` をキーごとにマージします。`{ metadata: { theme: 'dark' } }` で他の設定を保持し、`{ metadata: { theme: null } }` でテーマを削除します。プロフィール更新では `avatar` と `avatarUrl` を受け付けません。アバター専用のアップロード API を使ってください。 |
 | `ListUsersOptions / include` | `page` は 1 始まりです。`pageSize` は既定 20、上限 200 です。`search` はユーザー名、メール、電話、表示名を検索します。`roleCode` はページ分割前に完全一致で絞り込み、`accountStatus` は状態で絞り込みます。`sortBy` は `username`、`email`、`displayName`、`accountStatus`、`createdAt`、`sortDirection` は `asc` または `desc` です。既定は作成日時の降順です。`include: ['roles']` でロールを取得します。一括取得は最大 1000 ID で、入力順に重複を除き、未検出項目は省きます。 |
 | `ListUsersOptions.authSource` | ページ分割前に `local`、`ldap`、`oauth2` で絞り込みます。`include: ['authSource']` で重複のない `authSources` を取得します。未連携は `['local']` です。[応答例](../data/iam.ja.md#response-user-list) |
 | `User / RegisterResult` | `User` には公開プロフィール、アカウント状態、期限、連絡先の確認状態、時刻が含まれます。`RegisterResult` には任意の `agreements` が加わります。項目の開示もアプリケーションの権限判定に従います。 |
@@ -435,6 +446,8 @@ async function setMaintenance(paused: boolean) {
 #### 利用例：レビュー担当者を招待してロールを確認する
 
 管理者はレビュー担当ロールの割り当てを許可されています。`initialCredentials.enabled` と `passwordReset.enabled` を有効にし、通知経路を用意します。確認済みのロール ID を使います。アカウントとロールの確定後に一回限りの招待を送ります。配信が不明でも確定済みデータは保持されます。復旧操作の前に配信記録を確認します。
+
+この例では `passwordReset.mode: email` を使います。SMS の場合は `phone` を指定し、電話番号を渡します。IAM はアカウント作成前に送信先を検証します。メールアドレスは前後の空白を除いた後に正しい形式である必要があります。電話番号は空白とハイフンを除くと 8 桁以上の数字で、先頭に `+` を付けられます。送信先が未指定または無効なら `INVALID_ARGUMENT` が返ります。修正後は同じユーザー名で再試行できます。
 
 ```ts
 async function inviteReviewer(username: string, email: string, reviewerRoleId: string) {

@@ -26,6 +26,16 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 機能
 
+`iam.user.updateCurrentUser` · 本人と管理者の更新では `metadata` をキーごとにマージします。`{ metadata: { theme: 'dark' } }` で他の設定を保持し、`{ metadata: { theme: null } }` でテーマを削除します。 プロフィール更新では `avatar` と `avatarUrl` を受け付けません。アバター専用のアップロード API を使ってください。
+
+サーバーでアバターを変更するには `iam.user.replaceAvatar` を使います。アカウントを削除して最後のアバター URL を取得するには `iam.user.deleteUser` を使います。コミット成功後にアプリが管理する古いファイルを削除します。
+
+パスワードログインと再設定では、入力したユーザー名を優先し、次に一意のメールアドレスまたは電話番号を照合します。電話番号の空白とハイフンは省略できます。
+
+確認コードで新規登録すると、連絡先とは別のユーザー名が生成されます。`iam.user.inviteUser` はアカウント作成前に `passwordReset.mode` が指定するメールアドレスまたは電話番号を検証します。
+
+`iam.user.deleteUser` はアカウント、ロールの割り当て、対象アカウントの全 API キーを同じトランザクションで削除します。途中で失敗するとロールバックします。
+
 空のデータベースでは `iam.user.bootstrapAdministrator` で初期管理者を登録します。`iam.user.runAdminMutation` はコミット前に権限、世代、任意のリースを確認します。休眠判定には DB の UTC 時刻を使います。
 
 Core の設定更新を利用する場合は検証済みの設定を `iam.init` に渡し、`externalProviders` の参照を保持してください。

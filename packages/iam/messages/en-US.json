@@ -1,5 +1,10 @@
 {
+  "iam_avatarUrlRequired": "Provide the new avatar URL.",
+  "iam_avatarUpdateOnly": "Use the avatar endpoint to change the avatar.",
+  "iam_metadataInvalid": "Provide a valid metadata object.",
   "iam_invitationDisabled": "Invitations are disabled or a required delivery channel is unavailable.",
+  "iam_invitationEmailInvalid": "Enter a valid email address for the invitation.",
+  "iam_invitationPhoneInvalid": "Enter a valid phone number with at least 8 digits for the invitation.",
   "iam_invitationDeliveryUnknown": "Account created; invitation delivery is unconfirmed. Check delivery before requesting a new reset notification.",
   "iam_reauthenticationRequired": "Verify your password again to continue this operation.",
   "iam_loginAccessDenied": "Sign-in is not allowed from this address or at this time.",
@@ -50,6 +55,7 @@
   "iam_sessionNotExist": "Session does not exist",
   "iam_usernameAlreadyExist": "Username already exists",
   "iam_emailAlreadyUsed": "Email is already in use",
+  "iam_phoneAlreadyUsed": "Phone number is already in use",
   "iam_originalPasswordWrong": "Username or password is incorrect.",
   "iam_featureNotImplemented": "Feature not implemented",
   "iam_userAlreadyExist": "User already exists",

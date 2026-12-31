@@ -40,7 +40,9 @@ IAM 初始化时准备七张表。启用 API Key 后另建一张表。
 
 ### `hai_iam_users`
 
-`id` 是主键，`username` 有数据库唯一约束。邮箱和手机号没有列级唯一约束。账号入口按业务规则检查重复，OTP 仅接受渠道内唯一的规范化联系方式。SQLite 将 `TIMESTAMP` 存为 Unix 毫秒整数，将 `BOOLEAN` 存为整数，将 `JSON` 存为文本。PostgreSQL 使用 `TIMESTAMP`、`BOOLEAN` 和 `JSONB`。MySQL 将逻辑 `TEXT` 映射为 `VARCHAR(255)`，并使用 `DATETIME`、`TINYINT(1)` 和 `JSON`。示例以 ISO 8601 日期、布尔值和 JSON 表示共同语义。
+`id` 是主键。`username`、`email`、`phone` 各有独立的唯一约束。SQLite 将 `TIMESTAMP` 存为 Unix 毫秒整数，将 `BOOLEAN` 存为整数，将 `JSON` 存为文本。PostgreSQL 使用 `TIMESTAMP`、`BOOLEAN` 和 `JSONB`。MySQL 将逻辑 `TEXT` 映射为 `VARCHAR(255)`，并使用 `DATETIME`、`TINYINT(1)` 和 `JSON`。示例以 ISO 8601 日期、布尔值和 JSON 表示共同语义。
+
+IAM 将邮箱去除首尾空白并转为小写，将手机号去除空白和连字符，保存并返回规范化值。省略字段保留原值，空字符串解除绑定。实际换绑后需要重新登录。未绑定的联系方式存为 `NULL`，多个账号可以同时不绑定邮箱或手机号。按规范化值直接查询唯一索引。
 
 IAM 创建用户时生成 ID 并填入创建和更新时间。自助注册通常写入 `permanent` 和 `register.defaultAccountStatus`。管理端可指定类型、状态和到期点，临时账号必须有期限。密码注册写入摘要和设密时间，联系方式验证标记初始为 `false`。只用 OTP 建立的账号可无本地密码。SQL 将凭据代和重置代初始化为 `""`，后续安全操作写入新的版本。
 
@@ -54,7 +56,7 @@ IAM 创建用户时生成 ID 并填入创建和更新时间。自助注册通常
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 否 | — | 用户主键。 | `user-42` |
 | `username` | `TEXT` | 否 | — | 唯一用户名，用于登录。 | `example-user` |
-| `email` | `TEXT` | 是 | — | 邮箱地址。 | `null` |
+| `email` | `TEXT` | 是 | — | 邮箱地址。 | `NULL` |
 | `phone` | `TEXT` | 是 | — | 电话号码。 | `NULL` |
 | `display_name` | `TEXT` | 是 | — | 显示名。 | `Example User` |
 | `avatar_url` | `TEXT` | 是 | — | 头像地址。 | `https://images.example.invalid/user-42.png` |
@@ -229,6 +231,8 @@ IAM 创建用户时生成 ID 并填入创建和更新时间。自助注册通常
 `id` 是主键。`user_id` 指向认证时核验的所属账号。`key_prefix` 用于筛选候选，最终核对摘要。签发时 IAM 写入生成的 ID、创建时间、`enabled: true` 和 `last_used_at: NULL`。省略范围时写入空数组，选择不设置期限时写入 `expires_at: NULL`，是配置默认行为。每个用户默认最多保存 10 行，禁用和过期的 Key 也计入，撤销 Key 删除该行。账号被删除后，该 Key 不能认证，存储表没有相应的外键级联。
 
 `verifyApiKey` 在验证时计算当前账号授权与 Key 范围的交集。数据库行存的是 Key 自身范围。[程序凭据](../function/iam.md#api-keys)
+
+`iam.user.deleteUser` 在同一事务中删除账号、角色关联及该账号的全部 API Key。任一步失败都会回滚。即使已停用 API Key 登录，删除账号也会清理该账号的旧 Key。未使用此功能时不会为删除操作建表。升级不清理历史孤立记录。
 
 | 字段 | 类型 | 可空 | SQL 默认值 | 说明 | 示例 |
 | --- | --- | --- | --- | --- | --- |

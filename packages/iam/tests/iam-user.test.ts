@@ -83,6 +83,21 @@ describe('iam.user', () => {
         }
       })
 
+      it('并发注册相同邮箱时只有一个账号落库', async () => {
+        const iam = getIam()
+        const email = 'concurrent@example.invalid'
+        const results = await Promise.all(['first', 'second'].map(name =>
+          iam.user.register({ username: `concurrent_${name}`, email, password: TEST_PASSWORD })))
+        expect(results.filter(result => result.success)).toHaveLength(1)
+        expect(results.find(result => !result.success)).toMatchObject({
+          error: { code: HaiIamError.USER_ALREADY_EXISTS.code },
+        })
+        expect(await iam.user.listUsers({ search: email })).toMatchObject({
+          success: true,
+          data: { total: 1 },
+        })
+      })
+
       it('弱密码应返回 PASSWORD_POLICY_VIOLATION', async () => {
         const result = await getIam().user.register({
           username: 'user_weak_pwd',

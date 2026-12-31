@@ -108,6 +108,52 @@ it('独立节点并发引导只建一个管理员，重复引导不改密', asyn
   })
 })
 
+it('并发创建和换绑按规范化邮箱只允许一个账号成功', async () => {
+  const password = `P-${crypto.randomUUID()}-9a`
+  const users = await Promise.all(['first', 'second'].map(username => iam.user.createUser({ username, password })))
+  const email = 'shared@example.invalid'
+  const updates = users.map((created, index) => {
+    if (!created.success)
+      throw new Error(created.error.message)
+    const address = index === 0
+      ? email
+      : ` ${email.toUpperCase()} `
+    return iam.user.updateUser(created.data.user.id, { email: address })
+  })
+  const results = await Promise.all([
+    ...updates,
+    iam.user.register({ username: 'third', password, email: 'Shared@example.invalid' }),
+  ])
+  expect(results.filter(result => result.success)).toHaveLength(1)
+  expect(results.filter(result => !result.success).map(result => result.error.code)).toEqual([
+    HaiIamError.USER_ALREADY_EXISTS.code,
+    HaiIamError.USER_ALREADY_EXISTS.code,
+  ])
+  expect(await reldb.sql.query('SELECT id FROM hai_iam_users WHERE LOWER(TRIM(email)) = ?', [email])).toMatchObject({
+    success: true,
+    data: [
+      {
+        id: expect.any(String),
+      },
+    ],
+  })
+})
+
+it('并发注册与换绑按去除空白和连字符的手机号互斥', async () => {
+  const password = `P-${crypto.randomUUID()}-9a`
+  const existing = await iam.user.createUser({ username: 'phone-edit', password })
+  if (!existing.success)
+    throw new Error(existing.error.message)
+  const results = await Promise.all([
+    iam.user.updateUser(existing.data.user.id, { phone: '+86 139-0013-9010' }),
+    iam.user.register({ username: 'phone-register', phone: '+8613900139010', password }),
+  ])
+  expect(results.filter(result => result.success)).toHaveLength(1)
+  expect(results.find(result => !result.success)?.error.code).toBe(HaiIamError.USER_ALREADY_EXISTS.code)
+  const rows = await reldb.sql.query('SELECT id FROM hai_iam_users WHERE REPLACE(REPLACE(phone, \' \', \'\'), \'-\', \'\') = ?', ['+8613900139010'])
+  expect(rows.success && rows.data.length).toBe(1)
+})
+
 it('异时区扫描按数据库 UTC 时钟判定闲置，不会提前休眠', async () => {
   const created = await iam.user.register({ username: 'utc-clock', password: `P-${crypto.randomUUID()}-9a` })
   if (!created.success)

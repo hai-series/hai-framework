@@ -36,7 +36,9 @@ Initialization seeds the row with primary key `id = 1`. Each administrative oper
 
 ### `hai_iam_users`
 
-`id` is the primary key and `username` has a database uniqueness constraint. Email and phone have no column-level uniqueness constraint. Account operations enforce their business rules, and OTP requires a unique normalized contact on its channel. SQLite stores `TIMESTAMP` as Unix milliseconds, `BOOLEAN` as an integer, and `JSON` as text. PostgreSQL uses `TIMESTAMP`, `BOOLEAN`, and `JSONB`. MySQL maps logical `TEXT` to `VARCHAR(255)` and uses `DATETIME`, `TINYINT(1)`, and `JSON`. Examples express the shared meaning with ISO 8601 dates, booleans, and JSON.
+`id` is the primary key. `username`, `email` and `phone` each have a separate unique constraint. SQLite stores `TIMESTAMP` as Unix milliseconds, `BOOLEAN` as an integer, and `JSON` as text. PostgreSQL uses `TIMESTAMP`, `BOOLEAN`, and `JSONB`. MySQL maps logical `TEXT` to `VARCHAR(255)` and uses `DATETIME`, `TINYINT(1)`, and `JSON`. Examples express the shared meaning with ISO 8601 dates, booleans, and JSON.
+
+IAM stores and returns trimmed, lowercase email addresses and phone numbers without whitespace or hyphens. Omit a field to keep it or send an empty string to unbind it. Sign in again after changing a contact. Unbound contacts are stored as `NULL`. Multiple accounts may have no email or phone. Lookups use the normalized value and its unique index.
 
 On account creation IAM generates the ID and writes the creation and update times. Self-service registration normally writes `permanent` and `register.defaultAccountStatus`. Administrators can set the type, state, and expiry, and a temporary account requires an expiry. Password registration sets the hash and password-set time and starts with both contact flags `false`. OTP-only accounts can have no local password. SQL initializes credential and reset versions to `""`, and later security operations write new versions.
 
@@ -50,7 +52,7 @@ When external sign-in creates an account, IAM stores the hash of a random passwo
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | No | — | User primary key. | `user-42` |
 | `username` | `TEXT` | No | — | Unique username used to sign in. | `example-user` |
-| `email` | `TEXT` | Yes | — | Email address. | `null` |
+| `email` | `TEXT` | Yes | — | Email address. | `NULL` |
 | `phone` | `TEXT` | Yes | — | Phone number. | `NULL` |
 | `display_name` | `TEXT` | Yes | — | Display name. | `Example User` |
 | `avatar_url` | `TEXT` | Yes | — | Avatar URL. | `https://images.example.invalid/user-42.png` |
@@ -227,6 +229,8 @@ Link roles to permissions when calculating what a user may do.
 `id` is the primary key. `user_id` identifies the owning account checked during authentication. IAM finds candidates by `key_prefix` and then checks the hash. On issue IAM writes a generated ID, creation time, `enabled: true`, and `last_used_at: NULL`. Omitting scopes writes an empty array. With no expiry requested and the default expiry policy, IAM writes `expires_at: NULL`. The default quota counts up to 10 rows per user, including disabled and expired keys. Revoking a key deletes its row. Deleting the owner prevents the key from authenticating. The table has no delete cascade from the user.
 
 `verifyApiKey` calculates the intersection of the account’s current grants and the key’s scopes at verification time. The row stores the key’s own scopes. [Programmatic credentials](../function/iam.en.md#api-keys)
+
+`iam.user.deleteUser` removes the account, its role assignments and all its API keys in one transaction. If any step fails, the transaction rolls back. Deleting an account removes its keys even after API key sign-in is disabled. Deletion does not create a missing key table. Upgrades leave existing orphan records untouched.
 
 | Column | Type | Nullable | SQL default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |

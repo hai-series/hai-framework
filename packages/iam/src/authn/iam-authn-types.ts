@@ -350,7 +350,7 @@ export interface AuthnOperations {
   /**
    * 发送验证码
    *
-   * 使用规范化联系方式选择渠道并绑定唯一账号；历史联系方式歧义时拒绝发送。
+   * 按规范化后的邮箱或手机号查找唯一账号，验证码绑定该账号。
    * @param identifier - 用户标识（邮箱/手机号）
    * @returns 成功返回验证码过期时间；频率限制返回 OTP_RESEND_TOO_FAST
    */

@@ -26,6 +26,16 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 功能说明
 
+`iam.user.updateCurrentUser` · 本人和管理员通过 `metadata` 按键合并扩展属性。传入 `{ metadata: { theme: 'dark' } }` 保留语言等其他设置。传入 `{ metadata: { theme: null } }` 删除主题。 普通资料更新拒绝 `avatar` 和 `avatarUrl`，更换头像请使用专用上传接口。
+
+服务端更换头像用 `iam.user.replaceAvatar`。删除账号并取得头像地址用 `iam.user.deleteUser`。应用在提交成功后清理自己托管的旧文件。
+
+密码登录和找回密码优先匹配原始用户名，再匹配唯一的邮箱或手机号。手机号可省略空白和连字符。
+
+验证码首次注册会生成独立用户名。`iam.user.inviteUser` 在创建账号前校验 `passwordReset.mode` 指定的邮箱或手机号。
+
+`iam.user.deleteUser` 在同一事务中删除账号、角色关联及该账号的全部 API Key。任一步失败都会回滚。
+
 空库用 `iam.user.bootstrapAdministrator` 登记初始管理员。多节点管理写入通过 `iam.user.runAdminMutation` 核验授权、代次与可选租约，失效时回滚当前事务。休眠扫描按数据库 UTC 时间计算。
 
 使用 Core 的配置热更新时，向 `iam.init` 传递已校验的配置，并保留 `externalProviders` 对象引用。

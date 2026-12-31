@@ -36,7 +36,7 @@ Merge the relevant snippet into the server's `config/_iam.yml` and verify the wo
 
 | Path | Type and constraints | Default or requirement | Effect |
 | --- | --- | --- | --- |
-| `register.enabled` | Boolean | `true` | Permits public registration and first-time OTP registration. Existing users keep their enabled sign-in methods and administrators can still create accounts. |
+| `register.enabled` | Boolean | `true` | Permits public registration and first-time OTP registration. Existing users keep their enabled sign-in methods and administrators can still create accounts. First-time OTP registration generates a username independent of the email address or phone number. |
 | `register.defaultAccountStatus` | `active` or `dormant` | `active` | Initial status for public registration, first-time OTP registration, and new external accounts. An administrator must activate a dormant account before it can sign in. |
 
 <a id="password"></a>
@@ -167,7 +167,7 @@ Reload the sign-in page to see Staff and GitLab. Disable `staff` in External aut
 | `passwordReset.resetUrl` | Absolute HTTP(S) URL | Optional | The default sender adds the token as the `token` query parameter. If omitted, the `resetUrl` template variable contains the token itself. |
 | `passwordReset.tokenExpiresIn` | Integer, at least 300 seconds | `3600` | Token lifetime for password recovery and initial password invitations. |
 | `passwordReset.maxAttempts` | Positive integer | `3` | Submissions allowed per valid reset token. A failed password-policy check counts as an attempt. |
-| `initialCredentials.enabled` | Boolean | `false` | Allows an administrator to send a one-time password setup invitation. Password recovery and a delivery channel for the account are required. |
+| `initialCredentials.enabled` | Boolean | `false` | Allows an administrator to send a one-time password setup invitation. Password recovery and a delivery channel for the account are required. Before creating the account, IAM validates the normalized email address or phone number required by `passwordReset.mode`. |
 
 <a id="example-email-otp-invite"></a>
 

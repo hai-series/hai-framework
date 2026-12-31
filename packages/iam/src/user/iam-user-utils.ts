@@ -13,7 +13,17 @@ import { iamM } from '../iam-i18n.js'
 import { HaiIamError } from '../iam-types.js'
 
 /**
- * 规范化 OTP 身份和资料换绑判断；保存及展示仍使用用户提供的联系方式。
+ * OTP 和邀请共用的手机号格式，在去掉分隔符之后校验。
+ * @internal
+ * @example 模块内部上下文
+ * ```ts
+ * const valid = PHONE_IDENTIFIER_REGEX.test(normalizeIamContact('phone', '+86 138-0013-8000'))
+ * ```
+ */
+export const PHONE_IDENTIFIER_REGEX = /^\+?\d{8,}$/
+
+/**
+ * 统一账号存储、登录查询、OTP 身份和资料换绑使用的联系方式格式。
  * @param channel - 联系方式渠道。
  * @param value - 待核对的邮箱或手机号。
  * @returns 邮箱去除首尾空白并转小写，手机号去除空白和连字符，没有值时返回空字符串。

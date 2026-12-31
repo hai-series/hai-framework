@@ -55,33 +55,12 @@ export interface UserRepository extends ReldbCrudRepository<StoredUser> {
   findByUsername: (username: string, tx?: DmlWithTxOperations) => Promise<HaiResult<StoredUser | null>>
 
   /**
-   * 根据邮箱获取用户
-   */
-  findByEmail: (email: string, tx?: DmlWithTxOperations) => Promise<HaiResult<StoredUser | null>>
-
-  /**
-   * 根据手机号获取用户
-   */
-  findByPhone: (phone: string, tx?: DmlWithTxOperations) => Promise<HaiResult<StoredUser | null>>
-
-  /**
    * 根据标识符获取用户（用户名/邮箱/手机号）
    */
   findByIdentifier: (identifier: string, tx?: DmlWithTxOperations) => Promise<HaiResult<StoredUser | null>>
 
-  /** 按 OTP 渠道匹配唯一的规范化联系方式；历史重复数据拒绝身份解析。 */
-  findByOtpContact: (channel: 'email' | 'phone', identifier: string, tx?: DmlWithTxOperations) => Promise<HaiResult<StoredUser | null>>
-
-  /**
-   * 检查用户名是否存在
-   */
-  existsByUsername: (username: string, tx?: DmlWithTxOperations) => Promise<HaiResult<boolean>>
-
-  /**
-   * 检查邮箱是否存在
-   */
-  existsByEmail: (email: string, tx?: DmlWithTxOperations) => Promise<HaiResult<boolean>>
-
+  /** 邮箱和手机按与写入相同的规则规范化，直接查询唯一索引。 */
+  findByContact: (channel: 'email' | 'phone', value: string, tx?: DmlWithTxOperations) => Promise<HaiResult<StoredUser | null>>
 }
 
 // ─── 用户存储实现 ───
@@ -123,16 +102,29 @@ export async function lockIamUser(tx: DmlWithTxOperations, userId: string): Prom
  * ```
  */
 export async function updateIamUserProfile(repository: UserRepository, tx: DmlWithTxOperations, current: StoredUser, data: Partial<User>, credentialsRotated = false): Promise<HaiResult<boolean>> {
-  const emailChanged = data.email !== undefined && normalizeIamContact('email', data.email) !== normalizeIamContact('email', current.email)
-  const phoneChanged = data.phone !== undefined && normalizeIamContact('phone', data.phone) !== normalizeIamContact('phone', current.phone)
-  const profile = { ...data }
+  const { metadata, ...profile } = data
+  const email = data.email === undefined
+    ? undefined
+    : normalizeIamContact('email', data.email) || null
+  const phone = data.phone === undefined
+    ? undefined
+    : normalizeIamContact('phone', data.phone) || null
+  const emailChanged = email !== undefined && email !== (current.email ?? null)
+  const phoneChanged = phone !== undefined && phone !== (current.phone ?? null)
   if (emailChanged)
     profile.emailVerified = false
   if (phoneChanged)
     profile.phoneVerified = false
-  const updated = await repository.updateById(current.id, profile, tx)
-  if (!updated.success)
-    return updated
+  if (Object.values(profile).some(value => value !== undefined)) {
+    const updated = await repository.updateById(current.id, { ...profile, email, phone }, tx)
+    if (!updated.success)
+      return updated
+  }
+  if (metadata !== undefined) {
+    const merged = await mergeIamUserMetadata(tx, current.id, metadata)
+    if (!merged.success)
+      return merged
+  }
 
   const securityChanged = emailChanged || phoneChanged
     || (data.accountStatus !== undefined && data.accountStatus !== current.accountStatus)
@@ -155,6 +147,21 @@ export async function updateIamUserProfile(repository: UserRepository, tx: DmlWi
   return advanced.data.changes === 1
     ? core.ok(true)
     : core.err(HaiIamError.CONFLICT, iamM('iam_sessionStateConflict'))
+}
+
+/** 在已锁定的账号上按键合并扩展属性。 */
+async function mergeIamUserMetadata(tx: DmlWithTxOperations, id: string, patch: Record<string, unknown>): Promise<HaiResult<void>> {
+  const guard = await protectIamTransaction(tx)
+  if (!guard.success)
+    return guard
+  const expression = reldb.json.merge('COALESCE(metadata, \'{}\')', patch)
+  const result = await tx.execute(`UPDATE ${TABLE_NAME} SET metadata = ${expression.sql}, updated_at = ${activityTime()} WHERE id = ?`, [
+    ...expression.params,
+    id,
+  ])
+  return result.success
+    ? core.ok(undefined)
+    : result
 }
 
 /**
@@ -268,7 +275,7 @@ const USER_FIELDS: ReldbCrudFieldDefinition[] = [
   {
     fieldName: 'email',
     columnName: 'email',
-    def: { type: 'TEXT' as const },
+    def: { type: 'TEXT' as const, unique: true },
     select: true,
     create: true,
     update: true,
@@ -276,7 +283,7 @@ const USER_FIELDS: ReldbCrudFieldDefinition[] = [
   {
     fieldName: 'phone',
     columnName: 'phone',
-    def: { type: 'TEXT' as const },
+    def: { type: 'TEXT' as const, unique: true },
     select: true,
     create: true,
     update: true,
@@ -640,55 +647,23 @@ class DbUserRepository extends BaseReldbCrudRepository<StoredUser> implements Us
     return this.findOneBy('username = ?', [username], tx)
   }
 
-  /** 根据邮箱查找用户 */
-  async findByEmail(email: string, tx?: DmlWithTxOperations): Promise<HaiResult<StoredUser | null>> {
-    return this.findOneBy('email = ?', [email], tx)
+  findByContact(channel: 'email' | 'phone', value: string, tx?: DmlWithTxOperations): Promise<HaiResult<StoredUser | null>> {
+    const normalized = normalizeIamContact(channel, value)
+    return normalized
+      ? this.findOneBy(channel === 'email'
+          ? 'email = ?'
+          : 'phone = ?', [normalized], tx)
+      : Promise.resolve(core.ok(null))
   }
 
-  /** 根据手机号查找用户 */
-  async findByPhone(phone: string, tx?: DmlWithTxOperations): Promise<HaiResult<StoredUser | null>> {
-    return this.findOneBy('phone = ?', [phone], tx)
-  }
-
-  /** 根据标识符查找用户（同时匹配用户名、邮箱、手机号） */
+  /** 用户名优先精确匹配，再将标识符作为联系方式查询。 */
   async findByIdentifier(identifier: string, tx?: DmlWithTxOperations): Promise<HaiResult<StoredUser | null>> {
-    return this.findOneBy('username = ? OR email = ? OR phone = ?', [identifier, identifier, identifier], tx)
-  }
-
-  async findByOtpContact(channel: 'email' | 'phone', identifier: string, tx?: DmlWithTxOperations): Promise<HaiResult<StoredUser | null>> {
-    // SQL 只缩小候选范围；最终匹配同时规避各数据库大小写、空白与排序规则差异。
-    // 手机号候选允许分隔符，邮箱候选允许首尾空白；非 ASCII 地址直接在应用侧折叠大小写。
-    const ascii = [...identifier].every(character => character.charCodeAt(0) < 128)
-    const where = channel === 'phone'
-      ? 'phone LIKE ?'
-      : ascii
-        ? 'LOWER(REPLACE(REPLACE(email, \'I\', \'i\'), \'K\', \'k\')) LIKE ? ESCAPE \'!\''
-        : 'email LIKE ?'
-    const candidate = channel === 'phone'
-      ? [...identifier].join('%')
-      : ascii
-        ? identifier.replace(/[!%_]/g, '!$&')
-        : '@'
-    const result = await this.findAll({
-      where,
-      params: [`%${candidate}%`],
-    }, tx)
-    if (!result.success)
-      return this.buildQueryError(result.error, result.error)
-    const matching = result.data.filter(user => normalizeIamContact(channel, user[channel]) === identifier)
-    if (matching.length > 1)
-      return core.err(HaiIamError.OTP_INVALID, iamM('iam_otpNotExistOrExpired'))
-    return core.ok(matching[0] ?? null)
-  }
-
-  /** 检查用户名是否已存在 */
-  async existsByUsername(username: string, tx?: DmlWithTxOperations): Promise<HaiResult<boolean>> {
-    return this.existsBy('username = ?', [username], tx)
-  }
-
-  /** 检查邮箱是否已存在 */
-  async existsByEmail(email: string, tx?: DmlWithTxOperations): Promise<HaiResult<boolean>> {
-    return this.existsBy('email = ?', [email], tx)
+    const named = await this.findByUsername(identifier, tx)
+    return !named.success || named.data
+      ? named
+      : this.findByContact(identifier.includes('@')
+          ? 'email'
+          : 'phone', identifier, tx)
   }
 
   /**
@@ -706,21 +681,6 @@ class DbUserRepository extends BaseReldbCrudRepository<StoredUser> implements Us
       }),
       cause,
     )
-  }
-
-  /**
-   * 按条件检查是否存在
-   *
-   * @param where - SQL WHERE 条件
-   * @param params - 绑定参数
-   * @param tx - 可选事务句柄
-   */
-  private async existsBy(where: string, params: unknown[], tx?: DmlWithTxOperations): Promise<HaiResult<boolean>> {
-    const result = await this.exists({ where, params }, tx)
-    if (!result.success) {
-      return this.buildQueryError(result.error, result.error)
-    }
-    return core.ok(result.data)
   }
 
   /**

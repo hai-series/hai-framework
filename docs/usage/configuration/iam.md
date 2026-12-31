@@ -40,7 +40,7 @@ Core 在 YAML 基础上应用 `HAI_IAM` 整体 JSON 或 `HAI_IAM_*` 字段覆盖
 
 | 路径 | 类型与约束 | 缺省或必填条件 | 作用 |
 | --- | --- | --- | --- |
-| `register.enabled` | 布尔值 | `true` | 允许访客自助注册及 OTP 首次注册。已有用户仍可使用启用的登录方式，管理员可独立创建账号。 |
+| `register.enabled` | 布尔值 | `true` | 允许访客自助注册及 OTP 首次注册。已有用户仍可使用启用的登录方式，管理员可独立创建账号。首次通过 OTP 注册时生成独立用户名，与邮箱或手机号分开保存。 |
 | `register.defaultAccountStatus` | `active` 或 `dormant` | `active` | 自助注册、OTP 首次注册和外部登录新账号的初始状态。休眠账号由管理员激活后登录。 |
 
 <a id="password"></a>
@@ -171,7 +171,7 @@ externalProviders:
 | `passwordReset.resetUrl` | HTTP(S) 绝对 URL | 可省略 | 默认发送回调把重置令牌作为 `token` 查询参数加入该 URL。省略时模板变量 `resetUrl` 是令牌本身。 |
 | `passwordReset.tokenExpiresIn` | 整数，至少 300 秒 | `3600` | 重置与初始设密邀请的令牌有效期。 |
 | `passwordReset.maxAttempts` | 正整数 | `3` | 有效重置令牌可提交的次数，密码策略校验失败也计次。 |
-| `initialCredentials.enabled` | 布尔值 | `false` | 允许管理员通过一次性邀请让用户设密。需启用重置并准备目标账号的接收渠道。 |
+| `initialCredentials.enabled` | 布尔值 | `false` | 允许管理员通过一次性邀请让用户设密。需启用重置并准备目标账号的接收渠道。创建账号前，系统按 `passwordReset.mode` 校验规范化后的邮箱或手机号。 |
 
 <a id="example-email-otp-invite"></a>
 

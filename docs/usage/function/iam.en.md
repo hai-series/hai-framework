@@ -239,6 +239,8 @@ async function signInWithEmailCode(email: string, code: string, context: AuthReq
 
 The code is bound to the account or unregistered contact resolved at issuance. Changing the contact binding does not transfer the code to a new principal. A consumed code expires immediately and the resend cooldown still applies. With public registration enabled (`register.enabled`), the account and default role commit together. [OTP records](../data/iam.en.md#cache-iam-otp)
 
+IAM generates a separate username when a verification code creates an account. Use `user.id` to identify the account and read contact details from `email` or `phone`. After the contact is unbound, a new account can request a fresh code for it.
+
 #### Scenario: Use ALTCHA in a custom form
 
 Enable `captcha.enabled`. The server issues a `login` challenge and the browser uses the Altcha solver to compute `solution`. The sign-in request submits the JSON string `{ id, solution }` with the credentials. Built-in forms do this automatically. Request a new challenge after a failed sign-in or expiry.
@@ -387,6 +389,14 @@ async function setMaintenance(paused: boolean) {
 
 ### Maintain accounts, profiles and passwords · `iam.user`
 
+IAM stores and returns trimmed, lowercase email addresses and phone numbers without whitespace or hyphens. Omit a field to keep it or send an empty string to unbind it. Sign in again after changing a contact.
+
+Password sign-in, renewal and reset look up the supplied username first, then the normalized contact. Password reset always returns the same response and sends a notification only for an eligible account.
+
+`iam.user.deleteUser` removes the account, its role assignments and all its API keys in one transaction. If any step fails, the transaction rolls back.
+
+Pass `{ accessToken }` as the third argument for self-service uploads. Servers must authorize administrative actions before calling IAM. After checking `success`, verify the storage origin, account directory and file type before deleting the file identified by `previousAvatarUrl`.
+
 Self-service operations use the holder’s access token. Administrative operations use an authorized target user ID. Use the combined method to commit profile and role changes in one transaction.
 
 User, permission and API key lists treat `search` as a literal substring. For example, `%`, `_` and `!` in `50%_off!` match those exact characters. Case sensitivity follows the database and column collation.
@@ -403,9 +413,10 @@ User, permission and API key lists treat `search` as a literal substring. For ex
 | `iam.user.listUsers(options?)` | Filter and paginate users | `options?: ListUsersOptions` · Select accounts, ordering, pagination, and included relations · [Object arguments](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ authSource: 'ldap', include: ['authSource', 'roles'] })` |
 | `iam.user.getCurrentUser(accessToken)` | Read the current token holder profile | `accessToken: string` access token for the current session | `User` | `await iam.user.getCurrentUser(accessToken)` |
 | `iam.user.updateCurrentUser(accessToken, data)` | Update the current token holder profile | `accessToken: string` access token for the current session · `data: UpdateCurrentUserInput` · [Object arguments](#users-arguments) | `User` | `await iam.user.updateCurrentUser(accessToken, { displayName: 'Alice' })` |
-| `iam.user.updateUser(userId, data)` | Update a user by ID | `userId: string` target user ID · `data: Partial<User>` contains fields to change. See the writable-fields guidance in this section | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
+| `iam.user.updateUser(userId, data)` | Update a user by ID | `userId: string` target user ID · `data: Partial<Omit<User, 'avatarUrl'>>` contains fields to change. See the writable-fields guidance in this section | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
+| `iam.user.replaceAvatar(userId, avatarUrl, options?)` | Replace the avatar under the account row lock | `userId: string` account · `avatarUrl: string` nonempty URL · `options?: { accessToken: string }` self-service session | `{ previousAvatarUrl?: string }` with no previous URL for the first or an unchanged avatar | `await iam.user.replaceAvatar(userId, avatarUrl, { accessToken })` |
 | `iam.user.updateUserWithRoles(userId, input)` | Save the profile, roles and optional `resetPassword` atomically. A rejected password leaves all fields unchanged | `userId: string` · `input: UpdateUserWithRolesInput` | `User` or an error after rollback | `await iam.user.updateUserWithRoles(userId, { profile: { displayName: 'Alice' }, roleIds: [reviewerRoleId] })` |
-| `iam.user.deleteUser(userId)` | Delete a user | `userId: string` target user ID | `void` | `await iam.user.deleteUser(userId)` |
+| `iam.user.deleteUser(userId)` | Delete a user and retrieve the last avatar URL | `userId: string` authorized target | `{ previousAvatarUrl?: string }` with no URL if unset | `await iam.user.deleteUser(userId)` |
 | `iam.user.adminResetPassword(userId, newPassword)` | Reset a password as an administrator | `userId: string` target user ID · `newPassword: string` new password subject to the current policy | `void` | `await iam.user.adminResetPassword(userId, newPassword)` |
 | `iam.user.renewPassword(input)` | Replace an expired or initial password using original credentials | `input` requires `identifier`, current `password`, `newPassword`, and optional `captcha` | `void` | `await iam.user.renewPassword({ identifier, password, newPassword })` |
 | `iam.user.changePassword(userId, oldPassword, newPassword)` | Change a password after verifying the old one | `userId: string` target user ID · `oldPassword: string` current password · `newPassword: string` new password subject to the current policy | `void` | `await iam.user.changePassword(userId, oldPassword, newPassword)` |
@@ -423,7 +434,7 @@ User, permission and API key lists treat `search` as a literal substring. For ex
 | --- | --- |
 | `RegisterOptions` | `username` and `password` are required. Optional fields are `email`, `phone`, `displayName`, `metadata` and the public registration proof `captcha`. `accountType` defaults to `permanent`. A `temporary` account needs a future `accountExpiresAt: Date`. `accountStatus` is `active`, `dormant` or `closed`. Public registration uses `register.defaultAccountStatus`. |
 | `management.roleIds / UpdateUserWithRolesInput` | On creation and invitation, supply the complete set of role IDs. Omit it to use the default role or pass `[]` to assign none. For updates, `profile` is a partial patch. Omitted `roleIds` preserves assignments and `[]` clears them. A role error rolls back the entire update. |
-| `UpdateCurrentUserInput` | Writable fields are `username`, `email`, `phone`, `displayName`, `avatarUrl` and `metadata`. Omitted fields are preserved. Changing or clearing email or phone clears its verification and invalidates existing sessions and reset credentials. Ordinary profile changes such as display name allow the session to continue. |
+| `UpdateCurrentUserInput` | Writable fields are `username`, `email`, `phone`, `displayName`, `metadata`. Profile updates by users and administrators merge `metadata` by key. Send `{ metadata: { theme: 'dark' } }` to keep other preferences or `{ metadata: { theme: null } }` to remove the theme. Profile updates reject `avatar` and `avatarUrl`. Use the dedicated upload endpoint for avatars. |
 | `ListUsersOptions / include` | `page` starts at 1. `pageSize` defaults to 20 and is capped at 200. `search` matches username, email, phone or display name. `roleCode` matches exactly before pagination. `accountStatus` filters account state. `sortBy` accepts `username`, `email`, `displayName`, `accountStatus` and `createdAt`. `sortDirection` is `asc` or `desc`, with newest creation first by default. `include: ['roles']` loads roles. Batch reads accept up to 1000 IDs, deduplicate in input order and omit missing records. |
 | `ListUsersOptions.authSource` | Filter by `local`, `ldap` or `oauth2` before paging. Use `include: ['authSource']` for distinct `authSources`. Unlinked accounts return `['local']`. [Response example](../data/iam.en.md#response-user-list) |
 | `User / RegisterResult` | `User` carries public profile details, account status, expiry, contact verification flags and timestamps. `RegisterResult` adds optional `agreements`. Applications still authorize field disclosure. |
@@ -431,6 +442,8 @@ User, permission and API key lists treat `search` as a literal substring. For ex
 #### Scenario: Invite a reviewer and confirm their role
 
 The administrator is allowed to assign the reviewer role. Enable `initialCredentials.enabled` and `passwordReset.enabled` and set up the delivery channel. Use the verified role ID. IAM sends the one-time invitation after committing the account and roles. If delivery is uncertain, the committed account and roles remain. Check the provider before initiating recovery.
+
+This example uses `passwordReset.mode: email`. For SMS, set the mode to `phone` and provide a phone number. IAM validates the destination before creating the account. A trimmed email address must have a valid email format. After removing spaces and hyphens, a phone number must contain at least eight digits with an optional leading `+`. A missing or invalid destination returns `INVALID_ARGUMENT`. Correct it and retry with the same username.
 
 ```ts
 async function inviteReviewer(username: string, email: string, reviewerRoleId: string) {

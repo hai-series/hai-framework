@@ -38,7 +38,7 @@ Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個�
 
 | パス | 型と制約 | 既定値・必須条件 | 効果 |
 | --- | --- | --- | --- |
-| `register.enabled` | 真偽値 | `true` | セルフサービスの新規登録と OTP による初回登録を許可します。既存ユーザーのログインと管理者による作成は独立しています。 |
+| `register.enabled` | 真偽値 | `true` | セルフサービスの新規登録と OTP による初回登録を許可します。既存ユーザーのログインと管理者による作成は独立しています。OTP で初めて登録すると、メールアドレスや電話番号とは別にユーザー名が生成されます。 |
 | `register.defaultAccountStatus` | `active` または `dormant` | `active` | セルフサービス登録、OTP の初回登録、外部ログインで作成するアカウントの初期状態です。休眠アカウントは管理者が有効化してからログインできます。 |
 
 <a id="password"></a>
@@ -169,7 +169,7 @@ externalProviders:
 | `passwordReset.resetUrl` | HTTP(S) の絶対 URL | 省略可 | 既定の送信処理が `token` クエリパラメーターを追加します。省略時はテンプレート変数 `resetUrl` にトークン自体が入ります。 |
 | `passwordReset.tokenExpiresIn` | 整数、300 秒以上 | `3600` | 再設定と初回パスワード設定の招待に使うトークンの有効期間です。 |
 | `passwordReset.maxAttempts` | 正の整数 | `3` | 有効なトークンを使った送信の上限です。パスワードポリシーの検証失敗も一回に数えます。 |
-| `initialCredentials.enabled` | 真偽値 | `false` | 管理者が一回限りのパスワード設定の招待を送れるようにします。再設定の有効化と、対象アカウントの受信経路が必要です。 |
+| `initialCredentials.enabled` | 真偽値 | `false` | 管理者が一回限りのパスワード設定の招待を送れるようにします。再設定の有効化と、対象アカウントの受信経路が必要です。アカウントの作成前に、`passwordReset.mode` に応じて正規化したメールアドレスまたは電話番号を検証します。 |
 
 <a id="example-email-otp-invite"></a>
 

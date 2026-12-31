@@ -1,5 +1,10 @@
 {
+  "iam_avatarUrlRequired": "新しいアバターの URL を指定してください。",
+  "iam_avatarUpdateOnly": "アバターの変更には専用の API を使用してください。",
+  "iam_metadataInvalid": "有効なメタデータオブジェクトを指定してください。",
   "iam_invitationDisabled": "招待機能が無効、または必要な通知経路が利用できません。",
+  "iam_invitationEmailInvalid": "招待先の有効なメールアドレスを入力してください。",
+  "iam_invitationPhoneInvalid": "招待先の電話番号を 8 桁以上の数字で正しく入力してください。",
   "iam_invitationDeliveryUnknown": "アカウントは作成済みですが招待の配送は未確認です。配送状況を確認してから再設定通知を要求してください。",
   "iam_reauthenticationRequired": "この操作を続けるにはパスワードを再確認してください。",
   "iam_loginAccessDenied": "このアドレスまたは時間帯からのログインは許可されていません。",
@@ -50,6 +55,7 @@
   "iam_sessionNotExist": "セッションが存在しません",
   "iam_usernameAlreadyExist": "ユーザー名は既に存在します",
   "iam_emailAlreadyUsed": "メールアドレスは既に使用されています",
+  "iam_phoneAlreadyUsed": "電話番号は既に使用されています",
   "iam_originalPasswordWrong": "ユーザー名またはパスワードが正しくありません。",
   "iam_featureNotImplemented": "この機能は実装されていません",
   "iam_userAlreadyExist": "ユーザーは既に存在します",

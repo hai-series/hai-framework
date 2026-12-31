@@ -13,13 +13,14 @@ import type { UserRepository } from '../../user/iam-user-repository-user.js'
 import type { StoredUser } from '../../user/iam-user-types.js'
 import type { AuthStrategy, Credentials } from '../iam-authn-types.js'
 import type { OtpRepository, OtpSubject } from './iam-authn-otp-repository-otp.js'
+import { randomBytes } from 'node:crypto'
 import { core } from '@h-ai/core'
-import { reldb } from '@h-ai/reldb'
+import { HaiReldbError, reldb } from '@h-ai/reldb'
 
 import { OtpConfigSchema } from '../../iam-config.js'
 import { iamM } from '../../iam-i18n.js'
 import { HaiIamError } from '../../iam-types.js'
-import { isUserActive, normalizeIamContact, toUser } from '../../user/iam-user-utils.js'
+import { isUserActive, normalizeIamContact, PHONE_IDENTIFIER_REGEX, toUser } from '../../user/iam-user-utils.js'
 import {
   checkAccountLock,
   ensureCredentialType,
@@ -28,7 +29,6 @@ import {
 } from '../iam-authn-utils.js'
 
 const logger = core.logger.child({ module: 'iam', scope: 'otp-strategy' })
-const PHONE_IDENTIFIER_REGEX = /^\+?\d{8,}$/
 
 /**
  * OTP 认证策略配置
@@ -173,22 +173,27 @@ export function createOtpStrategy(config: OtpStrategyConfig): OtpStrategyResult 
     if (role && !role.success)
       return role
 
+    // 联系方式可以解绑再分配，不能同时占用永久的用户名。
+    const username = `otp_${randomBytes(8).toString('hex')}`
     return reldb.tx.wrapResult(async (tx) => {
       const created = await config.userRepository.create({
-        username: identifier,
+        username,
         [channel]: identifier,
         accountStatus: defaultAccountStatus,
         emailVerified: channel === 'email',
         phoneVerified: channel === 'phone',
       }, tx)
-      if (!created.success)
-        return created
+      if (!created.success) {
+        return created.error.code === HaiReldbError.DUPLICATE_ENTRY.code
+          ? core.err(HaiIamError.USER_ALREADY_EXISTS, iamM('iam_userAlreadyExist'))
+          : created
+      }
 
-      const found = await config.userRepository.findByOtpContact(channel, identifier, tx)
+      const found = await config.userRepository.findByContact(channel, identifier, tx)
       if (!found.success)
         return found
       const user = found.data
-      if (!user || user.username !== identifier)
+      if (!user || user.username !== username)
         return core.err(HaiIamError.OTP_INVALID, iamM('iam_otpNotExistOrExpired'))
 
       if (role?.data && config.assignRegistrationRole) {
@@ -217,7 +222,7 @@ export function createOtpStrategy(config: OtpStrategyConfig): OtpStrategyResult 
         return core.err(HaiIamError.LOGIN_DISABLED, iamM('iam_identifierTypeNotSupported'))
       const identifier = normalizeIamContact(channel, submitted)
 
-      const userResult = await config.userRepository.findByOtpContact(channel, identifier)
+      const userResult = await config.userRepository.findByContact(channel, identifier)
       if (!userResult.success) {
         return userResult
       }
@@ -294,7 +299,7 @@ export function createOtpStrategy(config: OtpStrategyConfig): OtpStrategyResult 
     if (!channel || !isChannelEnabled(channel))
       return core.err(HaiIamError.LOGIN_DISABLED, iamM('iam_identifierTypeNotSupported'))
     const identifier = normalizeIamContact(channel, submitted)
-    const user = await config.userRepository.findByOtpContact(channel, identifier)
+    const user = await config.userRepository.findByContact(channel, identifier)
     if (!user.success)
       return user
 

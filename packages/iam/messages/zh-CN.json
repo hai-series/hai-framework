@@ -1,5 +1,10 @@
 {
+  "iam_avatarUrlRequired": "请提供新头像地址。",
+  "iam_avatarUpdateOnly": "请通过专用头像接口更换头像。",
+  "iam_metadataInvalid": "请提供有效的扩展属性对象。",
   "iam_invitationDisabled": "邀请功能未启用，或所需通知通道未就绪。",
+  "iam_invitationEmailInvalid": "请填写有效的邀请邮箱。",
+  "iam_invitationPhoneInvalid": "请填写有效的邀请手机号，至少包含 8 位数字。",
   "iam_invitationDeliveryUnknown": "账号已创建，邀请投递尚未确认。请核对投递后再请求新的重置通知。",
   "iam_reauthenticationRequired": "请重新验证密码后继续此操作。",
   "iam_loginAccessDenied": "当前地址或时段不允许登录。",
@@ -50,6 +55,7 @@
   "iam_sessionNotExist": "会话不存在",
   "iam_usernameAlreadyExist": "用户名已存在",
   "iam_emailAlreadyUsed": "邮箱已被使用",
+  "iam_phoneAlreadyUsed": "手机号已被使用",
   "iam_originalPasswordWrong": "用户名或密码不正确",
   "iam_featureNotImplemented": "功能暂未实现",
   "iam_userAlreadyExist": "用户已存在",

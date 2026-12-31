@@ -236,6 +236,16 @@ const consumed = await iam.ticket.consume(issued.data.ticket, { purpose: 'ai-aud
 
 ### 用户管理 — `iam.user`
 
+邮箱去除首尾空白并转小写，手机号去除空白和连字符。IAM 存储并返回规范化值，每列各自唯一。省略保留原值，空字符串解除绑定并存为 `NULL`。实际换绑会使旧会话失效。密码登录、续期与找回密码先查原始用户名，再查询规范化联系方式。`USER_ALREADY_EXISTS` 的 `publicExt.field` 标识冲突字段，HTTP 响应读取 `error.ext.field`。
+
+验证码首登自动注册的用户名独立生成。使用 `user.id` 关联账号，联系方式读取 `email` 或 `phone`。更新本人资料成功后以事务结果构造响应，角色取自本次已验证的会话。实际换绑后旧令牌会失效。
+
+每次上传头像使用独立存储键。本人上传后调用 `iam.user.replaceAvatar(id, avatarUrl, { accessToken })` 复核身份。管理端先验证操作权限，换图可省略第三个参数，删除账号并取得旧头像用 `iam.user.deleteUser(id)`。只有 `success` 为真时才清理 `previousAvatarUrl` 对应的本账号托管文件。上传绑定失败时回读账号，确认新文件未绑定再清理。
+
+`deleteUser` 在同一事务中删除账号、角色关联和该账号的全部 API Key。即使停用 API Key 登录也会清理已有表，失败时整笔回滚。
+
+保存主题用 `iam.user.updateCurrentUser(token, { metadata: { theme: 'dark' } })`。本人和管理员更新都在账号事务内按 JSON Merge Patch 合并，省略的键保留，`null` 删除键。普通资料接口不接收 `avatar` 或 `avatarUrl`，使用专用上传接口。
+
 用户、权限和 API Key 列表的 `search` 都按字面查找子串。例如 `50%_off!` 中的 `%`、`_` 和 `!` 都匹配字符本身。大小写规则取决于数据库和列的排序规则。
 
 | 方法                        | 签名                                                                        | 说明                                                              |
@@ -249,8 +259,9 @@ const consumed = await iam.ticket.consume(issued.data.ticket, { purpose: 'ai-aud
 | `getUsers`                  | `(ids, options?) => Promise<HaiResult<User[]>>`                             | 批量公开用户，上限 1000；去重输入顺序、缺失省略、可 include roles |
 | `listUsers`                 | `(options?: ListUsersOptions) => Promise<HaiResult<PaginatedResult<User>>>` | 用户列表（搜索、角色与认证来源筛选、白名单排序、分页）        |
 | `updateUser`                | `(id, data) => Promise<HaiResult<User>>`                                    | 更新用户信息                                                      |
+| `replaceAvatar` | `(id, avatarUrl, options?: { accessToken: string }) => Promise<HaiResult<{ previousAvatarUrl?: string }>>` | 在账号事务内替换头像并返回旧地址 |
 | `updateUserWithRoles`       | `(id, { profile?, roleIds?, resetPassword? }) => Promise<HaiResult<User>>`                  | 同一事务提交账号、角色和可选的新密码。省略 roleIds 保留角色，[] 清空 |
-| `deleteUser`                | `(id) => Promise<HaiResult<void>>`                                          | 删除用户（自动清除会话）                                          |
+| `deleteUser` | `(id) => Promise<HaiResult<{ previousAvatarUrl?: string }>>` | 删除用户并返回事务内取得的头像地址 |
 | `changePassword`            | `(id, old, new) => Promise<HaiResult<void>>`                                | 修改密码（自动清除会话）                                          |
 | `changeCurrentUserPassword` | `(token, old, new) => Promise<HaiResult<void>>`                             | 当前用户修改密码（通过令牌识别）                                  |
 | `requestPasswordReset`      | `(email) => Promise<HaiResult<void>>`                                       | 请求密码重置（防枚举）                                            |
@@ -261,6 +272,8 @@ const consumed = await iam.ticket.consume(issued.data.ticket, { purpose: 'ai-aud
 `iam.user.listUsers({ authSource: 'ldap', include: ['authSource'] })` 先按绑定、角色和状态筛选，再分页。`authSource` 可选 `ldap`、`oauth2` 或 `local`，其中 `local` 表示无外部绑定。成功后从 `data.items` 各行读取 `authSources`，同一类型只出现一次。
 
 管理员先校验目标角色的分配权限，再向 `createUser` 或 `inviteUser` 的第二个参数传入完整角色 ID 集合。省略时用 `rbac.defaultRole`，`[]` 表示不分配角色。角色写入失败时账号一并回滚。邀请投递结果未知时保留已提交的账号和角色。
+
+`inviteUser` 在写入前按 `passwordReset.mode` 校验规范化后的邮箱或手机号。目标缺失或格式错误返回 `INVALID_ARGUMENT`，不会创建账号或发送邀请。
 
 ### RBAC 授权 — `iam.authz`
 
