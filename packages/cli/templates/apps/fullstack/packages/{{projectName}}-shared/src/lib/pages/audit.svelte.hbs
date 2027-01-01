@@ -297,7 +297,7 @@
       {/if}
       {#each filters as filter (filter.key)}
         {#if filter.value}
-          {@const text = `${filter.label} · ${filter.value}`}
+          {const text = $derived(`${filter.label} · ${filter.value}`)}
           <Tag closable class='max-w-full' removeLabel={m.remove_filter({ filter: text })} onclose={() => removeFilter(filter.key)}>
             <span class='truncate' title={text}>{text}</span>
           </Tag>
@@ -305,7 +305,7 @@
       {/each}
     {/snippet}
     {#snippet tableCell(row, key)}
-      {@const entry = byId.get(String(row.id))}
+      {const entry = $derived(byId.get(String(row.id)))}
       {#if entry}
         {#if key === 'createdAt'}<span class="whitespace-nowrap text-xs">{store.formatDate(entry.createdAt)}</span>
         {:else if key === 'username'}{entry.username || m.audit_system()}
@@ -319,7 +319,7 @@
     {/snippet}
     {#snippet detailExtra(row)}
       <!-- 列表已按契约校验。详情绑定点击行的快照，刷新列表不会让已打开的详情变空。 -->
-      {@const selected = row as ManagementStore['audit'][number]}
+      {const selected = $derived(row as ManagementStore['audit'][number])}
       {#if selected}
         <dl class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-sm">
           <dt>{m.audit_request_id()}</dt><dd class='break-all'>{selected.requestId ?? '—'}</dd>

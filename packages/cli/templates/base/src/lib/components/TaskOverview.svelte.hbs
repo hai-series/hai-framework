@@ -43,7 +43,10 @@
         <span class='grid size-8 shrink-0 place-items-center rounded-full border border-base-content/20 text-sm font-semibold tabular-nums text-base-content/80' aria-hidden='true'>{index + 1}</span>
       {/if}
       <div class='min-w-0'>
-        <p class='pt-1 font-semibold' class:line-through={completed[index]}>{task.title()}</p>
+        <p class={[
+          'pt-1 font-semibold',
+          { 'line-through': completed[index] },
+        ]}>{task.title()}</p>
         <p class='mt-1 text-sm leading-6 text-base-content/80'>{task.detail()}</p>
       </div>
     </li>

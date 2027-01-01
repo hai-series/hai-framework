@@ -99,7 +99,7 @@ async function jobEmpty(name, deadline) {
 }
 
 /** 只有本轮拥有的完整进程树已退出才成功；失败时调用方必须保留临时目录。 */
-export async function stopOwned(child) {
+export async function stopOwned(child, signal = 'SIGTERM') {
   const owner = owners.get(child)
   if (!owner)
     throw new Error('Cannot stop a process that is not owned by the startup runner')
@@ -115,7 +115,7 @@ export async function stopOwned(child) {
         throw new Error('Could not stop the Windows startup Job owner')
     }
     else if (child.pid) {
-      await signalOwned(child.pid, 'SIGTERM')
+      await signalOwned(child.pid, signal)
     }
     let forced = false
     while (performance.now() < deadline) {

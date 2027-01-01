@@ -35,7 +35,7 @@ import { parse, stringify } from 'yaml'
 import { createProject } from '../src/commands/cli-create.js'
 import { createDeployFixtureCleanupReport, createDeployTestFixture, DEPLOY_FIXTURE_API_PORT, DEPLOY_FIXTURE_WEB_PORT, ensureDeployTestBaseImage, executeDeployTestFixture, recordDeployTestImage, removeDeployTestFixture, removeDeployTestImages, testContainerRuntimeCandidates } from './helpers/deploy-container-fixture.js'
 import { createDeployTestCommands, DeployTestCommandError } from './helpers/deploy-test-command.js'
-import { installScenarios } from './helpers/scaffold-scenarios.js'
+import { installScenarios, useLocalDependencies } from './helpers/scaffold-scenarios.js'
 
 /** 尊重显式测试引擎，否则优先 Podman；用 version 确认引擎可达。 */
 function detectRuntime(): 'podman' | 'docker' | null {
@@ -676,29 +676,16 @@ function useLocalPackages(project: string): void {
     throw new Error('Run test:deploy-gates to validate current package archives')
   const archives = path.join(project, '.hai-packages')
   mkdirSync(archives)
-  const overrides: Record<string, string> = {}
   const localSpecifiers: Record<string, string> = {}
   for (const [name, specifier] of Object.entries(specifiers)) {
     const source = specifier.slice('file:'.length)
     const filename = path.basename(source)
     copyFileSync(source, path.join(archives, filename))
     localSpecifiers[name] = `file:./.hai-packages/${filename}`
-    const edges = JSON.parse(process.env.HAI_CLI_PACKAGE_OVERRIDES ?? '{}') as Record<string, string>
-    for (const [edge, value] of Object.entries(edges)) {
-      if (value === specifier)
-        overrides[edge] = `file:./.hai-packages/${filename}`
-    }
   }
   const workspaceFile = path.join(project, 'pnpm-workspace.yaml')
   const workspace = parse(readFileSync(workspaceFile, 'utf8')) as { overrides?: Record<string, string>, catalog?: Record<string, string> }
-  workspace.overrides = {
-    ...workspace.overrides,
-    ...overrides,
-  }
-  for (const name of Object.keys(localSpecifiers)) {
-    if (workspace.catalog)
-      delete workspace.catalog[name]
-  }
+  useLocalDependencies(workspace, localSpecifiers)
   writeFileSync(workspaceFile, stringify(workspace))
   const visit = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {

@@ -498,17 +498,14 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
         // 工作区回退仍从实际部署包导入，以便按包路径加载交付脚本。
         modulePath = createRequire(import.meta.url).resolve('@h-ai/deploy')
       }
-      // 从实际部署包解析 Core，兼容 CLI 与部署包使用不同版本的情况。
-      try {
-        const corePath = createRequire(modulePath).resolve('@h-ai/core')
-        const { core: deployCore } = await import(pathToFileURL(corePath).href) as typeof import('@h-ai/core')
-        if (!originalLogLevels.has(deployCore)) {
-          originalLogLevels.set(deployCore, deployCore.logger.getLevel())
-          if (initialLevel)
-            deployCore.logger.setLevel(initialLevel)
-        }
+      // 全局 CLI 和目标工程可各自安装 Core，交互期间统一日志级别并在退出时分别还原。
+      const corePath = createRequire(modulePath).resolve('@h-ai/core')
+      const { core: deployCore }: typeof import('@h-ai/core') = await import(pathToFileURL(corePath).href)
+      if (!originalLogLevels.has(deployCore)) {
+        originalLogLevels.set(deployCore, deployCore.logger.getLevel())
+        if (initialLevel)
+          deployCore.logger.setLevel(initialLevel)
       }
-      catch { /* 若缺少部署包的依赖，由 deploy 导入错误统一提示。 */ }
       deployModule = await import(pathToFileURL(modulePath).href)
     }
     catch {

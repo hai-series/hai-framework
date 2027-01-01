@@ -232,7 +232,10 @@
       <Button variant='outline' size='sm' disabled={store.loading} onclick={() => failed && store.loadUsers(failed.page, failed.filters)}>{m.users_retry()}</Button>
     </div>
   {/if}
-  <div class='min-h-0 flex-1 flex-col' class:flex={!failed || store.users.length > 0} class:hidden={!!failed && !store.users.length} inert={!!failed}>
+  <div class={[
+    'min-h-0 flex-1 flex-col',
+    { flex: !failed || store.users.length > 0, hidden: !!failed && !store.users.length },
+  ]} inert={!!failed}>
     <CrudPage {crud} {data} {nav} {pagination} showResultCount rowClickDetail={false}
       showHeader={false} loading={store.loading}
       tablePreferencesKey={store.usersPreferencesKey} sortableColumns={columns.filter(c => c.sortable)}
@@ -249,7 +252,7 @@
       {#snippet filterSummary()}
         {#each filters as filter (filter.key)}
           {#if filter.value}
-            {@const text = `${filter.label} · ${filter.value}`}
+            {const text = $derived(`${filter.label} · ${filter.value}`)}
             <Tag closable class='max-w-full' removeLabel={m.remove_filter({ filter: text })} onclose={() => void store.removeUserFilter(filter.key)}>
               <span class='truncate' title={text}>{text}</span>
             </Tag>
@@ -257,7 +260,7 @@
         {/each}
       {/snippet}
       {#snippet tableCell(row, key)}
-        {@const user = byId.get(String(row.id))}
+        {const user = $derived(byId.get(String(row.id)))}
         {#if user}
           {#if key === 'username'}
             <div class='flex items-center gap-3'>
@@ -286,7 +289,7 @@
         {/if}
       {/snippet}
       {#snippet listItemActions(row)}
-        {@const user = byId.get(String(row.id))}
+        {const user = $derived(byId.get(String(row.id)))}
         {#if user && !failed}{@render userActions(user)}{/if}
       {/snippet}
     </CrudPage>
@@ -294,7 +297,7 @@
 </section>
 
 {#snippet userCard(row: Record<string, unknown>)}
-  {@const user = byId.get(String(row.id))}
+  {const user = $derived(byId.get(String(row.id)))}
   {#if user}
     <div data-testid='user-cards'>
       <Card bordered shadow={false}>

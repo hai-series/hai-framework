@@ -38,8 +38,9 @@ function restore(directory) {
 }
 function stop() {
   interrupted = true
+  // Playwright 通过 SIGINT 执行 teardown，回收它在独立会话中启动的 webServer。
   if (child)
-    stopping ||= stopOwned(child).catch((error) => { cleanupFailure = error })
+    stopping ||= stopOwned(child, 'SIGINT').catch((error) => { cleanupFailure = error })
 }
 process.once('SIGINT', stop)
 process.once('SIGTERM', stop)

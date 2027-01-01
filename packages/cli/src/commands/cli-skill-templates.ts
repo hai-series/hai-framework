@@ -13,33 +13,6 @@ import Handlebars from 'handlebars'
 import { cliM } from '../cli-i18n.js'
 
 /**
- * 模块名到 Skill 目录名的映射
- */
-const MODULE_SKILL_MAP: Record<string, string> = {
-  'db': 'hai-reldb',
-  'reldb': 'hai-reldb',
-  'cache': 'hai-cache',
-  'iam': 'hai-iam',
-  'credential': 'hai-credential',
-  'storage': 'hai-storage',
-  'ai': 'hai-ai',
-  'tools': 'hai-tools',
-  'crypto': 'hai-crypto',
-  'payment': 'hai-payment',
-  'vecdb': 'hai-vecdb',
-  'datapipe': 'hai-datapipe',
-  'reach': 'hai-reach',
-  'feedback': 'hai-feedback',
-  'scheduler': 'hai-scheduler',
-  'audit': 'hai-audit',
-  'deploy': 'hai-deploy',
-  'kit': 'hai-kit',
-  'ui': 'hai-ui',
-  'api-client': 'hai-api-client',
-  'capacitor': 'hai-capacitor',
-}
-
-/**
  * 各 appType 互斥的 Skill。
  *
  * 生成样板工程时，默认复制 templates/skills 下所有 hai-* Skill，
@@ -421,21 +394,19 @@ async function resolveBridgeSource(
  * 默认复制 templates/skills 下所有 hai-* Skill，再按 appType 排除互斥项。
  *
  * @param projectPath - 用户项目根目录
- * @param _features - 预留参数；保留签名兼容 createProject 调用方
  * @param appType - 应用类型（api 类型不复制 UI Skill）
  * 写入 .agents/skills 与各工具桥接文件；模板目录缺失时返回空数组，文件错误抛出。
  * @param projectName - 项目名称，用于渲染桥接说明。
  * @returns 本次复制的 Skill 与桥接文件路径。
  * @example 模块内部上下文
  * ```ts
- * const files = await generateSkillFiles(process.cwd(), ['ai'], 'api', 'shop')
- * // API 模板复制整个兼容 Skill 目录；features 参数不作为能力裁剪开关。
+ * const files = await generateSkillFiles(process.cwd(), 'api', 'shop')
+ * // API 模板排除仅供前端使用的技能。
  * ```
  */
 export async function generateSkillFiles(
   projectPath: string,
-  _features: string[],
-  appType?: string,
+  appType: AppType,
   projectName?: string,
 ): Promise<string[]> {
   const templatesDir = getSkillTemplatesDir()
@@ -447,7 +418,7 @@ export async function generateSkillFiles(
   const copiedFiles: string[] = []
 
   const templateSkillNames = await listTemplateSkillNames(templatesDir)
-  const compatibleSkillNames = resolveCompatibleSkillNames(templateSkillNames, appType as AppType | undefined)
+  const compatibleSkillNames = resolveCompatibleSkillNames(templateSkillNames, appType)
 
   copiedFiles.push(...await copySkills(templatesDir, compatibleSkillNames, projectPath))
 
@@ -455,43 +426,6 @@ export async function generateSkillFiles(
   copiedFiles.push(...await copyBridgeFiles(templatesDir, projectPath, true, appType, projectName))
 
   return copiedFiles
-}
-
-/**
- * 为已有项目添加单个模块的 Skill 文件
- *
- * 同时补全普通开发所需工作流及缺失参考资源，保留已有文件。
- *
- * @param projectPath - 用户项目根目录
- * @param moduleId - 模块标识（如 'db'、'iam'）
- * @returns 复制的文件路径，若模块无对应 Skill 则返回 null
- * 未映射模块或没有新增文件时返回 null；已有 Skill 与桥接默认不覆盖。
- * @example 模块内部上下文
- * ```ts
- * const files = await generateModuleSkillFile(process.cwd(), 'ai')
- * if (files) {
- *   const generatedCount = files.length
- * }
- * ```
- */
-export async function generateModuleSkillFile(
-  projectPath: string,
-  moduleId: string,
-): Promise<string[] | null> {
-  const skillName = MODULE_SKILL_MAP[moduleId]
-  if (!skillName) {
-    return null
-  }
-
-  const copiedFiles = await generateProjectAiSupport(projectPath, skillName === 'hai-iam'
-    ? [skillName, 'hai-credential']
-    : [skillName], {
-    overwriteSkills: false,
-    overwriteBridgeFiles: false,
-  })
-  return copiedFiles.length > 0
-    ? copiedFiles
-    : null
 }
 
 /**

@@ -35,7 +35,7 @@ export interface AddModuleOptions extends GlobalOptions {
 }
 
 // 可添加的模块与对应包
-const MODULE_MAP: Record<string, { packages: string[], configKey?: string, description: string }> = {
+const MODULE_MAP: Record<FeatureId, { packages: string[], configKey?: string, description: string }> = {
   // iam 依赖 crypto（password hash）/ db（user 存储）/ cache（session 缓存）
   'iam': {
     packages: ['@h-ai/iam'],
@@ -44,15 +44,7 @@ const MODULE_MAP: Record<string, { packages: string[], configKey?: string, descr
       return cliM('cli_featureIamName')
     },
   },
-  // 'db' 和 'reldb' 都映射到 @h-ai/reldb，兼容用户习惯（hai add db 和 hai add reldb 均可）
   'db': {
-    packages: ['@h-ai/reldb'],
-    configKey: 'db',
-    get description() {
-      return cliM('cli_featureDbName')
-    },
-  },
-  'reldb': {
     packages: ['@h-ai/reldb'],
     configKey: 'db',
     get description() {
@@ -288,15 +280,12 @@ export async function addModule(options: AddModuleOptions): Promise<void> {
         },
       })}`)
     }
-    const definition = MODULE_MAP[moduleName]!
+    const selected = moduleName as FeatureId
     const isDeploy = moduleName === 'deploy'
     const packageDir = isDeploy ? project.root : project.packageDir
     const manifest = isDeploy ? project.rootManifest : project.manifest
-    const selected = definition.configKey === 'db'
-      ? 'db'
-      : moduleName as FeatureId
     const features = resolveFeatureDependencies([selected])
-    const packages = new Set(features.flatMap(feature => MODULE_MAP[feature]?.packages ?? []))
+    const packages = new Set(features.flatMap(feature => MODULE_MAP[feature].packages))
     const declared = {
       ...manifest.devDependencies,
       ...manifest.dependencies,
@@ -330,7 +319,7 @@ export async function addModule(options: AddModuleOptions): Promise<void> {
     }
     else {
       for (const feature of features) {
-        const key = MODULE_MAP[feature]?.configKey
+        const key = MODULE_MAP[feature].configKey
         if (!key)
           continue
         const file = path.join(packageDir, 'config', `_${key}.yml`)

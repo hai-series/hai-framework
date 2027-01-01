@@ -91,6 +91,19 @@ async function userEditor(page: Page, username: string, expectedRole?: RegExp) {
   return row
 }
 
+async function saveUser(page: Page, operation: 'create' | 'update') {
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(`/admin/users/${operation}`)),
+    page.getByTestId('user-save').click(),
+  ])
+  expect(response.ok()).toBe(true)
+  await expect(page.getByTestId('user-editor')).not.toBeVisible()
+}
+
+function waitForSessionQuery(page: Page) {
+  return page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/auth/me'))
+}
+
 for (const scenario of [
   { offset: -600_000, width: 1440 },
   { offset: 600_000, width: 390 },
@@ -101,7 +114,12 @@ for (const scenario of [
       const now = Date.now.bind(Date)
       Date.now = () => now() + offset
     }, scenario.offset)
-    await page.goto('./')
+    // 校时提示来自首次加密业务请求，先确认服务器拒绝了时间异常的请求。
+    const [rejected] = await Promise.all([
+      page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/app/info')),
+      page.goto('./'),
+    ])
+    expect(rejected.status()).toBe(400)
     const advice = page.getByRole('alert').filter({ hasText: /同步|synchron|時刻/i })
     await expect(advice).toBeVisible()
     await expect(advice).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/)
@@ -113,7 +131,10 @@ for (const scenario of [
       const now = Date.now.bind(Date)
       Date.now = () => now() - offset
     }, scenario.offset)
-    await page.getByRole('button', { name: /刷新|Refresh|再読み込み/i }).click()
+    await Promise.all([
+      waitForSessionQuery(page),
+      page.getByRole('button', { name: /刷新|Refresh|再読み込み/i }).click(),
+    ])
     await expect(page.getByTestId('login-form')).toBeVisible()
     await expect(advice).toHaveCount(0)
   })
@@ -274,7 +295,11 @@ test('branded authentication, profile layout and blur validation work across scr
   await page.setViewportSize({ width: 390, height: 844 })
   await capture(page, '{{projectName}}-register-mobile.png', testInfo.outputPath('register-mobile.png'))
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.reload()
+  // 页面加载后才会初始化 API 并恢复会话，等本次刷新触发的会话查询完成再检查表单。
+  await Promise.all([
+    waitForSessionQuery(page),
+    page.reload(),
+  ])
   await expect(page.getByTestId('login-form')).toBeVisible()
   await capture(page, '{{projectName}}-login-mobile.png', testInfo.outputPath('login-mobile.png'))
   await page.setViewportSize({ width: 1440, height: 960 })
@@ -862,8 +887,7 @@ test('administrator manages every duty through one lifecycle and the shared pass
   await page.getByTestId('user-username').locator('input').fill(username)
   await page.getByTestId('user-display-name').locator('input').fill('Account policy example')
   await page.getByTestId('user-password').locator('input').fill(password)
-  await page.getByTestId('user-save').click()
-  await expect(page.getByTestId('user-editor')).not.toBeVisible()
+  await saveUser(page, 'create')
   if (testInfo.config.metadata.localRoleFixture) {
     // 仅在本次隔离数据库内补充普通用户角色，模拟导入的多角色账号。
     const dataRoot = process.env.HAI_E2E_DATA_ROOT
@@ -885,8 +909,7 @@ test('administrator manages every duty through one lifecycle and the shared pass
       await expect(page.getByTestId('user-role').locator('input[role="combobox"]')).toHaveAttribute('placeholder', /.+, .+/)
       await expect(page.getByTestId('user-editor')).toContainText(/替换全部现有角色|replaces all current roles|すべて置き換わります/)
       await page.getByTestId('user-display-name').locator('input').fill('Updated account')
-      await page.getByTestId('user-save').click()
-      await expect(page.getByTestId('user-editor')).not.toBeVisible()
+      await saveUser(page, 'update')
       const saved = database.prepare(`SELECT r.code FROM hai_iam_user_roles ur JOIN hai_iam_roles r ON r.id = ur.role_id
         JOIN hai_iam_users u ON u.id = ur.user_id WHERE u.username = ? ORDER BY r.code`).all(username)
       expect(saved.map(row => row.code)).toEqual(['audit_admin', 'user'])
@@ -896,8 +919,7 @@ test('administrator manages every duty through one lifecycle and the shared pass
       const next = '2099-02-20T12:25'
       await expiry.fill(next)
       const timestamp = await page.evaluate(value => new Date(value).getTime(), next)
-      await page.getByTestId('user-save').click()
-      await expect(page.getByTestId('user-editor')).not.toBeVisible()
+      await saveUser(page, 'update')
       expect(policy.get(username)?.account_expires_at).toBe(timestamp)
       expect(policy.get(username)?.credential_version).not.toBe(before?.credential_version)
 
@@ -908,8 +930,7 @@ test('administrator manages every duty through one lifecycle and the shared pass
         account_expires_at = NULL, email = ? WHERE username = ?`).run(otherEmail, username)
       expect(changed.changes).toBe(1)
       await page.getByTestId('user-display-name').locator('input').fill('Renamed')
-      await page.getByTestId('user-save').click()
-      await expect(page.getByTestId('user-editor')).not.toBeVisible()
+      await saveUser(page, 'update')
       const profile = database.prepare('SELECT display_name, email, account_status, account_type, account_expires_at FROM hai_iam_users WHERE username = ?')
       expect(profile.get(username)).toMatchObject({
         display_name: 'Renamed',
@@ -924,8 +945,7 @@ test('administrator manages every duty through one lifecycle and the shared pass
       await page.getByTestId('user-email').locator('input').fill('')
       await page.getByTestId('account-state').click()
       await page.getByRole('option', { name: /^(激活|Active|有効)$/ }).click()
-      await page.getByTestId('user-save').click()
-      await expect(page.getByTestId('user-editor')).not.toBeVisible()
+      await saveUser(page, 'update')
       expect(profile.get(username)).toMatchObject({ display_name: 'Changed elsewhere', email: null, account_status: 'active' })
     }
     finally {
@@ -939,8 +959,7 @@ test('administrator manages every duty through one lifecycle and the shared pass
   await expect(page.getByRole('option')).toHaveCount(3)
   await capture(page, 'account-lifecycle-options.png', testInfo.outputPath('account-lifecycle-options.png'))
   await page.getByRole('option', { name: /^(休眠|Dormant|休止)$/ }).click()
-  await page.getByTestId('user-save').click()
-  await expect(page.getByTestId('user-editor')).not.toBeVisible()
+  await saveUser(page, 'update')
   const row = page.getByRole('row').filter({ hasText: username })
   await expect(row).toContainText(/休眠|Dormant/)
   await dismissToasts(page)
@@ -973,8 +992,7 @@ test('administrator manages every duty through one lifecycle and the shared pass
     await userEditor(page, username)
     await page.getByTestId('account-state').click()
     await page.getByRole('option', { name: /^(激活|Active|有効)$/ }).click()
-    await page.getByTestId('user-save').click()
-    await expect(page.getByTestId('user-editor')).not.toBeVisible()
+    await saveUser(page, 'update')
     await submitLogin(target, username, password)
     await expect(target.locator('.hai-toast-item[data-variant=error]')).toContainText(/不正确|incorrect/i)
     await login(target, username, newPassword)
@@ -1025,8 +1043,7 @@ test('administrator and user complete account, avatar, preference, password and 
   await page.getByTestId('user-display-name').locator('input').fill('Test member')
   await page.getByTestId('user-email').locator('input').fill(`${username}@example.com`)
   await page.getByTestId('user-password').locator('input').fill(password)
-  await page.getByTestId('user-save').click()
-  await expect(page.getByTestId('user-editor')).not.toBeVisible()
+  await saveUser(page, 'create')
   const userRow = page.getByRole('row').filter({ hasText: username })
   await expect(userRow).toBeVisible()
   await userRow.getByTestId('user-avatar-input').setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: avatar })
@@ -1059,8 +1076,7 @@ test('administrator and user complete account, avatar, preference, password and 
     await page.getByTestId('nav-users').click()
     await userEditor(page, username)
     await page.getByTestId('user-display-name').locator('input').fill('Updated member')
-    await page.getByTestId('user-save').click()
-    await expect(page.getByTestId('user-editor')).not.toBeVisible()
+    await saveUser(page, 'update')
     await expect(profileName).toHaveValue('Test member')
     await userPage.getByTestId('profile-form').locator('input[name="email"]').fill('')
     await userPage.getByTestId('profile-form').getByRole('button', { name: /保存|Save/, exact: true }).click()
@@ -1154,8 +1170,7 @@ test('administrator and user complete account, avatar, preference, password and 
     await userEditor(page, username)
     await page.getByTestId('account-state').click()
     await page.getByRole('option', { name: /^(休眠|Dormant|休止)$/ }).click()
-    await page.getByTestId('user-save').click()
-    await expect(page.getByTestId('user-editor')).not.toBeVisible()
+    await saveUser(page, 'update')
     await userPage.getByTestId('mobile-menu').click()
     await userPage.getByTestId('nav-profile').click()
     await profileName.fill('Pending update')

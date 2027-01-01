@@ -989,28 +989,28 @@ audio:
       // Node 与真实 Nginx 共用本次容器网络，不依赖 Windows 宿主回连或外部网络。
       const require = createRequire(import.meta.url)
       const builder = createRequire(require.resolve('tsup')).resolve('esbuild/bin/esbuild')
-      const scripts = {
-        'transport-flow.mjs': path.resolve('tests/fixtures/transport-capacity-node.ts'),
-        // 夹具将 Crypto 内联到单文件，须一同携带它在同目录启动的 Workers。
-        'crypto-transport-worker.js': path.join(path.dirname(require.resolve('@h-ai/crypto')), 'crypto-transport-worker.js'),
-      }
-      for (const [filename, entry] of Object.entries(scripts)) {
-        const buildArgs = [
-          entry,
-          '--bundle',
-          '--platform=node',
-          '--format=esm',
-          '--target=node22',
-          `--outfile=${path.join(root, filename)}`,
-          '--banner:js=import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
-        ]
-        // Windows 使用 Node 启动 esbuild 的 JS 入口；POSIX 可直接运行其入口。
-        execFileSync(process.platform === 'win32'
-          ? process.execPath
-          : builder, process.platform === 'win32'
-          ? [builder, ...buildArgs]
-          : buildArgs, { windowsHide: true, timeout: 15_000 })
-      }
+      // 两个入口共享依赖，Worker 保持在启动模块同一目录，容器内不需要安装依赖。
+      const outputDir = path.join(root, `transport-${maxPlaintextBytes}`)
+      const worker = path.join(path.dirname(require.resolve('@h-ai/crypto')), 'crypto-transport-worker.js')
+      const buildArgs = [
+        `transport-flow=${path.resolve('tests/fixtures/transport-capacity-node.ts')}`,
+        `crypto-transport-worker=${worker}`,
+        '--bundle',
+        '--splitting',
+        '--minify',
+        '--platform=node',
+        '--format=esm',
+        '--target=node22',
+        `--outdir=${outputDir}`,
+        '--banner:js=import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
+      ]
+      // Windows 使用 Node 启动 esbuild 的 JS 入口；POSIX 可直接运行其入口。
+      execFileSync(process.platform === 'win32'
+        ? process.execPath
+        : builder, process.platform === 'win32'
+        ? [builder, ...buildArgs]
+        : buildArgs, { windowsHide: true, timeout: 15_000 })
+      writeFileSync(path.join(outputDir, 'package.json'), JSON.stringify({ type: 'module' }))
       const identity = execFileSync(runtime, [
         'create',
         '--network',
@@ -1024,18 +1024,16 @@ audio:
         '--entrypoint',
         'node',
         image,
-        '/tmp/transport-flow.mjs',
+        '/tmp/transport/transport-flow.js',
       ], { encoding: 'utf8', windowsHide: true, timeout: 15_000 }).trim()
       if (!/^[a-f0-9]{64}$/.test(identity))
         throw new Error('Expected an owned Node container identity')
       nodeContainer = identity
-      for (const filename of Object.keys(scripts)) {
-        execFileSync(runtime, [
-          'cp',
-          path.join(root, filename),
-          `${nodeContainer}:/tmp/${filename}`,
-        ], { windowsHide: true, timeout: 15_000 })
-      }
+      execFileSync(runtime, [
+        'cp',
+        outputDir,
+        `${nodeContainer}:/tmp/transport`,
+      ], { windowsHide: true, timeout: 15_000 })
       // 24 MiB 场景包含三次真实加解密与代理往返，不能沿用单个 XLSX 的一分钟预算。
       const output = execFileSync(runtime, ['start', '-a', nodeContainer], { encoding: 'utf8', windowsHide: true, timeout: 240_000 })
       expect(output).toContain('KEY_EXCHANGE_ROUTE_PASS')

@@ -1160,26 +1160,10 @@
     "constraint": "JSON 对象；整体覆盖时替换该节点"
   },
   {
-    "name": "HAI_AI_AUDIO_MODELS_0_ACCESSKEY",
-    "module": "ai",
-    "path": "ai.audio.models.0.accessKey",
-    "description": "火山引擎 Access Key（`X-Api-Access-Key`，旧版控制台 ASR 需要）",
-    "value": "",
-    "constraint": "string,null"
-  },
-  {
     "name": "HAI_AI_AUDIO_MODELS_0_APIKEY",
     "module": "ai",
     "path": "ai.audio.models.0.apiKey",
     "description": "未提供时可按 Audio 配置继承 LLM 密钥。服务端还可回退到平台环境变量。",
-    "value": "",
-    "constraint": "string,null"
-  },
-  {
-    "name": "HAI_AI_AUDIO_MODELS_0_APPKEY",
-    "module": "ai",
-    "path": "ai.audio.models.0.appKey",
-    "description": "火山引擎 App Key（`X-Api-App-Key`，旧版控制台 ASR 需要）",
     "value": "",
     "constraint": "string,null"
   },
@@ -5748,7 +5732,7 @@
     "module": "kit",
     "path": "kit.server",
     "description": "HTTP 服务监听地址与端口",
-    "value": "",
+    "value": "{}",
     "constraint": "JSON 对象；整体覆盖时替换该节点"
   },
   {
@@ -7016,25 +7000,9 @@
     "constraint": "1 | true | yes 启用（忽略大小写）；其余值关闭"
   },
   {
-    "name": "VOLC_ACCESS_KEY",
-    "module": "runtime",
-    "path": "VOLC_ACCESS_KEY",
-    "description": "VOLC 厂商凭据回退；优先在模型项配置 apiKey",
-    "value": "",
-    "constraint": "敏感字符串，启用对应厂商时注入"
-  },
-  {
     "name": "VOLC_API_KEY",
     "module": "runtime",
     "path": "VOLC_API_KEY",
-    "description": "VOLC 厂商凭据回退；优先在模型项配置 apiKey",
-    "value": "",
-    "constraint": "敏感字符串，启用对应厂商时注入"
-  },
-  {
-    "name": "VOLC_APP_KEY",
-    "module": "runtime",
-    "path": "VOLC_APP_KEY",
     "description": "VOLC 厂商凭据回退；优先在模型项配置 apiKey",
     "value": "",
     "constraint": "敏感字符串，启用对应厂商时注入"
@@ -7764,7 +7732,7 @@
     "module": "serv",
     "path": "serv.server",
     "description": "HTTP 服务监听地址与端口",
-    "value": "",
+    "value": "{}",
     "constraint": "JSON 对象；整体覆盖时替换该节点"
   },
   {

@@ -19,7 +19,7 @@ import { checkSkillContracts } from '../../../scripts/check-skill-contracts.mjs'
 import { createProject } from '../src/commands/cli-create.js'
 import { buildTemplateContext, generateFromTemplates } from '../src/commands/cli-template-engine.js'
 import { DeployTestCommandError, runDeployTestCommand, runPnpmTestCommand } from './helpers/deploy-test-command.js'
-import { installScenarios } from './helpers/scaffold-scenarios.js'
+import { installScenarios, useLocalDependencies } from './helpers/scaffold-scenarios.js'
 import { runDefaultDev } from './helpers/startup-baseline.mjs'
 
 const runScaffoldGates = process.env.HAI_CLI_RUN_SCAFFOLD_GATES === '1'
@@ -213,7 +213,6 @@ describe.skipIf(!runScaffoldGates)('generated scaffold quality gates', () => {
     }))
     await replaceHaiPackageSpecifiers(projectPath)
     await addLocalHaiOverrides(projectPath)
-    await removeReplacedHaiCatalogEntries(projectPath)
     await runPnpm(projectPath, ['install', '--prefer-offline'])
     await runPnpm(projectPath, ['typecheck'])
     await runPnpm(projectPath, ['lint'])
@@ -257,7 +256,6 @@ describe.skipIf(!runScaffoldGates)('generated scaffold quality gates', () => {
     }
     await replaceHaiPackageSpecifiers(projectPath)
     await addLocalHaiOverrides(projectPath)
-    await removeReplacedHaiCatalogEntries(projectPath)
     const manifest = JSON.parse(await readFile(path.join(projectPath, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
     for (const name of ['reldb', 'cache', 'iam', 'feedback'])
       expect(manifest.dependencies).not.toHaveProperty(`@h-ai/${name}`)
@@ -494,7 +492,6 @@ test('static hosting artifacts: Pages deep links, assets and honest contact feed
       }
       await replaceHaiPackageSpecifiers(projectPath)
       await addLocalHaiOverrides(projectPath)
-      await removeReplacedHaiCatalogEntries(projectPath)
       let closeService: (() => Promise<void>) | undefined
       try {
         if (scenario.title === 'mobile-app')
@@ -1416,33 +1413,9 @@ async function replaceHaiPackageSpecifiers(directory: string): Promise<void> {
 
 /** 强制传递依赖也使用本次工作区 tarball，避免混入 registry 中的旧版 @h-ai 包。 */
 async function addLocalHaiOverrides(projectPath: string): Promise<void> {
-  // pnpm 12 不再读取 package.json.pnpm，且必须保留模板已有的安全版本覆盖。
   const workspacePath = path.join(projectPath, 'pnpm-workspace.yaml')
-  const workspace = parse(await readFile(workspacePath, 'utf8')) as Record<string, unknown>
-  const overrides = JSON.parse(process.env.HAI_CLI_PACKAGE_OVERRIDES ?? '{}') as Record<string, string>
-  workspace.overrides = {
-    ...(workspace.overrides as Record<string, unknown> | undefined),
-    ...overrides,
-  }
-  await writeFile(workspacePath, stringify(workspace))
-}
-
-/**
- * 本地依赖已改用 file: 后删除测试副本中对应 catalog 项，避免 unused-catalog lint 误报。
- */
-async function removeReplacedHaiCatalogEntries(projectPath: string): Promise<void> {
-  const workspacePath = path.join(projectPath, 'pnpm-workspace.yaml')
-  const workspace: unknown = parse(await readFile(workspacePath, 'utf8'))
-  if (!workspace || typeof workspace !== 'object' || Array.isArray(workspace))
-    throw new TypeError('Generated pnpm-workspace.yaml must contain an object')
-
-  const catalog = (workspace as Record<string, unknown>).catalog
-  if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog))
-    return
-
-  for (const packageName of Object.keys(localPackageSpecifiers))
-    delete (catalog as Record<string, unknown>)[packageName]
-
+  const workspace = parse(await readFile(workspacePath, 'utf8'))
+  useLocalDependencies(workspace, localPackageSpecifiers)
   await writeFile(workspacePath, stringify(workspace))
 }
 

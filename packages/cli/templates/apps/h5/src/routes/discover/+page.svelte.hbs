@@ -26,7 +26,10 @@
           {:else}
             <span class='grid size-6 shrink-0 place-items-center rounded-full border border-base-content/20 text-xs font-semibold tabular-nums' aria-hidden='true'>{task.index + 1}</span>
           {/if}
-          <span class='min-w-0 flex-1 wrap-anywhere' class:line-through={completed[task.index]}>{task.title()}</span>
+          <span class={[
+            'min-w-0 flex-1 wrap-anywhere',
+            { 'line-through': completed[task.index] },
+          ]}>{task.title()}</span>
           <span class='icon-[tabler--chevron-down] size-5 shrink-0 text-base-content/75 group-open:rotate-180 motion-safe:transition-transform' aria-hidden='true'></span>
         </summary>
         <div class='ps-11 pe-2 pb-2'>

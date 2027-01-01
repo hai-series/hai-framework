@@ -711,8 +711,6 @@ ${stringify({ model }).trim().split('\n').map(line => `  ${line}`).join('\n')}
 #       apiKey: ''
 #       baseUrl: https://api.openai.com/v1
 #       timeout: 60000
-#       appKey: '' # 豆包旧版控制台 ASR 使用
-#       accessKey: ''
 #       resourceId: ''
 #       workspaceId: '' # 百炼业务空间
 #     - id: tts

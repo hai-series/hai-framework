@@ -152,7 +152,7 @@ export function documentConfig(name: string, content: string): string {
   walk(document.contents, [])
   // YAML 序列化可能把空注释行写成 "#  "；只清理顶格空注释，不触碰块字符串内容。
   return documentOptionalConfig(name, changed
-    ? document.toString({ lineWidth: 0 })
+    ? document.toString({ lineWidth: 0, flowCollectionPadding: false })
     : content).replace(/^#[\t ]+$/gm, '#')
 }
 
@@ -288,7 +288,7 @@ export function parameterizeConfig(name: string, content: string): string {
 
   walk(document.contents, [])
   return changed
-    ? document.toString({ lineWidth: 0 })
+    ? document.toString({ lineWidth: 0, flowCollectionPadding: false })
     : content
 }
 

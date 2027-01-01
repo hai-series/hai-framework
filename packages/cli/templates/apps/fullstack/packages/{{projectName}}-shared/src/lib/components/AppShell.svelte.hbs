@@ -113,7 +113,10 @@
 <SessionRecoveryDialog recovery={sessionRecovery} actions={managementAuthActions} />
 <ReauthenticationDialog open={sensitiveActions.open} loading={sensitiveActions.loading} error={sensitiveActions.error} onsubmit={password => sensitiveActions.submit(password)} onclose={() => sensitiveActions.cancel()} />
 
-<div class="flex h-dvh overflow-hidden bg-base-200/50 text-base-content" class:hai-safe-area={platform === 'app'}>
+<div class={[
+  'flex h-dvh overflow-hidden bg-base-200/50 text-base-content',
+  { 'hai-safe-area': platform === 'app' },
+]}>
   {#snippet subitems(group: string)}
     <div class="flex flex-col gap-1 p-2">
       {#if group === 'identity'}
@@ -127,7 +130,7 @@
         {/each}
       {:else if group === 'settings'}
         {#each personal as item (item.id)}
-          {@const selected = inSettings && item.id === store.settingsSection}
+          {const selected = $derived(inSettings && item.id === store.settingsSection)}
           <a class="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm {selected ? 'bg-primary/10 font-semibold hai-fg-primary' : 'text-base-content/80 hover:bg-base-content/5'}"
             aria-current={selected ? 'page' : undefined} data-testid="nav-{item.id}" href={item.id === 'profile'
               ? '#/settings'
@@ -147,11 +150,14 @@
   {/snippet}
 
   {#snippet navigation()}
-    {@const small = wide.current && collapsed}
+    {const small = $derived(wide.current && collapsed)}
     <aside data-testid="admin-primary" class="flex h-full min-h-0 w-full flex-col border-r border-base-content/10 bg-base-100">
       <div class="flex min-h-12 items-center gap-3 border-b border-base-content/8 px-4">
         <img src="./favicon.svg" alt="" class="size-8 shrink-0" />
-        <span class="truncate text-sm font-semibold" class:sr-only={small} data-testid="app-name">{store.info?.name}</span>
+        <span class={[
+          'truncate text-sm font-semibold',
+          { 'sr-only': small },
+        ]} data-testid="app-name">{store.info?.name}</span>
       </div>
       <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2" aria-label={m.nav_primary()}>
         {#each primary as item (item.id)}
@@ -164,7 +170,7 @@
             href={`#/${item.id === 'identity'
               ? identity[0].id
               : item.id}`} onclick={closeMenu} data-testid="nav-{item.id}">
-            <span class="{item.icon} size-5 shrink-0"></span><span class:sr-only={small}>{item.label}</span>
+            <span class="{item.icon} size-5 shrink-0"></span><span class={small ? 'sr-only' : ''}>{item.label}</span>
           </a>
           {#if !wide.current && (item.id === 'identity' || item.id === 'settings')}
             <div class="pl-5">{@render subitems(item.id)}</div>
@@ -175,11 +181,17 @@
         <BareButton class="flex min-h-11 items-center gap-2 px-5" ariaLabel={small
               ? m.nav_expand()
               : m.nav_collapse()} ariaExpanded={!small} onclick={() => collapsed = !collapsed} data-testid="admin-collapse">
-          <span class="icon-[tabler--layout-sidebar-left-collapse] size-5" class:rotate-180={small}></span>
+          <span class={[
+            'icon-[tabler--layout-sidebar-left-collapse] size-5',
+            { 'rotate-180': small },
+          ]}></span>
           {#if !small}{m.nav_collapse()}{/if}
         </BareButton>
       {/if}
-      <div class="border-t border-base-content/8 px-3 py-2 text-xs text-base-content/80" class:sr-only={small}><span data-testid="app-version">v{store.info?.version}</span></div>
+      <div class={[
+        'border-t border-base-content/8 px-3 py-2 text-xs text-base-content/80',
+        { 'sr-only': small },
+      ]}><span data-testid="app-version">v{store.info?.version}</span></div>
     </aside>
   {/snippet}
   {#if !wide.current && menuOpen}

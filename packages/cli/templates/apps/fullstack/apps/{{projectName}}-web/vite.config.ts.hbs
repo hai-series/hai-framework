@@ -5,7 +5,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { core } from '@h-ai/core'
 import { crypto } from '@h-ai/crypto'
-import { haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
@@ -67,19 +67,6 @@ export default defineConfig(({ mode, command }) => {
       port: {{fullstack.ports.web}},
       strictPort: true,
     },
-    build: {
-      rolldownOptions: {
-        output: {
-          codeSplitting: {
-            groups: [
-              { name: 'vendor-ui', test: /node_modules\/(?:@h-ai\/ui|bits-ui|svelte)\// },
-              { name: 'vendor-crypto', test: /node_modules\/(?:@h-ai\/(?:core|crypto)|sm-crypto-v2)\// },
-              { name: 'vendor-api', test: /node_modules\/(?:@orpc\/|zod\/)/ },
-            ],
-          },
-        },
-      },
-    },
     plugins: [
       metadataAsset,
       svelte(),
@@ -92,6 +79,9 @@ export default defineConfig(({ mode, command }) => {
       }),
       tailwindcss(),
     ],
+    environments: {
+      client: { build: haiClientBuild },
+    },
     optimizeDeps: {
       exclude: [...haiOptimizeExclude],
       include: [...haiPrebundledDeps],

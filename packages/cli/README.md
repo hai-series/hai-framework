@@ -26,6 +26,8 @@ pnpm add -g @h-ai/cli@latest
 
 生成工程的 `.env.example` 列出运行入口。带缓存的 SvelteKit 工程还列出共享状态的测试开关，生产部署须移除这些开关。
 
+创建全栈工程时，只有选中的移动端和桌面端会在各自的应用目录下生成 `.env.example`，其中仅包含公开的连接配置。
+
 在[模块配置清单](../../docs/usage/configuration/cli.md)中查阅配置入口、默认值、取值限制和生效条件。
 
 ## 功能说明

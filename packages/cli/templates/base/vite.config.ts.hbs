@@ -18,7 +18,7 @@ import { crypto } from '@h-ai/crypto'
 {{#unless isSvelteOnlyApp}}
 import { ui } from '@h-ai/ui/auto-import'
 {{/unless}}
-import { haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
 {{/if}}
 {{#if hasI18n}}
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
@@ -185,6 +185,9 @@ export default defineConfig(({ mode, command }) => {
 {{/if}}
     ],
 {{#if hasUi}}
+    environments: {
+      client: { build: haiClientBuild },
+    },
     optimizeDeps: {
     // bits-ui 含 .svelte 源码须 exclude；@internationalized/date 须与 bits-ui 同为原始副本，
     // 避免日期类型 instanceof 失败（"Unknown date type"）。
@@ -196,13 +199,16 @@ export default defineConfig(({ mode, command }) => {
 {{#unless isSvelteOnlyApp}}
     ssr: {
       noExternal: ['@h-ai/ui', '@h-ai/kit'],
-      // 将 sm-crypto-v2 列为直接生产依赖，确保 adapter-node 构建后仍由 Node 加载。
-      external: ['@h-ai/core', 'sm-crypto-v2'],
+      external: ['@h-ai/core'],
     },
 {{/unless}}
     server: {
 {{#if isSvelteOnlyApp}}
       proxy,
+      // Android 容器的依赖缓存和安装包不参与开发服务器的热更新。
+      watch: {
+        ignored: ['**/.hai/build/**'],
+      },
 {{/if}}
       fs: {
         allow: [

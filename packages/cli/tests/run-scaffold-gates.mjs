@@ -127,8 +127,8 @@ try {
     ], repoRoot)
   }
   // 定向生成门禁复用仓库已安装依赖；不隐式升级为全模块构建与发布包安装验收。
-  const { specifiers: packageSpecifiers, overrides: packageOverrides } = focusedGate
-    ? { specifiers: {}, overrides: {} }
+  const { specifiers: packageSpecifiers, dependencies: packageDependencies } = focusedGate
+    ? { specifiers: {}, dependencies: {} }
     : packPublicPackages(path.join(repoRoot, 'packages'), archiveRoot)
 
   for (const files of batches) {
@@ -154,7 +154,7 @@ try {
           ...process.env,
           ...(skipCuda && { ONNXRUNTIME_NODE_INSTALL_CUDA: 'skip' }),
           HAI_CLI_PACKAGE_SPECIFIERS: JSON.stringify(packageSpecifiers),
-          HAI_CLI_PACKAGE_OVERRIDES: JSON.stringify(packageOverrides),
+          HAI_CLI_PACKAGE_DEPENDENCIES: JSON.stringify(packageDependencies),
           HAI_CLI_RUN_SCAFFOLD_GATES: '1',
           ...(!deployGate && !i18nGate
             ? { HAI_CLI_RUN_GENERATE_GATES: '1' }
@@ -223,18 +223,15 @@ function packPublicPackages(packagesRoot, destination) {
     specifiers[manifest.name] = `file:${archivePath}`
   }
 
-  // 复用本轮清单，只覆盖实际依赖边，避免把可选 peer 变成安装依赖。
-  const overrides = {}
+  // 这里只记录真实的包依赖；每个生成工程再从自己的 catalog 确定所需的传递依赖。
+  const dependencies = {}
   for (const manifest of manifests) {
-    for (const name of Object.keys({
+    dependencies[manifest.name] = Object.keys({
       ...manifest.dependencies,
       ...manifest.optionalDependencies,
-    })) {
-      if (specifiers[name])
-        overrides[`${manifest.name}>${name}`] = specifiers[name]
-    }
+    }).filter(name => specifiers[name])
   }
-  return { specifiers, overrides }
+  return { specifiers, dependencies }
 }
 
 function runPnpm(args, cwd, stdio = 'inherit') {

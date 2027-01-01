@@ -43,7 +43,14 @@ it.each([
       ? path.join(project, 'packages/sample-serv')
       : project
   const manifest = JSON.parse(await readFile(path.join(service, 'package.json'), 'utf8')) as { dependencies: Record<string, string>, devDependencies: Record<string, string> }
-  const workspace = parse(await readFile(path.join(project, 'pnpm-workspace.yaml'), 'utf8')) as { catalog: Record<string, string> }
+  const workspace = parse(await readFile(path.join(project, 'pnpm-workspace.yaml'), 'utf8')) as {
+    catalog: Record<string, string>
+    overrides: Record<string, string>
+    allowBuilds: Record<string, boolean>
+  }
+  expect(workspace.overrides['@lancedb/lancedb>openai:optional']).toBeUndefined()
+  expect(workspace.allowBuilds['onnxruntime-node']).toBeUndefined()
+  expect(workspace.allowBuilds.protobufjs).toBeUndefined()
   for (const [name, version] of Object.entries({
     ...manifest.dependencies,
     ...manifest.devDependencies,

@@ -57,17 +57,23 @@
   <BareButton class='flex min-h-11 w-full items-center gap-2 rounded-field px-4 text-sm hover:bg-current/10' ariaLabel={collapsed
     ? m.nav_expand()
     : m.nav_collapse()} ariaExpanded={!collapsed} onclick={() => collapsed = !collapsed} data-testid='admin-collapse'>
-    <span class='icon-[tabler--layout-sidebar-left-collapse] size-5' class:rotate-180={collapsed}></span>
+    <span class={[
+      'icon-[tabler--layout-sidebar-left-collapse] size-5',
+      { 'rotate-180': collapsed },
+    ]}></span>
     {#if !collapsed}{m.nav_collapse()}{/if}
   </BareButton>
 {/snippet}
 
 {#snippet navigation()}
-  {@const small = desktop.current && collapsed}
+  {const small = $derived(desktop.current && collapsed)}
   <WorkspaceSidebar id='admin-sidebar' data-testid='admin-primary' footer={desktop.current ? collapseControl : undefined}>
     {#snippet header()}
       <img src={asset('favicon.png')} alt='' class='size-9 shrink-0' />
-      <span class='truncate' class:sr-only={small}>{page.data.appConfig.name}</span>
+      <span class={[
+        'truncate',
+        { 'sr-only': small },
+      ]}>{page.data.appConfig.name}</span>
     {/snippet}
     <nav aria-label={m.nav_primary()} class='flex flex-col gap-1.5 px-3 py-5'>
       <a href={resolve('admin')} data-testid='nav-dashboard' aria-current={!inSettings
@@ -75,16 +81,16 @@
         : undefined}
          title={small
            ? m.nav_dashboard()
-           : undefined} onclick={closeDrawer} class:justify-center={small}>
+           : undefined} onclick={closeDrawer} class={small ? 'justify-center' : ''}>
         <span class='icon-[tabler--layout-dashboard] size-5'></span>
-        <span class:sr-only={small}>{m.nav_dashboard()}</span>
+        <span class={small ? 'sr-only' : ''}>{m.nav_dashboard()}</span>
       </a>
       <a href={resolve('admin/settings')} data-testid='nav-settings' aria-current={inSettings ? 'true' : undefined}
          title={small
            ? m.nav_settings()
-           : undefined} onclick={closeDrawer} class:justify-center={small}>
+           : undefined} onclick={closeDrawer} class={small ? 'justify-center' : ''}>
         <span class='icon-[tabler--settings] size-5'></span>
-        <span class:sr-only={small}>{m.nav_settings()}</span>
+        <span class={small ? 'sr-only' : ''}>{m.nav_settings()}</span>
       </a>
     </nav>
     {#if !desktop.current}

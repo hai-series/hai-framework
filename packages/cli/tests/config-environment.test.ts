@@ -106,6 +106,16 @@ describe('environment configuration', () => {
       rmSync(directory, { recursive: true, force: true })
     }
   })
+  it('生成字段说明和环境占位符时保持行内数组格式', async () => {
+    const source = await readFile(new URL('../../../apps/ai-playground/config/_ai.yml', import.meta.url), 'utf8')
+    const documented = documentConfig('ai', source)
+    expect(documented).toBe(source)
+    const parameterized = parameterizeConfig('ai', 'audio:\n  models:\n    - id: voice\n      provider: mimo\n      operations: [transcribe]\n')
+    expect(parameterized).toContain('HAI_AI_AUDIO_MODELS_0_PROVIDER')
+    expect(parameterized).toContain('operations: [transcribe]')
+    expect(parameterizeConfig('ai', parameterized)).toBe(parameterized)
+  })
+
   it.each([
     'agreements:\n  userAgreementMarkdown: |\n    # 说明：协议正文不能删除\n    请阅读并同意。\n',
     'ui:\n  title: "Orders # 说明：这是标题内容"\n',

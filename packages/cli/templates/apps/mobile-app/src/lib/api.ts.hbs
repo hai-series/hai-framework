@@ -3,6 +3,7 @@
  * Web 预览使用内存 access token + httpOnly refresh Cookie；原生端使用 Capacitor 安全存储。
  * 原生存储失败会拒绝 Promise；登录/退出调用方须处理 auth.setTokens/clear 失败并释放界面 loading。
  */
+import { Capacitor } from '@capacitor/core'
 import { apiClient } from '@h-ai/api-client'
 import { capacitor } from '@h-ai/capacitor'
 {{#if features.crypto}}
@@ -77,7 +78,6 @@ export function resolveApiBase(native: boolean): string {
  * ```
  */
 export async function usesNativeTokenStorage(): Promise<boolean> {
-  const { Capacitor } = await import('@capacitor/core')
   return Capacitor.isNativePlatform()
 }
 

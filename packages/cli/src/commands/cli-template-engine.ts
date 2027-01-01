@@ -127,7 +127,6 @@ const VERSIONS = {
   playwright: '1.66.1',
   // Validation
   zod: '4.6.7',
-  smCrypto: '2.0.2',
   // Tauri
   tauriCli: '2.13.1',
 } as const

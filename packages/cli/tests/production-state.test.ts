@@ -412,6 +412,24 @@ describe('shared production configuration', () => {
     await expectEntrypointCleanup(await readFile(path.resolve('..', '..', 'apps/api-service/src/index.ts'), 'utf8'))
   })
 
+  it('add db 使用与创建项目一致的模块名，未知名称不写入项目', async () => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    const root = await mkdtemp(path.join(tmpdir(), 'hai-production-db-'))
+    roots.push(root)
+    const manifest = path.join(root, 'package.json')
+    const original = JSON.stringify({
+      name: 'existing',
+      dependencies: { '@h-ai/core': '0.1.0-test' },
+    })
+    await writeFile(manifest, original)
+    await expect(addModule({ module: 'reldb', install: false, cwd: root })).rejects.toThrow('reldb')
+    expect(await readFile(manifest, 'utf8')).toBe(original)
+    await addModule({ module: 'db', install: false, cwd: root })
+    expect(JSON.parse(await readFile(manifest, 'utf8')).dependencies).toHaveProperty('@h-ai/reldb')
+    expect(await readFile(path.join(root, 'config', '_db.yml'), 'utf8')).toContain('HAI_DB_TYPE')
+  })
+
   it('add ai 同时添加 db/vecdb 包与可消费配置，并保留既有生产私有连接选择', async () => {
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true)

@@ -44,6 +44,7 @@ import { createHttpsAssets, renderHttpsProxy } from '../container/deploy-https.j
 import { deploymentRuntimeFunctions } from '../container/deploy-runtime-selection.js'
 import { shellArgument } from '../container/deploy-scripts.js'
 import { createSshExecutor } from '../container/deploy-ssh.js'
+import configurationShapes from '../deploy-config-shapes.json' with { type: 'json' }
 import { deploymentOrigin } from '../deploy-config.js'
 import { describeDeploymentVariableSources, loadDeploymentConfig, mergeEnvironmentLayers, saveDeploymentEnvironment } from '../deploy-environment.js'
 import { resolveProjectDirectory } from '../deploy-functions.js'
@@ -56,20 +57,50 @@ const logger = core.logger.child({ module: 'deploy', scope: 'provider-docker-ssh
 /** 健康检查轮询间隔（毫秒） */
 const HEALTH_POLL_INTERVAL = 3000
 
-/** 在归档前校验目标环境生效的限流设置；原子存储由应用进程装配。 */
-function validateRequestRateLimit(
+/** 按当前配置目录校验监听与 HTTP 字段、目标环境变量及限流设置；原子存储由应用进程装配。 */
+function validateServerSettings(
   settings: Record<string, unknown>,
   module: 'serv' | 'kit',
   env: Record<string, string>,
 ): HaiResult<void> {
+  const { properties } = configurationShapes[module]
+  const sections = new Map(Object.entries(properties).map(([key, shape]) => [
+    key.toUpperCase(),
+    shape,
+  ]))
+  const prefix = `HAI_${module.toUpperCase()}_`
+  const cookieVariable = module === 'serv'
+    ? 'HAI_SERV_REFRESH_COOKIE_SECURE'
+    : 'HAI_KIT_COOKIE_KEY'
+  const invalid = (field: string) => core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_configResolutionFailed', {
+    params: { path: `_${module}.yml`, fields: field },
+  }))
+  for (const key of Object.keys(settings)) {
+    if (!Object.hasOwn(properties, key))
+      return invalid(module)
+  }
+  for (const key of ['server', 'http'] as const) {
+    const value = settings[key]
+    if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value)
+      || Object.keys(value).some(name => !Object.hasOwn(properties[key].properties, name)))) {
+      return invalid(`${module}.${key}`)
+    }
+  }
+  for (const name of Object.keys(env)) {
+    if (!name.startsWith(prefix) || name === cookieVariable)
+      continue
+    const [section, field] = name.slice(prefix.length).split('_')
+    const shape = sections.get(section)
+    if (!shape || (field !== undefined && 'additionalProperties' in shape && shape.additionalProperties === false
+      && 'properties' in shape && !Object.keys(shape.properties).some(key => key.toUpperCase() === field))) {
+      return invalid(name)
+    }
+  }
   const http = settings.http
   const configured = http && typeof http === 'object' && 'rateLimit' in http
     ? http.rateLimit
     : undefined
-  const oldPrefix = `HAI_${module.toUpperCase()}_RATELIMIT`
-  if (Object.hasOwn(settings, 'rateLimit')
-    || Object.keys(env).some(key => key === oldPrefix || key.startsWith(`${oldPrefix}_`))
-    || !HttpRateLimitConfigSchema.safeParse(configured).success) {
+  if (!HttpRateLimitConfigSchema.safeParse(configured).success) {
     return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_rateLimitInvalid', {
       params: { field: `${module}.http.rateLimit` },
     }))
@@ -449,9 +480,9 @@ export function createDockerSshProvider(
     }
     let requestAccessSnapshot: string | undefined
     if (updatesApp && primaryService === 'serv') {
-      const rateLimit = validateRequestRateLimit(server.data, 'serv', env)
-      if (!rateLimit.success)
-        return rateLimit
+      const validated = validateServerSettings(server.data, 'serv', env)
+      if (!validated.success)
+        return validated
       const prepared = prepareRequestAccess({ settings: server.data, module: 'serv', directory: appDir })
       if (!prepared.success)
         return prepared
@@ -490,12 +521,6 @@ export function createDockerSshProvider(
         : core.ok<Record<string, unknown>>({})
       if (!kit.success)
         return kit
-      if (Object.hasOwn(kit.data, 'access') || Object.hasOwn(kit.data, 'trustedProxies')
-        || Object.keys(env).some(name => /^(?:HAI_KIT_ACCESS|HAI_KIT_TRUSTEDPROXIES)(?:_|$)/.test(name))) {
-        return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_requestAccessInvalid', {
-          params: { field: 'kit.http' },
-        }))
-      }
       try {
         keyExchangePath = transportKeyExchangePath(kit.data.transport)
       }
@@ -510,9 +535,9 @@ export function createDockerSshProvider(
         return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_protocolRoutesInvalid'))
       }
       if (updatesApp) {
-        const rateLimit = validateRequestRateLimit(kit.data, 'kit', env)
-        if (!rateLimit.success)
-          return rateLimit
+        const validated = validateServerSettings(kit.data, 'kit', env)
+        if (!validated.success)
+          return validated
         const prepared = prepareRequestAccess({ settings: kit.data, module: 'kit', directory: appDir })
         if (!prepared.success)
           return prepared

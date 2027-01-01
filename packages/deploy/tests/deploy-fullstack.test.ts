@@ -342,15 +342,35 @@ it.each(['serv', 'kit'].flatMap(module => ['object', 'field'].map(source => ({ m
       success: false,
       error: { code: HaiDeployError.CONFIG_ERROR.code },
     })
-    if (!rejected.success)
-      expect(rejected.error.message).toContain('kit.http')
+    if (!rejected.success) {
+      expect(rejected.error.message).toContain(source === 'object'
+        ? '_kit.yml'
+        : 'HAI_KIT_TRUSTEDPROXIES')
+    }
   }
 }, 30_000)
 
 it.each([
+  ['rateLimit: { maxRequests: 1 }\n', 'serv'],
+  ['server: { ports: 3030 }\n', 'serv.server'],
+  ['http: { rateLimits: false }\n', 'serv.http'],
+])('归档前拒绝不生效的服务字段 %s', async (settings, field) => {
+  writeFileSync(join(root, 'config/_serv.yml'), settings)
+  await initialize(false)
+  const result = await deploy.deployApp(root, { environment: 'test', bundleOnly: true })
+  expect(result).toMatchObject({
+    success: false,
+    error: {
+      code: HaiDeployError.CONFIG_ERROR.code,
+      message: expect.stringContaining(field),
+    },
+  })
+  expect(ssh.upload).not.toHaveBeenCalled()
+})
+
+it.each([
   'http:\n  rateLimit: true\n',
   'http:\n  rateLimit: { windowMs: 0 }\n',
-  'rateLimit: { maxRequests: 1 }\n',
 ])('发布前拒绝无效的 HTTP 限流设置 %j', async (settings) => {
   writeFileSync(join(root, 'config/_serv.yml'), settings)
   await initialize(false)

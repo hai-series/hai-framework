@@ -26,6 +26,8 @@ Command-line flags configure the current run. The project’s `hai.json` stores 
 
 Generated projects list runtime inputs in `.env.example`. SvelteKit projects with caching also list the shared-state test flags. Unset these flags before deployment.
 
+In a fullstack project, each selected mobile or desktop app gets its own `.env.example` with public connection settings only.
+
 See the [configuration reference](../../docs/usage/configuration/cli.en.md) for configuration entry points, defaults, accepted values and when changes take effect.
 
 ## Features

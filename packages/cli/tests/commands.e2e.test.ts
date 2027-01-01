@@ -33,7 +33,7 @@ import { addModule } from '../src/commands/cli-add.js'
 import { createProject, detectProject } from '../src/commands/cli-create.js'
 import { generate } from '../src/commands/cli-generate.js'
 import { initProject } from '../src/commands/cli-init.js'
-import { generateModuleSkillFile, generateProjectAiSupport } from '../src/commands/cli-skill-templates.js'
+import { generateProjectAiSupport, resolveSkillNamesForPackages } from '../src/commands/cli-skill-templates.js'
 
 // =============================================================================
 // 测试工具
@@ -806,6 +806,7 @@ describe('createProject — mobile-app 类型', () => {
   })
 
   it('应生成直接使用 Svelte 5 + Vite 的移动应用入口', async () => {
+    expect(await readText(projectPath, '.env')).toMatch(/^PUBLIC_API_BASE=$/m)
     expect(await exists(projectPath, 'index.html')).toBe(true)
     expect(await exists(projectPath, 'src/main.ts')).toBe(true)
     expect(await exists(projectPath, 'src/App.svelte')).toBe(true)
@@ -919,6 +920,19 @@ describe('createProject — fullstack 类型', () => {
       verbose: false,
       cwd: tmpRoot,
     })
+  })
+
+  it('只向已选择的原生前端写入公开连接示例，热更新地址仅用于移动端', async () => {
+    const app = await readText(projectPath, 'apps/proj-fullstack-app/.env.example')
+    const desktop = await readText(projectPath, 'apps/proj-fullstack-desktop/.env.example')
+    for (const example of [app, desktop]) {
+      expect(example.split('\n').filter(line => /^[A-Z_]+=/.test(line))).toEqual(['PUBLIC_API_BASE=http://localhost:3000'])
+      expect(example).toContain('# PUBLIC_API_KEY_EXCHANGE_PATH=/api/v1/_hai/key-exchange')
+    }
+    expect(app).toContain('# CAPACITOR_SERVER_URL=http://localhost:5175')
+    expect(desktop).not.toContain('CAPACITOR_SERVER_URL')
+    expect(await exists(projectPath, 'apps/proj-fullstack-web/.env.example')).toBe(false)
+    expect(await exists(projectPath, 'apps/proj-fullstack-miniapp/.env.example')).toBe(false)
   })
 
   it('初始密码和生产密钥私有，开发测试示例密钥可提交且环境间独立', async () => {
@@ -1243,9 +1257,9 @@ describe('createProject — fullstack 类型', () => {
     expect(nginxConfig).toContain('alias /tmp/hai-runtime-config/runtime-config.js')
     expect(runtimeConfig).toContain('$' + '{PUBLIC_API_BASE_BASE64}')
     expect(runtimeConfigEnv).toContain('$' + '{PUBLIC_API_BASE:-}')
-    expect(webIndex).toContain('<script src="./runtime-config.js"></script>')
-    expect(webIndex).not.toContain('<script type="module" src="./runtime-config.js"></script>')
-    expect(webIndex.indexOf('./runtime-config.js')).toBeLessThan(webIndex.indexOf('./src/main.ts'))
+    expect(webIndex).toContain('<script src="/runtime-config.js"></script>')
+    expect(webIndex).not.toContain('<script type="module" src="/runtime-config.js"></script>')
+    expect(webIndex.indexOf('/runtime-config.js')).toBeLessThan(webIndex.indexOf('./src/main.ts'))
     expect(await exists(projectPath, 'apps/proj-fullstack-web/public/runtime-config.js')).toBe(true)
     expect(await exists(projectPath, '.dockerignore')).toBe(true)
   })
@@ -1337,7 +1351,7 @@ describe('createProject — fullstack 类型', () => {
     expect(await exists(projectPath, 'apps/proj-fullstack-app/capacitor.config.ts')).toBe(true)
     expect(await exists(projectPath, 'apps/proj-fullstack-app/src/lib/capacitor.ts')).toBe(true)
     expect(await exists(projectPath, 'apps/proj-fullstack-app/public/runtime-config.js')).toBe(true)
-    expect(await readText(projectPath, 'apps/proj-fullstack-app/index.html')).toContain('src="./runtime-config.js"')
+    expect(await readText(projectPath, 'apps/proj-fullstack-app/index.html')).toContain('src="/runtime-config.js"')
     expect(await exists(projectPath, 'apps/proj-fullstack-app/src/routes/+layout.ts')).toBe(false)
     const appSvelteConfig = await readText(projectPath, 'apps/proj-fullstack-app/svelte.config.js')
     expect(appSvelteConfig).not.toContain('@sveltejs/adapter-static')
@@ -1526,6 +1540,8 @@ describe('createProject — fullstack 前端条件生成', () => {
     expect(await exists(projectPath, 'apps/proj-fullstack-web-only-web/package.json')).toBe(true)
     expect(await exists(projectPath, 'apps/proj-fullstack-web-only-app/package.json')).toBe(false)
     expect(await exists(projectPath, 'apps/proj-fullstack-web-only-desktop/package.json')).toBe(false)
+    expect(await exists(projectPath, 'apps/proj-fullstack-web-only-app/.env.example')).toBe(false)
+    expect(await exists(projectPath, 'apps/proj-fullstack-web-only-desktop/.env.example')).toBe(false)
     expect(await exists(projectPath, 'apps/proj-fullstack-web-only-miniapp/README.md')).toBe(false)
 
     const workspace = await readText(projectPath, 'pnpm-workspace.yaml')
@@ -1683,7 +1699,7 @@ describe('ai 支持交付与回填', () => {
     const customSkill = '# project-specific development instructions\n'
     await fse.outputFile(path.join(dir, '.agents/skills/hai-app-create/SKILL.md'), customSkill)
 
-    const copied = await generateModuleSkillFile(dir, 'ai')
+    const copied = await generateProjectAiSupport(dir, resolveSkillNamesForPackages(['@h-ai/ai']), { overwriteSkills: false, overwriteBridgeFiles: false })
 
     expect(copied).toContain('.agents/skills/hai-app-create/development.md')
     expect(await readText(dir, '.agents/skills/hai-app-create/SKILL.md')).toBe(customSkill)
@@ -1702,7 +1718,7 @@ describe('ai 支持交付与回填', () => {
     ]) {
       expect(await exists(dir, `.agents/skills/${skillName}/SKILL.md`)).toBe(true)
     }
-    expect(await generateModuleSkillFile(dir, 'ai')).toBeNull()
+    expect(await generateProjectAiSupport(dir, resolveSkillNamesForPackages(['@h-ai/ai']), { overwriteSkills: false, overwriteBridgeFiles: false })).toEqual([])
   })
 
   it('文档实施工作流回填应保留自定义入口并完整补齐任务、执行与变更资源', async () => {
@@ -1732,7 +1748,7 @@ describe('ai 支持交付与回填', () => {
     const dir = path.join(tmpRoot, 'skill-ui-backfill')
     const custom = '# app-owned design decisions\n'
     await fse.outputFile(path.join(dir, '.agents/skills/hai-ui-design/SKILL.md'), custom)
-    await generateModuleSkillFile(dir, 'ui')
+    await generateProjectAiSupport(dir, resolveSkillNamesForPackages(['@h-ai/ui']), { overwriteSkills: false, overwriteBridgeFiles: false })
     expect(await readText(dir, '.agents/skills/hai-ui-design/SKILL.md')).toBe(custom)
     for (const [skill, resource] of [
       ['hai-ui-design', 'patterns.md'],
@@ -1742,7 +1758,7 @@ describe('ai 支持交付与回填', () => {
       expect(await readText(dir, `.agents/skills/${skill}/${resource}`))
         .toBe(await fse.readFile(path.join(skillTemplatesDir, skill, resource), 'utf8'))
     }
-    expect(await generateModuleSkillFile(dir, 'ui')).toBeNull()
+    expect(await generateProjectAiSupport(dir, resolveSkillNamesForPackages(['@h-ai/ui']), { overwriteSkills: false, overwriteBridgeFiles: false })).toEqual([])
   })
 
   it('fullstack 回填应从实际项目名称和包布局恢复专属桥接及兼容技能', async () => {

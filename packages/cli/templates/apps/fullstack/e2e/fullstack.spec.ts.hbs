@@ -2,7 +2,11 @@ import { expect, test } from '@playwright/test'
 
 {{#if fullstack.e2eFrontend}}
 test('application opens', async ({ page }) => {
-  const response = await page.goto('./')
+  // 开发服务器交付入口后还需编译页面模块，首次会话查询完成后才显示登录表单。
+  const [, response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith('/auth/me')),
+    page.goto('./'),
+  ])
   expect(response?.ok()).toBe(true)
   await expect(page.getByTestId('login-form')).toBeVisible()
 })

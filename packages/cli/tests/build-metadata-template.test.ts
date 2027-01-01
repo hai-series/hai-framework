@@ -63,6 +63,7 @@ async function verifyMetadataOutput(source: string, configPath: string): Promise
   interface BuildConfig {
     define: Record<string, string>
     plugins?: unknown[]
+    environments?: { client?: { build?: unknown } }
     onSuccess?: () => Promise<void>
   }
   const expected = {
@@ -100,6 +101,7 @@ async function verifyMetadataOutput(source: string, configPath: string): Promise
     svelte: () => ({}),
     paraglideVitePlugin: () => ({}),
     tailwindcss: () => ({}),
+    haiClientBuild: {},
     haiOptimizeExclude: [],
     haiPrebundledDeps: [],
   }
@@ -119,6 +121,7 @@ async function verifyMetadataOutput(source: string, configPath: string): Promise
     expect(JSON.parse(written[0]!.body)).toEqual(expected)
   }
   else {
+    expect(config.environments?.client?.build).toBe(sandbox.haiClientBuild)
     const plugin = config.plugins?.[0]
     const hook = plugin && typeof plugin === 'object' && 'generateBundle' in plugin
       ? plugin.generateBundle

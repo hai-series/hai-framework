@@ -422,6 +422,11 @@ it('fullstack 选择可选模块时应保留其可用配置及创建参数', asy
     packageManager: 'pnpm',
   }))
   const config = loadConfigText('ai', await readGenerated(projectPath, `packages/${projectName}-serv/config/_ai.yml`))
+  const workspace = parse(await readGenerated(projectPath, 'pnpm-workspace.yaml'))
+  expect(workspace).toMatchObject({
+    overrides: { '@lancedb/lancedb>openai:optional': '-' },
+    allowBuilds: { 'onnxruntime-node': true, 'protobufjs': true },
+  })
   expect(config).toMatchObject({
     llm: { protocol: 'anthropic', model: 'claude-sonnet-4-5' },
   })

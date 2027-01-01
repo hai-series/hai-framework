@@ -518,6 +518,27 @@ export async function createProject(options: CreateProjectOptions): Promise<void
       }
 
       await writeFile(envExamplePath, envExample)
+      // 原生客户端只需要公开的连接示例。按已选目标生成，避免为未启用的端创建目录。
+      for (const { target, packageName, port } of context.fullstack?.frontendApps ?? []) {
+        if (target !== 'app' && target !== 'desktop')
+          continue
+        const example = [
+          `# ${packageName} — 环境变量`,
+          ...(target === 'app'
+            ? ['# Android 模拟器访问宿主机后端时通常使用 http://10.0.2.2:3000。']
+            : []),
+          '',
+          'PUBLIC_API_BASE=http://localhost:3000',
+          '',
+          ...(target === 'app'
+            ? ['# 仅用于 Capacitor live reload 前端页面。', `# CAPACITOR_SERVER_URL=http://localhost:${port}`, '']
+            : []),
+          '# 自定义密钥交换时填写服务端相同的站点根绝对路径。',
+          '# PUBLIC_API_KEY_EXCHANGE_PATH=/api/v1/_hai/key-exchange',
+          '',
+        ].join('\n')
+        await writeFile(path.join(projectPath, 'apps', packageName, '.env.example'), example)
+      }
       const envDirectory = path.dirname(envExamplePath)
       const sharedVariables = envExample.split('\n').filter(line => /^[A-Z][A-Z0-9_]*=/.test(line))
       await writeFile(path.join(envDirectory, '.env'), `# 公共基础配置（可提交）；完整字段说明见 .env.example。\n${sharedVariables.join('\n')}\n`)
@@ -587,7 +608,6 @@ export async function createProject(options: CreateProjectOptions): Promise<void
     const { generateSkillFiles } = await import('./cli-skill-templates.js')
     await generateSkillFiles(
       projectPath,
-      resolvedOptions.features,
       resolvedOptions.appType,
       resolvedOptions.name,
     )

@@ -241,6 +241,7 @@ describe('实际移动工程的静态消费契约', () => {
     expect(Boolean(workspace.catalog['@h-ai/crypto'])).toBe(encrypted)
     expect(consumer.includes('from \'@h-ai/crypto\'')).toBe(encrypted)
     expect(vite.includes('apiTransport: process.env.PUBLIC_API_TRANSPORT')).toBe(encrypted)
+    expect(vite).toContain('**/.hai/build/**')
     if (encrypted) {
       expect(environment).toContain('PUBLIC_API_TRANSPORT=')
       expect(environment).toContain('PUBLIC_API_KEY_EXCHANGE_PATH=')
