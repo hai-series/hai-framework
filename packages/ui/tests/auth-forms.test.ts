@@ -640,7 +640,7 @@ describe('authentication form extensions and agreements', () => {
       ].find(button => button.textContent === '用户协议')!
       terms.click()
       flushSync()
-      expect(target.querySelector('[role="dialog"] h1')?.textContent).toBe('配置协议')
+      await vi.waitFor(() => expect(target.querySelector('[role="dialog"] h1')?.textContent).toBe('配置协议'))
       expect(target.querySelector('strong')?.textContent).toBe('重要条款')
       expect(target.querySelector('iframe')).toBeNull()
       expect(target.querySelector('script')).toBeNull()
@@ -652,7 +652,7 @@ describe('authentication form extensions and agreements', () => {
       ].find(button => button.textContent === '隐私政策')!
       privacy.click()
       flushSync()
-      expect(target.querySelector('[role="dialog"] h2')?.textContent).toBe('配置隐私')
+      await vi.waitFor(() => expect(target.querySelector('[role="dialog"] h2')?.textContent).toBe('配置隐私'))
       expect(target.querySelector('li')?.textContent).toBe('仅使用必要资料')
       expect(target.querySelector('[role="dialog"] a[target="_blank"]')).toBeNull()
     }
@@ -681,7 +681,7 @@ describe('authentication form extensions and agreements', () => {
       ].find(button => button.textContent === '用户协议')!
       terms.click()
       flushSync()
-      expect(target.querySelector('[role="dialog"]')?.textContent).toContain('用户协议')
+      await vi.waitFor(() => expect(target.querySelector('[role="dialog"]')?.textContent).toContain('用户协议'))
       expect(target.querySelector('iframe')?.getAttribute('src')).toBe('https://example.com/terms')
       expect(target.querySelector('iframe')?.getAttribute('sandbox')).toBe('')
       target.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
@@ -694,7 +694,7 @@ describe('authentication form extensions and agreements', () => {
       ].find(button => button.textContent === '隐私政策')!
       privacy.click()
       flushSync()
-      expect(target.querySelector('iframe')?.getAttribute('src')).toBe('https://example.com/privacy')
+      await vi.waitFor(() => expect(target.querySelector('iframe')?.getAttribute('src')).toBe('https://example.com/privacy'))
     }
     finally {
       await unmount(component)

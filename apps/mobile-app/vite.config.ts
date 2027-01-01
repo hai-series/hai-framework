@@ -8,7 +8,7 @@ import process from 'node:process'
 import { core } from '@h-ai/core'
 import { crypto } from '@h-ai/crypto'
 import { ui } from '@h-ai/ui/auto-import'
-import { haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import adapter from '@sveltejs/adapter-static'
 import { sveltekit } from '@sveltejs/kit/vite'
@@ -38,7 +38,14 @@ export default defineConfig(({ mode, command }) => {
   }
 
   return {
-    server: { port: 5175, proxy },
+    server: {
+      port: 5175,
+      proxy,
+      // Android 容器的依赖缓存和安装包不参与开发服务器的热更新。
+      watch: {
+        ignored: ['**/.hai/build/**'],
+      },
+    },
     preview: { port: 5175, proxy },
     envDir: false,
     envPrefix: ['VITE_', 'PUBLIC_'],
@@ -56,7 +63,6 @@ export default defineConfig(({ mode, command }) => {
         adapter: adapter({
           pages: 'build',
           assets: 'build',
-          fallback: 'index.html',
         }),
         paths: { relative: false },
       }),
@@ -69,6 +75,9 @@ export default defineConfig(({ mode, command }) => {
         strategy: ['cookie', 'baseLocale'],
       }),
     ],
+    environments: {
+      client: { build: haiClientBuild },
+    },
     optimizeDeps: {
       // @h-ai/ui 与 bits-ui 含 .svelte 源码，交给 vite-plugin-svelte 处理；
       // @internationalized/date 须与 bits-ui 同为原始副本，避免 "Unknown date type"。

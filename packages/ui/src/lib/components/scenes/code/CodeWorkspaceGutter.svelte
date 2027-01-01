@@ -168,7 +168,7 @@
 <div class='annotation-layer'>
   {#if layout.width}
     {#each layout.rows as { line, top } (line)}
-      {@const marks = byLine.get(line) ?? []}
+      {const marks = $derived(byLine.get(line) ?? [])}
       <button
         type='button'
         class='annotation-button'

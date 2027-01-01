@@ -123,11 +123,11 @@
     {/if}
   {/snippet}
   {#snippet tableCell(row, key)}
-    {@const item = byId.get(String(row.id))}
+    {const item = $derived(byId.get(String(row.id)))}
     {#if item}{@render cell(item, key)}{/if}
   {/snippet}
   {#snippet listItemActions(row)}
-    {@const item = byId.get(String(row.id))}
+    {const item = $derived(byId.get(String(row.id)))}
     {#if item}{@render actions(item)}{/if}
   {/snippet}
 </CrudPage>

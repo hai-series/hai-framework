@@ -185,11 +185,9 @@
 
   function register(node: HTMLLIElement, id: string) {
     elements.set(id, node)
-    return {
-      destroy() {
-        if (elements.get(id) === node)
-          elements.delete(id)
-      },
+    return () => {
+      if (elements.get(id) === node)
+        elements.delete(id)
     }
   }
 
@@ -289,15 +287,15 @@
 
 {#snippet branch(entries: readonly CodeWorkspaceNode[], ancestors: readonly CodeWorkspaceFolder[])}
   {#each entries as node (node.id)}
-    {@const folder = node.kind === 'folder'}
-    {@const open = folder && expanded.has(node.id)}
-    {@const busy = pending.has(node.id)}
-    {@const error = failed.has(node.id)}
-    {@const nodeChildren = children.get(node.id)}
-    {@const statusId = `${instanceId}-${encodeURIComponent(node.id)}`}
+    {const folder = $derived(node.kind === 'folder')}
+    {const open = $derived(folder && expanded.has(node.id))}
+    {const busy = $derived(pending.has(node.id))}
+    {const error = $derived(failed.has(node.id))}
+    {const nodeChildren = $derived(children.get(node.id))}
+    {const statusId = $derived(`${instanceId}-${encodeURIComponent(node.id)}`)}
     <li
       role='treeitem'
-      use:register={node.id}
+      {@attach element => register(element, node.id)}
       data-code-node={node.id}
       class='hai-code-tree__item'
       tabindex={node.id === tabStop
@@ -324,7 +322,7 @@
     >
       <div class='hai-code-tree__row' style:--depth={ancestors.length}>
         {#if folder}
-          <svg data-code-chevron aria-hidden='true' class:hai-code-tree__chevron-open={open} viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'>
+          <svg data-code-chevron aria-hidden='true' class={{ 'hai-code-tree__chevron-open': open }} viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'>
             <path d='m6 4 4 4-4 4' />
           </svg>
           <svg data-code-folder aria-hidden='true' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>

@@ -74,8 +74,11 @@
 </script>
 
 {#snippet example(isCounter: boolean)}
-  {@const component = isCounter ? counter : loaded}
-  <div class='live' class:narrow role='group' aria-label={isCounter
+  {const component = $derived(isCounter ? counter : loaded)}
+  <div class={[
+    'live',
+    { narrow },
+  ]} role='group' aria-label={isCounter
     ? m.design_avoid()
     : m.design_good()}
        data-design-live={isCounter ? undefined : ''} data-design-counter={isCounter ? '' : undefined} {@attach keepChapter}>
@@ -143,7 +146,10 @@
           {#if view === 1}<p class='mt-1 text-xs'>{m.design_both()}</p>{/if}
         </div>
       </div>
-      <div class='surface' class:compare={view === 1 && !wide}>
+      <div class={[
+        'surface',
+        { compare: view === 1 && !wide },
+      ]}>
         {#if compared}
           <div class='case negative' hidden={view !== 1}>
             <div class='caption'><span aria-hidden='true' class='icon-[tabler--circle-x]'></span>{m.design_avoid()}<small>{m.design_simulate_notice()}</small></div>
@@ -169,7 +175,7 @@
           <button type='button' data-code-side='positive' aria-pressed={!showCounterCode} onclick={() => showCounterCode = false}>{m.design_good_source()}</button>
           <button type='button' data-code-side='negative' aria-pressed={showCounterCode} onclick={() => showCounterCode = true}>{m.design_counter_source()}</button>
         </div>
-        <p class:warning={showCounterCode}>{showCounterCode
+        <p class={{ warning: showCounterCode }}>{showCounterCode
           ? m.design_warning()
           : m.design_use()}</p>
         {#key item.name + showCounterCode}<Source code={showCounterCode ? item.counterCode : item.code} />{/key}

@@ -136,7 +136,10 @@
 </svelte:head>
 
 {#snippet accountState(item: Record<string, unknown>)}
-  <span class='state' class:active={item.accountStatus === 'active'} class:dormant={item.accountStatus === 'dormant'}>
+  <span class={[
+    'state',
+    { active: item.accountStatus === 'active', dormant: item.accountStatus === 'dormant' },
+  ]}>
     <span class='size-1.5 shrink-0 rounded-full bg-current' aria-hidden='true'></span>{field(item, 'accountStatus')}
   </span>
 {/snippet}
@@ -153,7 +156,7 @@
 {/snippet}
 
 {#snippet identity(item: Record<string, unknown>)}
-  {@const name = field(item, 'username')}
+  {const name = $derived(field(item, 'username'))}
   <span class='flex min-h-12 min-w-0 items-center gap-2.5 text-left' title={name}>
     <span class='flex shrink-0' aria-hidden='true'><Avatar name={name} size='sm' /></span>
     <span class='min-w-0'>
@@ -218,7 +221,7 @@
       </article>
     {/snippet}
     {#snippet tableCell(item, key)}
-      {@const value = field(item, key)}
+      {const value = $derived(field(item, key))}
       {#if key === 'username'}
         {@render identity(item)}
       {:else if key === 'accountStatus'}

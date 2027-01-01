@@ -27,9 +27,12 @@
 </script>
 
 {#snippet renderNode(id: string)}
-  {@const item = nodes.get(id)}
+  {const item = $derived(nodes.get(id))}
   {#if item?.kind === 'stack'}
-    <div class='flex min-w-0 gap-3' class:flex-col={item.direction === 'column'} class:flex-wrap={item.direction === 'row'}>
+    <div class={[
+      'flex min-w-0 gap-3',
+      { 'flex-col': item.direction === 'column', 'flex-wrap': item.direction === 'row' },
+    ]}>
       {#each item.children as child (child)}
         {@render renderNode(child)}
       {/each}

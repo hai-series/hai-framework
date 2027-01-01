@@ -12,7 +12,10 @@
 <label class='grid gap-2 p-4'>{m.design_search()}<Input type='search' bind:value={query} /></label>
 <div class='max-h-56 divide-y divide-base-300 overflow-auto px-4'>
   {#each results as person (person)}
-    <div class='flex flex-wrap items-center gap-3 py-3' class:bg-base-200={selected === person}>
+    <div class={[
+      'flex flex-wrap items-center gap-3 py-3',
+      { 'bg-base-200': selected === person },
+    ]}>
       <Avatar name={person} size='sm' />
       <b class='me-auto'>{person}</b>
       <Button variant='outline' size='sm' onclick={() => {

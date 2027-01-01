@@ -212,7 +212,10 @@
 
   <!-- 遮罩层 -->
   {#if !disabled}
-    <div class='absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100' class:opacity-0={!loading}>
+    <div class={[
+      'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
+      { 'opacity-0': !loading },
+    ]}>
       {#if loading}
         <span class='loading loading-spinner text-white'></span>
       {:else}

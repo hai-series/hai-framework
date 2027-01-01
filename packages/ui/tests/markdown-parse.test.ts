@@ -176,6 +176,18 @@ describe('parseMarkdown - 代码块', () => {
   })
 
   it.each([
+    ['c++', 'cpp', 'template<typename T> T square(T x) { return x * x; }'],
+    ['rb', 'ruby', 'def greet(name)\n  puts name\nend'],
+    ['js', 'javascript', 'const value = 42'],
+    ['zsh', 'shellscript', 'echo "hello"'],
+  ])('按需加载 %s 及其依赖，别名与完整语言名渲染一致', (alias, language, code) => {
+    expect(ui.isLanguageSupported(alias)).toBe(true)
+    const highlighted = ui.highlightCode(code, alias)
+    expect(highlighted).toContain('--hai-hl-')
+    expect(highlighted).toBe(ui.highlightCode(code, language))
+  })
+
+  it.each([
     ['powershell', '$env:PUBLIC_BASE_PATH = \'/portal\'\npnpm.cmd build'],
     ['dotenv', 'HAI_CORE_ENV=production'],
     ['nginx', 'location /portal/ { proxy_pass http://backend; }'],

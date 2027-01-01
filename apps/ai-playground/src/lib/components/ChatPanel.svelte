@@ -158,12 +158,15 @@
 
   <div class='min-h-36 min-w-0 flex-1 space-y-4 overflow-y-auto p-4 sm:min-h-48 sm:p-6' data-testid='chat-messages' aria-live='polite'>
     {#each messages as message, index (`${message.role}-${index}`)}
-      <div class:justify-end={message.role === 'user'} class='flex'>
+      <div class={[
+        'flex',
+        { 'justify-end': message.role === 'user' },
+      ]}>
         <div
-          class='min-w-0 max-w-[min(88%,48rem)] rounded-box px-4 py-3 text-sm leading-6 wrap-anywhere whitespace-pre-wrap'
-          class:bg-primary={message.role === 'user'}
-          class:text-primary-content={message.role === 'user'}
-          class:bg-base-200={message.role === 'assistant'}
+          class={[
+            'min-w-0 max-w-[min(88%,48rem)] rounded-box px-4 py-3 text-sm leading-6 wrap-anywhere whitespace-pre-wrap',
+            { 'bg-primary': message.role === 'user', 'text-primary-content': message.role === 'user', 'bg-base-200': message.role === 'assistant' },
+          ]}
           data-role={message.role}
         >
           {message.content}

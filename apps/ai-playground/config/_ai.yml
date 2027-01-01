@@ -57,7 +57,7 @@ audio:
       model: ${HAI_AI_AUDIO_MODELS_0_MODEL:mimo-v2.5-asr}
       # 说明：模型允许执行的操作；解析模型时会在调用厂商前校验
       # 取值：列表（每项以 - 开头）；最少项数 1
-      operations: [ transcribe ]
+      operations: [transcribe]
       # 说明：HTTP / WebSocket 端点覆盖（`whisper` / `indextts` 无默认端点，必须显式配置）
       # 取值：字符串
       baseUrl: ${HAI_AI_AUDIO_MODELS_0_BASEURL:https://api.xiaomimimo.com/v1}
@@ -75,7 +75,7 @@ audio:
       model: ${HAI_AI_AUDIO_MODELS_1_MODEL:mimo-v2.5-tts}
       # 说明：模型允许执行的操作；解析模型时会在调用厂商前校验
       # 取值：列表（每项以 - 开头）；最少项数 1
-      operations: [ synthesize ]
+      operations: [synthesize]
       # 说明：HTTP / WebSocket 端点覆盖（`whisper` / `indextts` 无默认端点，必须显式配置）
       # 取值：字符串
       baseUrl: ${HAI_AI_AUDIO_MODELS_1_BASEURL:https://api.xiaomimimo.com/v1}

@@ -147,7 +147,7 @@
         </div>
 
         {#if marked && marked.fileId === file.node.id && marked.version === file.version}
-          {@const range = marked.range}
+          {const range = $derived(marked.range)}
           <div class='grid gap-1.5 border-t border-base-300 pt-3'>
             <p role='status'>{m.gallery_code_workspace_analysis_marked({
               range: formatLines(range),

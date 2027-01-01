@@ -2869,7 +2869,7 @@
                             void runEditorAction(() => action.run({ content, selectedText: readPreviewSelectionState()?.range.toString() ?? '' }))
                         }}>
                   <EditorActionIcon icon={action.icon} />
-                  <span class:label-only={!action.icon}>{action.label}</span>
+                  <span class={{ 'label-only': !action.icon }}>{action.label}</span>
                 </button>
               {:else if action === 'undo' && onundo}
                 <button
@@ -2939,8 +2939,10 @@
                        commit={commitDocument} restore={restoreDocument} {onundo} {onredo} {undoDisabled} {redoDisabled} />
     {/if}
     <div
-      class:hai-ai-doc-layout-collapsed={!showOutline || outlineCollapsed}
-      class='hai-ai-doc-layout'
+      class={[
+        'hai-ai-doc-layout',
+        { 'hai-ai-doc-layout-collapsed': !showOutline || outlineCollapsed },
+      ]}
     >
       {#if showOutline && !outlineCollapsed}
         <aside bind:this={outlinePanelEl} class='hai-ai-doc-outline'>
@@ -2967,8 +2969,10 @@
               {#each outline as item (item.id)}
                 <button
                   type='button'
-                  class:active={activeHeadingId === item.id}
-                  class='hai-ai-doc-outline-item hai-fg-primary'
+                  class={[
+                    'hai-ai-doc-outline-item hai-fg-primary',
+                    { active: activeHeadingId === item.id },
+                  ]}
                   style={`padding-left:${0.65 + (item.level - 1) * 0.56}rem`}
                   onclick={() => scrollToHeading(item.id)}
                 >
@@ -3568,8 +3572,10 @@
           {#key articleKey}
             <article
               bind:this={previewHost}
-              class={readerDocumentClass}
-              class:sized-tables={!!size}
+              class={[
+                readerDocumentClass,
+                { 'sized-tables': !!size },
+              ]}
               style={editorTableStyle(size)}
               style:--hai-markdown-font-size={normalizedFontSize}
               contenteditable={writing && !renderPending}

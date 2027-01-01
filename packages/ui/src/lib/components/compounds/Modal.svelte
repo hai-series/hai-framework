@@ -149,7 +149,7 @@
       <div class='hai-modal__backdrop' aria-hidden='true'></div>
     {/if}
 
-    <div bind:this={panel} use:attachGlassPointer class={modalBoxClass} style={panelStyle} role='dialog' aria-modal='true' aria-labelledby={title && !header
+    <div bind:this={panel} {@attach attachGlassPointer} class={modalBoxClass} style={panelStyle} role='dialog' aria-modal='true' aria-labelledby={title && !header
       ? titleId
       : undefined} aria-label={title && !header
       ? undefined

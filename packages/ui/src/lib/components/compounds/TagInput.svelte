@@ -96,7 +96,7 @@
   }
 </script>
 
-<div {...dataAttributes} use:attachGlassPointer class='fieldset w-full min-w-0' data-form-wide>
+<div {...dataAttributes} {@attach attachGlassPointer} class='fieldset w-full min-w-0' data-form-wide>
   <div
     class={containerClass}
     onclick={() => inputElement?.focus()}

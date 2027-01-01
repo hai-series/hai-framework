@@ -290,6 +290,7 @@
   "register_title": "Create Account",
   "register_has_account": "Already have an account?",
   "register_login_now": "Login now",
+  "agreement_load_failed": "Could not load the agreement. Open it again to retry.",
   "agreement_prefix": "By continuing, you agree to our",
   "agreement_user_agreement": "Terms of Service",
   "agreement_and": "and",

@@ -22,6 +22,7 @@
   import BareButton from '../../primitives/BareButton.svelte'
   import Button from '../../primitives/Button.svelte'
   import Input from '../../primitives/Input.svelte'
+  import MarkdownRenderer from '../ai/MarkdownRenderer.svelte'
 
   /**
    * HelpCenter 组件的属性契约；通过公开组件配置使用。
@@ -92,15 +93,11 @@
   })
   const visible = $derived(localized.filter(article => (`${article.title} ${article.description} ${article.category} ${article.content}`).toLowerCase().includes(search.trim().toLowerCase())))
   const selected = $derived(visible.find(article => article.id === currentId) ?? visible[0])
-  const markdown = $derived(selected
-    ? import('../ai/MarkdownRenderer.svelte')
-    : null)
   const text = $derived.by(() => ({
     search: uiM('guide_search', undefined, locale),
     empty: uiM('guide_empty', undefined, locale),
     tours: uiM('guide_tours', undefined, locale),
     start: uiM('guide_start', undefined, locale),
-    loading: uiM('guide_loading', undefined, locale),
     failed: uiM('guide_startFailed', undefined, locale),
   }))
   useToastFeedback(() => articleState.failed ? text.failed : '', 'warning')
@@ -137,15 +134,7 @@
         <Button variant='primary' size='sm' class='mt-4' onclick={() => onstart?.(selected!.tourId!)} data-testid='guide-article-start'>{text.start}</Button>
       {/if}
       <div class='mt-5'>
-        {#await markdown}
-          <p class='text-sm text-base-content/80' role='status'>{text.loading}</p>
-        {:then component}
-          {#if component}
-            <component.default content={selected.content} allowHtmlTags={false} showCopyButton={false} />
-          {/if}
-        {:catch}
-          <p class='text-sm text-base-content/80'>{text.failed}</p>
-        {/await}
+        <MarkdownRenderer content={selected.content} allowHtmlTags={false} showCopyButton={false} />
       </div>
     {:else}
       <p class='py-8 text-center text-sm text-base-content/80'>{text.empty}</p>

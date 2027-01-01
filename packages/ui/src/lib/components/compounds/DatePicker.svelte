@@ -135,7 +135,7 @@
   }
 </script>
 
-<div {...dataAttributes} use:attachGlassPointer class='fieldset w-full {className}' onkeydown={handleCalendarKeydown}>
+<div {...dataAttributes} {@attach attachGlassPointer} class='fieldset w-full {className}' onkeydown={handleCalendarKeydown}>
   <BitsDatePicker.Root
     bind:value
     bind:open

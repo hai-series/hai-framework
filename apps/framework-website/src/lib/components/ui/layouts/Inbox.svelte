@@ -28,8 +28,10 @@
     <div class='p-3'>
       <h2 class='mb-4 px-2 text-xl font-semibold'>{m.ui_inbox()}</h2>
       {#each mail as item, index (item.title)}
-        <button class='block w-full rounded-lg p-3 text-start hover:bg-base-200' type='button'
-                class:bg-base-200={selected === index && active} aria-current={selected === index && active}
+        <button class={[
+          'block w-full rounded-lg p-3 text-start hover:bg-base-200',
+          { 'bg-base-200': selected === index && active },
+        ]} type='button' aria-current={selected === index && active}
                 onclick={() => {
                   selected = index
                   active = true

@@ -73,7 +73,7 @@
     {:else}
       <ul>
         {#each results as result (result.href)}
-          {@const [path, fragment] = result.href.split('#')}
+          {const [path, fragment] = $derived(result.href.split('#'))}
           <li><a href="{resolve(route(path), {
             slug: path.slice(base.length).replace(/^\/[^/]+\//, '').replace(/\/$/, ''),
           })}{fragment

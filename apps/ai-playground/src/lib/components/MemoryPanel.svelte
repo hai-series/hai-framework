@@ -117,7 +117,10 @@
       </h2>
       <p class='mt-1 text-sm text-base-content/55'>{m.memory_description()}</p>
     </div>
-    {#if memoryMode}<span class='badge badge-outline shrink-0 whitespace-nowrap' class:badge-warning={memoryMode === 'ephemeral'} class:badge-info={memoryMode === 'persistent'}>{memoryMode === 'persistent'
+    {#if memoryMode}<span class={[
+      'badge badge-outline shrink-0 whitespace-nowrap',
+      { 'badge-warning': memoryMode === 'ephemeral', 'badge-info': memoryMode === 'persistent' },
+    ]}>{memoryMode === 'persistent'
       ? m.memory_persistent()
       : m.memory_ephemeral()}</span>{/if}
   </div>

@@ -20,7 +20,7 @@
 -->
 <script lang='ts'>
   import type { DataAttributes, IconButtonProps } from '../../types.js'
-  import { floatingTooltip } from '../../internal/floating-tooltip.js'
+  import { floatingTooltip } from '../../internal/floating-tooltip.svelte.js'
   import { attachGlassPointer } from '../../internal/glass-pointer.js'
   import { sanitizeInlineSvg } from '../../internal/icon-safety.js'
   import { cn, getDataAttributes, getSizeClass, getVariantClass } from '../../utils.js'
@@ -90,7 +90,7 @@
 {#snippet control()}
   <button
     {...dataAttributes}
-    use:attachGlassPointer
+    {@attach attachGlassPointer}
     type='button'
     class={buttonClass}
     {disabled}
@@ -113,7 +113,7 @@
 {/snippet}
 
 {#if tooltip}
-  <span class='inline-flex' use:floatingTooltip={{ content: tooltip }}>
+  <span class='inline-flex' {@attach node => floatingTooltip(node, () => ({ content: tooltip }))}>
     {@render control()}
   </span>
 {:else}

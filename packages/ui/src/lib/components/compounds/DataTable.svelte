@@ -48,7 +48,7 @@
   import { Popover } from 'bits-ui'
   import { getContext, setContext, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { floatingTooltip, tableTooltipKey } from '../../internal/floating-tooltip.js'
+  import { floatingTooltip, tableTooltipKey } from '../../internal/floating-tooltip.svelte.js'
   import { getUILocale, uiM } from '../../messages.js'
   import { getDataAttributes } from '../../utils.js'
   import Button from '../primitives/Button.svelte'
@@ -792,7 +792,10 @@
 {/snippet}
 
 <div {...dataAttributes} bind:this={scrollContainer} class='overflow-x-auto {className}' style:max-height={maxHeight} onscroll={syncActionColumnShadow}>
-  <table bind:this={tableElement} class='table w-full table-auto' class:wide-actions={actions && visibleColumns.length >= 3} class:oversized-actions={actions && wideActions} data-density={density} aria-busy={loading}>
+  <table bind:this={tableElement} class={[
+    'table w-full table-auto',
+    { 'wide-actions': actions && visibleColumns.length >= 3, 'oversized-actions': actions && wideActions },
+  ]} data-density={density} aria-busy={loading}>
     <thead>
       <tr class={headerRowClass}>
         {#if selection}
@@ -820,9 +823,9 @@
         {#if rowDetail}
           <th scope='col' class='detail-cell relative text-center {headerCellDividerClass}'>
             {#if showExpandAll}
-              {@const label = uiM(allExpanded ? 'table_collapse_all' : 'table_expand_all')}
+              {const label = $derived(uiM(allExpanded ? 'table_collapse_all' : 'table_expand_all'))}
               <button type='button' class='details-toggle hai-fg-primary' aria-label={label} aria-expanded={allExpanded}
-                      use:floatingTooltip={{ content: label, delay: 250 }}
+                      {@attach node => floatingTooltip(node, () => ({ content: label, delay: 250 }))}
                       disabled={loading || !expandableKeys.length} onclick={() => toggleDetails(expandableKeys, allExpanded)}>
                 <span class='icon-[tabler--chevrons-down] size-4' aria-hidden='true'></span>
                 <span class='toggle-text'>{uiM(allExpanded ? 'table_collapse_all_short' : 'table_expand_all_short')}</span>
@@ -833,8 +836,8 @@
           </th>
         {/if}
         {#each visibleColumns as col, index (String(col.key))}
-          {@const withSettings = (preferenceId || showDensity) && !actions && index === visibleColumns.length - 1}
-          {@const isSorted = activeSortKey === String(col.key) && !!activeSortDir}
+          {const withSettings = $derived((preferenceId || showDensity) && !actions && index === visibleColumns.length - 1)}
+          {const isSorted = $derived(activeSortKey === String(col.key) && !!activeSortDir)}
           <th
             scope='col'
             aria-label={withSettings ? col.label : undefined}
@@ -901,7 +904,10 @@
                 {#if pageCount && allCount > pageCount}
                   <button type='button' class='hai-fg-primary' disabled={loading} onclick={() => selectScope('clear-page')}>{uiM('table_clear_page')}</button>
                 {/if}
-                <button type='button' class='clear-scope' class:page-only={pageFull && !allFull && allCount === pageCount}
+                <button type='button' class={[
+                  'clear-scope',
+                  { 'page-only': pageFull && !allFull && allCount === pageCount },
+                ]}
                         disabled={loading} onclick={() => selectScope('clear-all')}>{uiM('table_clear')}</button>
               {/if}
             </div>
@@ -938,11 +944,14 @@
         </tr>
       {:else}
         {#each data as item, index (item[keyField])}
-          {@const key = rowKey(item)}
-          {@const expandable = rowDetail && key !== undefined && isRowExpandable?.(item) !== false}
-          {@const open = expandable && expanded.has(key)}
-          {@const detailId = `${settingsId}-detail-${index}`}
-          <tr class:striped={striped && index % 2 === 1} class:hoverable class='data-row border-b border-base-content/5 last:border-b-0 {onrowclick ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2' : ''}'
+          {const key = $derived(rowKey(item))}
+          {const expandable = $derived(rowDetail && key !== undefined && isRowExpandable?.(item) !== false)}
+          {const open = $derived(expandable && expanded.has(key))}
+          {const detailId = $derived(`${settingsId}-detail-${index}`)}
+          <tr class={[
+            `data-row border-b border-base-content/5 last:border-b-0 ${onrowclick ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2' : ''}`,
+            { striped: striped && index % 2 === 1, hoverable },
+          ]}
               tabindex={onrowclick ? 0 : undefined}
               onclick={(event) => {
                 if (!(event.target instanceof Element && event.target.closest('.selection-cell, .detail-cell, .action-cell')))
@@ -956,11 +965,14 @@
               }}
           >
             {#if selection}
-              {@const enabled = key !== undefined && selectableKeys.has(key)}
-              {@const label = uiM('table_select_row', {
+              {const enabled = $derived(key !== undefined && selectableKeys.has(key))}
+              {const label = $derived(uiM('table_select_row', {
                 key: String(key ?? ''),
-              })}
-              <td class='selection-cell sticky left-0 z-10 cursor-default text-center' class:with-menu={selection === 'multiple' && !!allSelectableKeys}>
+              }))}
+              <td class={[
+                'selection-cell sticky left-0 z-10 cursor-default text-center',
+                { 'with-menu': selection === 'multiple' && !!allSelectableKeys },
+              ]}>
                 {#if selection === 'multiple'}
                   <Checkbox size='sm' {label} checked={enabled && selectedSet.has(key)} disabled={!enabled}
                             onchange={checked => key !== undefined && selectRows(checked, [key])} />
@@ -974,9 +986,9 @@
             {#if rowDetail}
               <td class='detail-cell text-center'>
                 {#if expandable}
-                  {@const label = uiM(open ? 'table_collapse_row' : 'table_expand_row', {
+                  {const label = $derived(uiM(open ? 'table_collapse_row' : 'table_expand_row', {
                     key: String(key),
-                  })}
+                  }))}
                   <button type='button' class='detail-button' aria-label={label} title={label}
                           aria-expanded={!!open} aria-controls={open ? detailId : undefined}
                           onclick={() => toggleDetails([key], !!open)}>
@@ -986,7 +998,10 @@
               </td>
             {/if}
             {#each visibleColumns as col (String(col.key))}
-              <td style={getColumnStyle(col)} class:fluid={!col.width} class={getAlignClass(col.align)}>
+              <td style={getColumnStyle(col)} class={[
+                getAlignClass(col.align),
+                { fluid: !col.width },
+              ]}>
                 {#if col.onclick}
                   <button
                     type='button'
@@ -1140,10 +1155,13 @@
           </div>
           <ul>
             {#each orderedColumns as col, index (String(col.key))}
-              {@const key = String(col.key)}
-              {@const visible = !hiddenKeys.has(key)}
+              {const key = $derived(String(col.key))}
+              {const visible = $derived(!hiddenKeys.has(key))}
               <li class='flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 hover:bg-base-content/5'>
-                <div class='min-w-0 flex-1 text-sm [&>div]:max-w-full [&_label]:min-w-0 [&_label]:whitespace-normal [&_label]:text-base-content [&_span]:wrap-anywhere' class:opacity-75={!visible}>
+                <div class={[
+                  'min-w-0 flex-1 text-sm [&>div]:max-w-full [&_label]:min-w-0 [&_label]:whitespace-normal [&_label]:text-base-content [&_span]:wrap-anywhere',
+                  { 'opacity-75': !visible },
+                ]}>
                   <Checkbox
                     label={col.label}
                     size='sm'

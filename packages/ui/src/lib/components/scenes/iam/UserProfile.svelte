@@ -237,7 +237,7 @@
   <form novalidate onsubmit={handleSubmit}>
     <FormLayout {columns} {labelPosition} {labelWidth}>
       {#each fields as field (field)}
-        {@const modelKey = getModelKey(field)}
+        {const modelKey = $derived(getModelKey(field))}
         {#if field === 'avatar'}
           <!-- 头像 -->
           <div class='flex flex-wrap items-center gap-4 border-b border-base-content/8 pb-5'>

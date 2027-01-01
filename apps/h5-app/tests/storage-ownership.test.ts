@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { reldb } from '@h-ai/reldb'
 import { storage } from '@h-ai/storage'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import * as m from '#lib/paraglide/messages.js'
+import { baseLocale } from '#lib/paraglide/runtime.js'
 import { ensureVisionTable } from '../src/lib/server/vision-records.js'
 import { POST as upload } from '../src/routes/api/upload/+server.js'
 import { GET as download } from '../src/routes/api/upload/[...key]/+server.js'
@@ -95,7 +97,7 @@ it.each(['模型失败', '插入失败', '已写入但回执异常'])('识图%s�
   })
 })
 
-it('识图历史把旧表带小数后缀的毫秒文本转换为数字，拒绝无效值', async () => {
+it('识图历史只接受驱动返回的整数毫秒，拒绝小数后缀和越界日期', async () => {
   expect((await reldb.ddl.raw('ALTER TABLE vision_records RENAME COLUMN created_at TO original_time')).success).toBe(true)
   expect((await reldb.ddl.addColumn('vision_records', 'created_at', { type: 'TEXT' })).success).toBe(true)
   const saved = await reldb.sql.execute(
@@ -110,7 +112,7 @@ it('识图历史把旧表带小数后缀的毫秒文本转换为数字，拒绝�
       '[]',
       1,
       1,
-      '1798031226594.0',
+      '1798031226594',
     ],
   )
   expect(saved.success).toBe(true)
@@ -120,6 +122,8 @@ it('识图历史把旧表带小数后缀的毫秒文本转换为数字，拒绝�
       { createdAt: 1798031226594 },
     ],
   })
+  expect((await reldb.sql.execute('UPDATE vision_records SET created_at=?', ['1798031226594.0'])).success).toBe(true)
+  expect((await history(event('member-a'))).status).toBe(500)
   expect((await reldb.sql.execute('UPDATE vision_records SET created_at=?', ['9007199254740993'])).success).toBe(true)
   expect((await history(event('member-a'))).status).toBe(500)
 })
@@ -181,6 +185,29 @@ it('识图历史只返回当前用户的数据，匿名和归属不明的旧记�
   })
 })
 
+it.each(['confidence', 'created_at'])('识图表 %s 物理定义不匹配时停止初始化', async (column) => {
+  if (column === 'created_at')
+    expect((await reldb.ddl.raw('DROP INDEX idx_vision_records_user_created')).success).toBe(true)
+  expect((await reldb.ddl.dropColumn('vision_records', column)).success).toBe(true)
+  const field = column === 'confidence'
+    ? { type: 'REAL', notNull: true } as const
+    : { type: 'TEXT', notNull: true } as const
+  expect((await reldb.ddl.addColumn('vision_records', column, field)).success).toBe(true)
+  await expect(ensureVisionTable()).rejects.toThrow(m.vision_schema_mismatch({}, { locale: baseLocale }))
+})
+
+it('历史保留真实零分并拒绝区间外的分数', async () => {
+  model.content = '{"summary":"fixture","confidence":0}'
+  expect((await recognize(input('member-a'))).status).toBe(200)
+  expect(await (await history(event('member-a'))).json()).toMatchObject({
+    data: [
+      { confidence: 0 },
+    ],
+  })
+  expect((await reldb.sql.execute('UPDATE vision_records SET confidence=?', [-1])).success).toBe(true)
+  expect((await history(event('member-a'))).status).toBe(500)
+})
+
 it('识图表缺少所有者列时停止初始化，保留已有记录', async () => {
   expect((await reldb.sql.execute('DROP TABLE vision_records')).success).toBe(true)
   expect((await reldb.sql.execute('CREATE TABLE vision_records (id TEXT PRIMARY KEY,storage_key TEXT,file_name TEXT,mime_type TEXT,prompt TEXT,analysis TEXT,tags_json TEXT,confidence REAL,created_at TEXT)')).success).toBe(true)
@@ -195,7 +222,7 @@ it('识图表缺少所有者列时停止初始化，保留已有记录', async (
     1,
     '1',
   ])).success).toBe(true)
-  await expect(ensureVisionTable()).rejects.toThrow('Vision table does not match its current schema')
+  await expect(ensureVisionTable()).rejects.toThrow(m.vision_schema_mismatch({}, { locale: baseLocale }))
   expect(await reldb.schemaColumns('vision_records')).toMatchObject({
     success: true,
     data: expect.not.arrayContaining(['user_id']),
@@ -243,6 +270,10 @@ it('识图没有内容时不上传也不写记录，缺少分数时在识别及�
     data: {
       analysis: { confidence: null },
     },
+  })
+  expect(await reldb.sql.get('SELECT confidence FROM vision_records')).toMatchObject({
+    success: true,
+    data: { confidence: null },
   })
   expect(await (await history(event('member-a'))).json()).toMatchObject({
     data: [

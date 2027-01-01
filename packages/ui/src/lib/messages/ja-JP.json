@@ -289,6 +289,7 @@
   "register_title": "アカウントを作成",
   "register_has_account": "既にアカウントをお持ちですか？",
   "register_login_now": "ログイン",
+  "agreement_load_failed": "規約を読み込めませんでした。もう一度開いてください。",
   "agreement_prefix": "続行すると、以下に同意したものとみなされます:",
   "agreement_user_agreement": "利用規約",
   "agreement_and": "および",

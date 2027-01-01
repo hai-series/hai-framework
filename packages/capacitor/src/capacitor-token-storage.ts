@@ -11,6 +11,7 @@ import type { SecureStoragePlugin } from '@aparajita/capacitor-secure-storage'
 import type { TokenStorage } from '@h-ai/api-client'
 
 import type { HaiResult } from '@h-ai/core'
+import { Capacitor } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 import { core } from '@h-ai/core'
 import { capacitorM } from './capacitor-i18n.js'
@@ -31,7 +32,6 @@ function mutateCredentials(operation: () => Promise<void>): Promise<void> {
 
 /** 动态 import 自带模块缓存；不永久缓存平台检查失败或缺失插件的结果。 */
 async function loadSecureStoragePlugin(): Promise<{ storage: SecureStoragePlugin }> {
-  const { Capacitor } = await import('@capacitor/core')
   if (!Capacitor.isNativePlatform())
     throw new Error(capacitorM('capacitor_notAvailable'))
   const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')

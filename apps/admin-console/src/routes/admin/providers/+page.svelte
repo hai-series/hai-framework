@@ -228,7 +228,7 @@
 <ExternalSettingsList rows={data.providers} {columns} preferencesKey='admin-external-providers'
                       searchPlaceholder={m.provider_search()} {searchText} oncreate={() => start()}>
   {#snippet cell(row, key)}
-    {@const provider = row.provider}
+    {const provider = $derived(row.provider)}
     {#if key === 'label'}
       <button type='button' class='block max-w-full truncate text-left font-medium text-primary hover:underline' onclick={() => start(row)}>{provider.label}</button>
       <span class='block truncate font-mono text-xs text-base-content/60'>{row.id}</span>

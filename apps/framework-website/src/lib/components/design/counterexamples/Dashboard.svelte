@@ -9,7 +9,10 @@
   <div><Button variant='outline' onclick={() => compact = !compact}>{compact
     ? m.ui_wide()
     : m.ui_phone()}</Button></div>
-  <div class='grid grid-cols-3 gap-1 overflow-hidden' class:max-w-xs={compact}>
+  <div class={[
+    'grid grid-cols-3 gap-1 overflow-hidden',
+    { 'max-w-xs': compact },
+  ]}>
     <MetricCard title={m.design_orders()} value={86} />
     <MetricCard title={m.design_pending()} value={12} />
     <MetricCard title={m.design_shipped()} value={74} />

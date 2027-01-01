@@ -149,8 +149,7 @@
     onrespond({ action: 'accept', content })
   }
 
-  function limitChoices(control: HTMLSelectElement, initial: { min: number, max: number, required: boolean }) {
-    let limits = initial
+  function limitChoices(control: HTMLSelectElement, limits: { min: number, max: number, required: boolean }) {
     function validate() {
       const { min, max, required } = limits
       const count = control.selectedOptions.length
@@ -160,15 +159,7 @@
     }
     control.addEventListener('change', validate)
     validate()
-    return {
-      update(next: typeof initial) {
-        limits = next
-        validate()
-      },
-      destroy() {
-        control.removeEventListener('change', validate)
-      },
-    }
+    return () => control.removeEventListener('change', validate)
   }
 </script>
 
@@ -182,10 +173,10 @@
     {#if request.mode === 'form'}
       <form class='grid gap-3' onsubmit={submit}>
         {#each request.fields as field, index (field.name)}
-          {@const id = `${titleId}-field-${index}`}
-          {@const descriptionId = field.description
+          {const id = $derived(`${titleId}-field-${index}`)}
+          {const descriptionId = $derived(field.description
             ? `${id}-description`
-            : undefined}
+            : undefined)}
           <div class='grid min-w-0 gap-1'>
             <label for={id} class='text-sm font-medium'>
               {field.label}
@@ -215,7 +206,7 @@
                      disabled={disabled || pending}
                      class='input input-sm w-full'>
             {:else if field.type === 'number' || field.type === 'integer'}
-              {@const integer = field.type === 'integer'}
+              {const integer = $derived(field.type === 'integer')}
               <input {id} name={field.name} type='number'
                      aria-describedby={descriptionId}
                      value={field.default ?? ''}
@@ -243,7 +234,7 @@
                 <option value='false'>{uiM('acp_elicitation_no')}</option>
               </select>
             {:else if field.type === 'select'}
-              {@const defaultIndex = field.choices.findIndex(choice => choice.value === field.default)}
+              {const defaultIndex = $derived(field.choices.findIndex(choice => choice.value === field.default))}
               <select {id} name={field.name}
                       aria-describedby={descriptionId}
                       value={defaultIndex < 0
@@ -258,14 +249,14 @@
                 {/each}
               </select>
             {:else if field.type === 'multi-select'}
-              {@const min = field.minItems ?? 0}
-              {@const max = field.maxItems ?? field.choices.length}
-              {@const required = field.required ?? false}
+              {const min = $derived(field.minItems ?? 0)}
+              {const max = $derived(field.maxItems ?? field.choices.length)}
+              {const required = $derived(field.required ?? false)}
               <select {id} name={field.name} multiple
                       aria-describedby={descriptionId}
                       required={required && min > 0}
                       disabled={disabled || pending}
-                      use:limitChoices={{ min, max, required }}
+                      {@attach control => limitChoices(control, { min, max, required })}
                       class='select h-auto min-h-20 w-full p-2'>
                 {#each field.choices as choice, choiceIndex (choice.value)}
                   <option value={String(choiceIndex)} selected={Array.isArray(field.default) && field.default.includes(choice.value)}>{choice.label}</option>

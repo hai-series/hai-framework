@@ -40,7 +40,18 @@ export type { ToastItem } from './toast.svelte.js'
 // ─── 基础类型与工具 ───
 
 export * from './types.js'
-export { ui } from './ui-main.js'
+/**
+ * UI 运行工具与命令式状态的统一入口；组件仍按原名导入。
+ * @example
+ * ```ts
+ * import { ui } from '@h-ai/ui'
+ *
+ * // 发送提示并通过同一状态对象移除它。
+ * const id = ui.notifySuccess('已保存', 0)
+ * ui.toast.remove(id)
+ * ```
+ */
+export * as ui from './ui-main.js'
 
 // ─── 平台检测与移动端工具 ───
 

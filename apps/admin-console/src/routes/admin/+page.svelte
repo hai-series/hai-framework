@@ -174,7 +174,10 @@
     {m.dashboard_greeting({ name: data.user.displayName || data.user.username })}
   </h2>
   {#if data.canReadUsers || visibleCards.length}
-    <div class='overview grid gap-4' class:paired={data.canReadUsers && visibleCards.length > 0}>
+    <div class={[
+      'overview grid gap-4',
+      { paired: data.canReadUsers && visibleCards.length > 0 },
+    ]}>
       {#if data.canReadUsers}
         <section data-testid='dashboard-stat-users' class='account-panel relative isolate grid min-w-0 items-center gap-4 overflow-hidden rounded-box bg-primary text-primary-content'>
           <svg class='pointer-events-none absolute inset-0 -z-10 h-full w-full opacity-[.16]' viewBox='0 0 560 240' preserveAspectRatio='none' fill='none' stroke='currentColor' aria-hidden='true'>
@@ -250,7 +253,10 @@
   {/if}
 
   {#if data.canReadAudit}
-    <div class='activity grid items-start gap-4' class:paired={data.auditStats.length > 0}>
+    <div class={[
+      'activity grid items-start gap-4',
+      { paired: data.auditStats.length > 0 },
+    ]}>
       <!-- 最近活动 -->
       <div data-hai-glass-surface class='bg-base-100 rounded-xl border border-base-content/10 p-4 sm:p-5'>
         <div class='flex items-center justify-between mb-3'>

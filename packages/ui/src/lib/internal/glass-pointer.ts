@@ -136,10 +136,10 @@ function createTracker(document: Document, view: Window & typeof globalThis): Do
  * @example 模块内部上下文
  * ```ts
  * const cleanup = attachGlassPointer(document.createElement('button'))
- * cleanup?.destroy()
+ * cleanup?.()
  * ```
  */
-export function attachGlassPointer(node: HTMLElement): { destroy: () => void } | undefined {
+export function attachGlassPointer(node: HTMLElement): (() => void) | undefined {
   const { ownerDocument } = node
   const view = ownerDocument.defaultView
   if (!view?.matchMedia || !view.requestAnimationFrame)
@@ -149,13 +149,11 @@ export function attachGlassPointer(node: HTMLElement): { destroy: () => void } |
   trackers.set(ownerDocument, tracker)
   tracker.references++
 
-  return {
-    destroy() {
-      tracker.clearWithin(node)
-      if (--tracker.references === 0) {
-        tracker.stop()
-        trackers.delete(ownerDocument)
-      }
-    },
+  return () => {
+    tracker.clearWithin(node)
+    if (--tracker.references === 0) {
+      tracker.stop()
+      trackers.delete(ownerDocument)
+    }
   }
 }

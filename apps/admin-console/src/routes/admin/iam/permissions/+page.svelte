@@ -110,7 +110,7 @@
     <MetricCard title={group.title} value={group.values.length}>
       {#snippet actions()}
         {#if data.permissions.length}
-          {@const title = m.iam_permissions_breakdown({ label: group.title })}
+          {const title = $derived(m.iam_permissions_breakdown({ label: group.title }))}
           <Popover nativeTrigger align='end' ariaLabel={title} panelClass='w-64 p-3' triggerClass='btn btn-ghost btn-xs btn-square text-primary'>
             {#snippet triggerContent()}
               <span class='icon-[tabler--chart-bar] size-4.5' aria-hidden='true'></span>
@@ -119,8 +119,8 @@
             <h3 class='mb-2 text-sm font-medium'>{title}</h3>
             <ul class='max-h-[min(40dvh,18rem)] space-y-2 overflow-y-auto text-sm'>
               {#each [...group.values, ''] as key (key)}
-                {@const count = data.permissions.filter(item => (item[group.key] || '') === key).length}
-                {@const value = key || m.iam_permissions_unspecified()}
+                {const count = $derived(data.permissions.filter(item => (item[group.key] || '') === key).length)}
+                {const value = $derived(key || m.iam_permissions_unspecified())}
                 {#if count}
                   <li>
                     <div class='flex items-baseline justify-between gap-3'>

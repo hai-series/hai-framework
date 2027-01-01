@@ -47,7 +47,7 @@
 {#if filters.length}
   <div class='flex min-w-0 max-w-full flex-wrap items-center gap-1.5' data-testid='applied-filters'>
     {#each filters as filter (filter.key)}
-      {@const text = `${filter.label} · ${filter.value}`}
+      {const text = $derived(`${filter.label} · ${filter.value}`)}
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 仅调整当前页的查询串，保留应用挂载路径。 -->
       <a href={withoutFilter(filter.key)} class='inline-flex min-h-7 min-w-0 max-w-full items-center gap-1 rounded-md bg-primary/8 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/15'
          aria-label={m.admin_remove_filter({ filter: text })} title={text} data-filter={filter.key}>

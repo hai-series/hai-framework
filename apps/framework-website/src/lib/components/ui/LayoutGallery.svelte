@@ -91,7 +91,10 @@
       <button type='button' class='btn btn-sm btn-outline' onclick={() => revision++}>{m.ui_reset()}</button>
     </div>
   </div>
-  <div class='mx-auto overflow-clip rounded-xl border border-base-300 bg-base-200/30' class:max-w-sm={narrow}
+  <div class={[
+    'mx-auto overflow-clip rounded-xl border border-base-300 bg-base-200/30',
+    { 'max-w-sm': narrow },
+  ]}
        data-layout-example={current.id}>
     {#key revision}
       {#if browser}

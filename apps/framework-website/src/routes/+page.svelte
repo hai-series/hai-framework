@@ -156,7 +156,9 @@
         {#each commands as command (command)}
           <code>
             {#each command.split(' ') as token, index (index)}
-              {index ? ' ' : ''}<span class:option={token.startsWith('--')}>{token}</span>
+              {index ? ' ' : ''}<span class={{
+                option: token.startsWith('--'),
+              }}>{token}</span>
             {/each}
           </code>
         {/each}

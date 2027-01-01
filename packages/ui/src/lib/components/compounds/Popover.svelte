@@ -23,7 +23,7 @@
   import { onDestroy, tick } from 'svelte'
   import { findDialogOwner, handleDialogKeydown, registerDialogPortal } from '../../internal/dialog-focus.js'
   import { getFormVisibilityContext } from '../../internal/form-context.js'
-  import { cn, getDataAttributes, portal as portalAction } from '../../utils.js'
+  import { cn, getDataAttributes, portal as mountPortal } from '../../utils.js'
 
   let {
     open = $bindable(false),
@@ -304,7 +304,7 @@
     {#if portal}
       <div
         bind:this={popoverElement}
-        use:portalAction
+        {@attach mountPortal}
         class={cn('hai-floating-surface fixed z-50 max-w-[calc(100vw-1rem)] rounded-box border border-base-200 bg-base-100 p-4 shadow-lg', panelClass)}
         style={portalStyle}
         role='dialog'

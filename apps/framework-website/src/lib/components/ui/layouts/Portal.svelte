@@ -27,7 +27,10 @@
     <header class='flex flex-wrap items-center gap-1 p-4'>
       <b class='me-auto'>hai / studio</b>
       {#each pages as title, i (title)}
-        <button class='btn btn-ghost btn-sm' class:btn-active={page === i} type='button' onclick={() => page = i}>{title}</button>
+        <button class={[
+          'btn btn-ghost btn-sm',
+          { 'btn-active': page === i },
+        ]} type='button' onclick={() => page = i}>{title}</button>
       {/each}
     </header>
   {/snippet}
@@ -47,7 +50,10 @@
     {/snippet}
     <aside class='flex flex-col p-3'>
       {#each topics as title, i (title)}
-        <button type='button' class='btn btn-ghost btn-sm justify-start' class:btn-active={article === i} onclick={() => article = i}>{title}</button>
+        <button type='button' class={[
+          'btn btn-ghost btn-sm justify-start',
+          { 'btn-active': article === i },
+        ]} onclick={() => article = i}>{title}</button>
       {/each}
     </aside>
   </SplitPane>

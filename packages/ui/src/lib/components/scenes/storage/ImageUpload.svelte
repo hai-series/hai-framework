@@ -232,7 +232,10 @@
 
     <!-- 遮罩层 -->
     {#if !disabled}
-      <div class='absolute inset-0 flex items-center justify-center gap-2 bg-black/50 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:items-end pointer-coarse:bg-linear-to-t pointer-coarse:from-black/60 pointer-coarse:to-transparent pointer-coarse:bg-transparent pointer-coarse:opacity-100 pointer-coarse:[&_button]:min-h-[var(--hai-touch-target-min,44px)] pointer-coarse:[&_button]:min-w-[var(--hai-touch-target-min,44px)]' class:opacity-0={!loading}>
+      <div class={[
+        'absolute inset-0 flex items-center justify-center gap-2 bg-black/50 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:items-end pointer-coarse:bg-linear-to-t pointer-coarse:from-black/60 pointer-coarse:to-transparent pointer-coarse:bg-transparent pointer-coarse:opacity-100 pointer-coarse:[&_button]:min-h-[var(--hai-touch-target-min,44px)] pointer-coarse:[&_button]:min-w-[var(--hai-touch-target-min,44px)]',
+        { 'opacity-0': !loading },
+      ]}>
         {#if loading}
           <Spinner size='md' class='text-white' />
         {:else}

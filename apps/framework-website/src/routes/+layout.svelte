@@ -143,7 +143,7 @@
       </div>
     </div>
   </header>
-  <main id='main-content' tabindex='-1' class:docs-main={docsActive || designActive}>
+  <main id='main-content' tabindex='-1' class={{ 'docs-main': docsActive || designActive }}>
     {@render children()}
   </main>
   <footer class='site-footer'>

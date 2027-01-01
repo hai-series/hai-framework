@@ -137,9 +137,7 @@
     observer.observe(editor)
     observer.observe(wrap)
     align()
-    return {
-      destroy: () => observer.disconnect(),
-    }
+    return () => observer.disconnect()
   }
 
   async function handleAction(actionId: string): Promise<void> {
@@ -218,7 +216,7 @@
 
   {#if open && resolvedActions.length > 0}
     <div
-      use:fitEditor
+      {@attach fitEditor}
       class={cn('hai-ai-download-menu__panel', menuClass)}
       role='menu'
       tabindex='-1'

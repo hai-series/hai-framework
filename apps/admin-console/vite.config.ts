@@ -10,7 +10,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { core } from '@h-ai/core'
 import { ui } from '@h-ai/ui/auto-import'
-import { haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import adapter from '@sveltejs/adapter-node'
 import { sveltekit } from '@sveltejs/kit/vite'
@@ -71,6 +71,9 @@ export default defineConfig(({ mode, command }) => {
         strategy: ['cookie', 'baseLocale'],
       }),
     ],
+    environments: {
+      client: { build: haiClientBuild },
+    },
     optimizeDeps: {
       // bits-ui 含 .svelte 源码须 exclude；@internationalized/date 须与 bits-ui 同为原始副本，
       // 避免日期类型 instanceof 失败（"Unknown date type"）。
@@ -88,7 +91,6 @@ export default defineConfig(({ mode, command }) => {
       noExternal: ['@h-ai/ui', '@h-ai/kit'],
       // 工作区链接的纯服务端包保留原生加载，避免日志、数据库等依赖被再次打包。
       external: [
-        'sm-crypto-v2',
         ...Object.keys(appPackage.dependencies).filter(name => name.startsWith('@h-ai/') && name !== '@h-ai/ui' && name !== '@h-ai/kit'),
       ],
     },

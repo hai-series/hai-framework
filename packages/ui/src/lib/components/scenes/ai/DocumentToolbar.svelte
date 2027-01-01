@@ -459,9 +459,7 @@
       return
     const observer = new ResizeObserver(measure)
     observer.observe(element)
-    return {
-      destroy: () => observer.disconnect(),
-    }
+    return () => observer.disconnect()
   }
 
   /** 工具栏和弹层可临时持有焦点，选区只从自己的可编辑正文更新。 */
@@ -918,9 +916,12 @@
 {/if}
 
 {#if imageRange}
-  <div use:portal>
+  <div {@attach portal}>
     <Modal open size='sm' title={uiM('markdown_image_insert')} onclose={() => closeImageDialog()}>
-      <form class='tool-menu grid gap-4' class:sized={!!contextMenuSize} style={editorActionStyle(contextMenuSize)} onsubmit={insertImage}>
+      <form class={[
+        'tool-menu grid gap-4',
+        { sized: !!contextMenuSize },
+      ]} style={editorActionStyle(contextMenuSize)} onsubmit={insertImage}>
         <label class='grid gap-2 text-sm font-medium'>
           {uiM('markdown_image_address')}
           <input class='input input-sm w-full' bind:value={imageAddress} aria-invalid={imageInvalid}
@@ -942,7 +943,10 @@
 {/if}
 
 {#if visible && (tools.length || mergeFileActions)}
-  <div use:measureBar class='edit-bar' class:custom={!!editToolbarActions} style={editorActionStyle(toolbarSize)} role='group' aria-label={uiM('markdown_edit_toolbar')}>
+  <div {@attach measureBar} class={[
+    'edit-bar',
+    { custom: !!editToolbarActions },
+  ]} style={editorActionStyle(toolbarSize)} role='group' aria-label={uiM('markdown_edit_toolbar')}>
     {#each tools as tool (typeof tool === 'string'
       ? tool
       : tool.id)}
@@ -976,7 +980,10 @@
           {/each}
         </select>
       {:else if tool === 'inline' || tool === 'link' || marks.some(([kind]) => kind === tool)}
-        <fieldset class='tools' class:inline-tools={tool === 'inline'} disabled={inFence}>
+        <fieldset class={[
+          'tools',
+          { 'inline-tools': tool === 'inline' },
+        ]} disabled={inFence}>
           {#each marks.filter(([kind]) => tool === 'inline' || kind === tool) as [kind, icon, label, match] (kind)}
             <button type='button' title={label} aria-label={label} aria-pressed={!!active?.closest(match)} onclick={() => mark(kind)}>
               <span class={icon}></span>
@@ -989,7 +996,10 @@
                 <span class='icon-[tabler--link]' aria-hidden='true' title={uiM('markdown_format_link')}></span>
                 <span class='sr-only'>{uiM('markdown_format_link')}</span>
               {/snippet}
-              <div class='tool-menu grid w-60 max-w-full gap-3' class:sized={!!toolbarSize} style={editorActionStyle(toolbarSize)}>
+              <div class={[
+                'tool-menu grid w-60 max-w-full gap-3',
+                { sized: !!toolbarSize },
+              ]} style={editorActionStyle(toolbarSize)}>
                 <label class='grid gap-2 text-sm font-medium'>{uiM('markdown_link_input_label')}
                   <input type='url' class='input input-sm w-full' bind:value={href} placeholder={uiM('markdown_link_placeholder')}
                          onkeydown={(event) => {
@@ -1013,7 +1023,10 @@
           {/if}
         </fieldset>
       {:else if tool === 'lists' || blocks.some(([kind]) => kind === tool)}
-        <div class='tools' class:block-tools={tool === 'lists'}>
+        <div class={[
+          'tools',
+          { 'block-tools': tool === 'lists' },
+        ]}>
           {#each blocks.filter(([kind]) => tool === 'lists' || kind === tool) as [kind, icon, label, match] (kind)}
             <button type='button' title={label} aria-label={label} disabled={!!cell || inFence} aria-pressed={!!active?.closest(match)}
                     onclick={() => block(kind === 'quote' && active?.closest(match)
@@ -1029,7 +1042,10 @@
             <span class='icon-[tabler--code-plus]' aria-hidden='true' title={uiM('markdown_block_insert')}></span>
             <span class='sr-only'>{uiM('markdown_block_insert')}</span>
           {/snippet}
-          <div class='tool-menu grid gap-1' class:sized={!!toolbarSize} style={editorActionStyle(toolbarSize)}>
+          <div class={[
+            'tool-menu grid gap-1',
+            { sized: !!toolbarSize },
+          ]} style={editorActionStyle(toolbarSize)}>
             <button type='button' class='btn btn-ghost justify-start' onclick={() => insertFence(false)}>
               <span class='icon-[tabler--code]'></span>{uiM('markdown_fence_insert')}
             </button>
@@ -1042,9 +1058,12 @@
         <Popover nativeTrigger bind:open={tableOpen} onclose={() => gridPreview = undefined} align='end' triggerClass='doc-tool insert-table' ariaLabel={uiM('markdown_insert_table')}>
           {#snippet triggerContent()}
             <span class='icon-[tabler--table-plus]' aria-hidden='true' title={uiM('markdown_insert_table')}></span>
-            <span class:sr-only={barWidth > 0 && barWidth < 360}>{uiM('markdown_insert_table')}</span>
+            <span class={{ 'sr-only': barWidth > 0 && barWidth < 360 }}>{uiM('markdown_insert_table')}</span>
           {/snippet}
-          <div class='tool-menu grid w-64 max-w-full gap-3 text-sm' class:sized={!!toolbarSize} style={editorActionStyle(toolbarSize)}>
+          <div class={[
+            'tool-menu grid w-64 max-w-full gap-3 text-sm',
+            { sized: !!toolbarSize },
+          ]} style={editorActionStyle(toolbarSize)}>
             <div class='flex items-center justify-between gap-2 font-semibold'>
               {uiM('markdown_insert_table')}
               {#if gridPreview}<span class='text-primary'>{gridPreview.rows} × {gridPreview.columns}</span>{/if}
@@ -1052,10 +1071,12 @@
             <div class='grid grid-cols-6 gap-1' role='group' aria-label={uiM('markdown_table_tools')}
                  onpointerleave={() => gridPreview = undefined}>
               {#each Array(36) as _, index (index)}
-                {@const r = Math.floor(index / 6) + 1}
-                {@const c = index % 6 + 1}
-                <button type='button' tabindex='-1' class='grid-cell'
-                        class:chosen={r <= (gridPreview?.rows ?? rows) && c <= (gridPreview?.columns ?? columns)}
+                {const r = $derived(Math.floor(index / 6) + 1)}
+                {const c = $derived(index % 6 + 1)}
+                <button type='button' tabindex='-1' class={[
+                  'grid-cell',
+                  { chosen: r <= (gridPreview?.rows ?? rows) && c <= (gridPreview?.columns ?? columns) },
+                ]}
                         disabled={r === 1}
                         aria-label={uiM('markdown_table_size', { rows: r, columns: c })}
                         onpointermove={() => gridPreview = { rows: r, columns: c }}
@@ -1093,7 +1114,7 @@
     <div class='edit-bar table-bar' style={editorActionStyle(toolbarSize)} role='group' aria-label={uiM('markdown_table_tools')}>
       {#each tableActions as [action, icon, label] (action)}
         {#if !compact || !action.startsWith('delete')}
-          <button type='button' title={label} aria-label={label} class:danger={action === 'deleteTable'}
+          <button type='button' title={label} aria-label={label} class={{ danger: action === 'deleteTable' }}
                   disabled={((action === 'rowAbove' || action === 'deleteRow') && cell.tagName === 'TH')
                     || (action === 'deleteColumn' && cell.parentElement?.childElementCount === 1)}
                   onclick={() => runTableAction(action)}>
@@ -1108,9 +1129,15 @@
             <span class='icon-[tabler--trash]'></span>
             <span class='sr-only'>{uiM('markdown_table_delete_actions')}</span>
           {/snippet}
-          <div class='tool-menu grid gap-1' class:sized={!!toolbarSize} style={editorActionStyle(toolbarSize)}>
+          <div class={[
+            'tool-menu grid gap-1',
+            { sized: !!toolbarSize },
+          ]} style={editorActionStyle(toolbarSize)}>
             {#each tableActions.filter(([key]) => key.startsWith('delete')) as [action, icon, label] (action)}
-              <button type='button' class='btn btn-ghost justify-start' class:text-error={action === 'deleteTable'}
+              <button type='button' class={[
+                'btn btn-ghost justify-start',
+                { 'text-error': action === 'deleteTable' },
+              ]}
                       disabled={(action === 'deleteRow' && cell?.tagName === 'TH')
                         || (action === 'deleteColumn' && cell?.parentElement?.childElementCount === 1)}
                       onclick={() => runTableAction(action)}>

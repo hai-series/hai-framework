@@ -68,17 +68,24 @@
 </script>
 
 {#snippet chapterLink(item: DocNode, label: string, topLevel = false)}
-  <a class:doc-active={isCurrent(item)} class:doc-section={topLevel} href={resolve(...target(item.path))} aria-current={isCurrent(item)
+  <a class={{
+    'doc-active': isCurrent(item),
+    'doc-section': topLevel,
+  }} href={resolve(...target(item.path))} aria-current={isCurrent(item)
     ? 'page'
     : undefined}>{label}</a>
 {/snippet}
 
 {#snippet branch(items: DocNode[], depth: number)}
-  <ul class:doc-chapter-list={depth === 0} class:doc-subtree={depth > 0}>
+  <ul class={{ 'doc-chapter-list': depth === 0, 'doc-subtree': depth > 0 }}>
     {#each items as item (item.id)}
       <li>
         {#if item.children?.length}
-          <details class:doc-chapter={depth === 0} class:doc-branch={depth > 0} class:doc-chapter-current={activeSections.has(item.id)} open={activeSections.has(item.id)} data-doc-section={item.id}>
+          <details class={{
+            'doc-chapter': depth === 0,
+            'doc-branch': depth > 0,
+            'doc-chapter-current': activeSections.has(item.id),
+          }} open={activeSections.has(item.id)} data-doc-section={item.id}>
             <summary>{docTitle(item, locale)}</summary>
             {@render chapterLink(item, item.path.startsWith('function/') && item.path !== 'function/README.md'
               ? m.site_package_api()

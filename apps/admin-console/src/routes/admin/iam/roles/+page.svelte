@@ -72,7 +72,7 @@
     <AppliedFilters crud={roleCrud} values={crudData.filters} />
   {/snippet}
   {#snippet detailExtra(item)}
-    {@const role = data.roles.find(row => row.id === item.id)}
+    {const role = $derived(data.roles.find(row => row.id === item.id))}
     {#if role}
       {#key role.id}
         <RolePermissions {role} permissions={data.permissions} />

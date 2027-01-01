@@ -156,7 +156,7 @@
   {/if}
   <div bind:this={tree} role='tree' aria-label={ariaLabel ?? uiM('tree_name')}>
     {#each rows as row, index (row.node.id)}
-      {@const { node, level, branch, open } = row}
+      {const { node, level, branch, open } = $derived(row)}
       <div role='treeitem' aria-level={level} aria-selected={node.id === selected}
            aria-expanded={branch ? open : undefined}
            tabindex={tabStop?.node.id === node.id

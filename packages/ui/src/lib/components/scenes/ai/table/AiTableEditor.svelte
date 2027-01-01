@@ -1187,7 +1187,7 @@
               ondrop={event => handleRowDrop(row.row_id, event)}
             >
               {#each tableColumns as column (column.key)}
-                {@const cellInputValue = getCellInputValue(row, column.key)}
+                {const cellInputValue = $derived(getCellInputValue(row, column.key))}
                 <td>
                   <input
                     class={resolveCellInputClass(column.type)}

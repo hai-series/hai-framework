@@ -70,7 +70,7 @@
   )
 </script>
 
-<div {...dataAttributes} use:attachGlassPointer class={cardClass}>
+<div {...dataAttributes} {@attach attachGlassPointer} class={cardClass}>
   <div class={bodyClass}>
     {#if header}
       <div class='card-title min-w-0 flex-wrap text-base font-semibold leading-snug wrap-anywhere'>

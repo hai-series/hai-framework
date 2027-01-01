@@ -37,6 +37,7 @@
   import { cn } from '../../../utils.js'
   import Button from '../../primitives/Button.svelte'
   import Spinner from '../../primitives/Spinner.svelte'
+  import AiDocumentEditor from '../ai/AiDocumentEditor.svelte'
   import { editorActionStyle } from '../editor-action.js'
   import CodeWorkspaceEditor from './CodeWorkspaceEditor.svelte'
   import CodeWorkspaceSearch from './CodeWorkspaceSearch.svelte'
@@ -507,9 +508,7 @@
 
   function workspaceShortcuts(node: HTMLElement) {
     node.addEventListener('keydown', onWorkspaceKey, true)
-    return {
-      destroy: () => node.removeEventListener('keydown', onWorkspaceKey, true),
-    }
+    return () => node.removeEventListener('keydown', onWorkspaceKey, true)
   }
 
   function resize(side: Side, size: number) {
@@ -643,15 +642,16 @@
 
 <section
   bind:clientWidth={width}
-  class={cn('workspace', className)}
-  class:narrow
-  class:dragging={dragging !== undefined}
+  class={[
+    cn('workspace', className),
+    { narrow, dragging: dragging !== undefined },
+  ]}
   aria-label={label ?? uiM('code_workspace')}
   style:height
   style:--left-width={`${leftWidth}px`}
   style:--right-width={`${rightWidth}px`}
   data-code-workspace
-  use:workspaceShortcuts
+  {@attach workspaceShortcuts}
 >
   <header class='topbar'>
     <div class='workspace-title'>
@@ -766,7 +766,10 @@
       <div class='tabs-row'>
         <div bind:this={tabList} class='file-tabs' role='tablist' aria-label={uiM('code_tabs')}>
           {#each tabs as tab, index (tab.key)}
-            <div class='file-tab' class:current={tab.key === activeKey} role='presentation'>
+            <div class={[
+              'file-tab',
+              { current: tab.key === activeKey },
+            ]} role='presentation'>
               <button
                 id={`${id}-tab-${index}`}
                 class='tab-label'
@@ -815,7 +818,7 @@
         {/if}
         <div class='file-actions' style={toolbarStyle}>
           {#if documentOptions}
-            {@const switchLabel = uiM(documentView ? 'code_showSource' : 'code_showDocument')}
+            {const switchLabel = $derived(uiM(documentView ? 'code_showSource' : 'code_showDocument'))}
             <button type='button' class='tool view-toggle' aria-label={switchLabel} title={switchLabel} onclick={toggleDocument}>
               <span class={documentView ? 'icon-[tabler--code]' : 'icon-[tabler--file-text]'} aria-hidden='true'></span>
               <span class='view-label'>{switchLabel}</span>
@@ -873,37 +876,31 @@
           </div>
         {/if}
         {#if documentView && documentOptions && active?.file && activeFile}
-          {@const original = active.file}
+          {const original = $derived(active.file)}
           <div class='editor-slot'>
             {#key original}
-              {#await import('../ai/AiDocumentEditor.svelte')}
-                <p class='file-message' role='status'><Spinner size='xs' /> {uiM('code_fileLoading')}</p>
-              {:then module}
-                <module.default
-                  sourceKind='document'
-                  title={original.node.name}
-                  bind:content={() => activeFile?.text ?? '', text => editDocument(original, text)}
-                  editable={!!documentOptions.onchange}
-                  showOutline={documentOptions.showOutline ?? false}
-                  size={documentOptions.size ?? actionSize}
-                  toolbarSize={documentOptions.toolbarSize ?? documentOptions.size ?? toolbarSize}
-                  contextMenuSize={documentOptions.contextMenuSize ?? documentOptions.size ?? contextMenuSize}
-                  selectionMenuSize={documentOptions.selectionMenuSize ?? documentOptions.size ?? selectionMenuSize}
-                  showToolbar={documentOptions.showToolbar}
-                  minimap={display.minimap}
-                  toolbarActions={documentOptions.toolbarActions ?? (documentOptions.onchange
-                    ? []
-                    : undefined)}
-                  editToolbarActions={documentOptions.editToolbarActions ?? (documentOptions.onchange && !documentOptions.toolbarActions
-                    ? embeddedTools
-                    : undefined)}
-                  slashActions={documentOptions.slashActions}
-                  remoteImages={documentOptions.remoteImages ?? false}
-                  showRunButton={false}
-                />
-              {:catch}
-                <p class='file-message' role='alert'>{uiM('code_fileFailed')}</p>
-              {/await}
+              <AiDocumentEditor
+                sourceKind='document'
+                title={original.node.name}
+                bind:content={() => activeFile?.text ?? '', text => editDocument(original, text)}
+                editable={!!documentOptions.onchange}
+                showOutline={documentOptions.showOutline ?? false}
+                size={documentOptions.size ?? actionSize}
+                toolbarSize={documentOptions.toolbarSize ?? documentOptions.size ?? toolbarSize}
+                contextMenuSize={documentOptions.contextMenuSize ?? documentOptions.size ?? contextMenuSize}
+                selectionMenuSize={documentOptions.selectionMenuSize ?? documentOptions.size ?? selectionMenuSize}
+                showToolbar={documentOptions.showToolbar}
+                minimap={display.minimap}
+                toolbarActions={documentOptions.toolbarActions ?? (documentOptions.onchange
+                  ? []
+                  : undefined)}
+                editToolbarActions={documentOptions.editToolbarActions ?? (documentOptions.onchange && !documentOptions.toolbarActions
+                  ? embeddedTools
+                  : undefined)}
+                slashActions={documentOptions.slashActions}
+                remoteImages={documentOptions.remoteImages ?? false}
+                showRunButton={false}
+              />
             {/key}
           </div>
         {/if}
@@ -953,7 +950,7 @@
         </div>
         <div class='inspector-content'>
           {#if activeFile}
-            {@const file = activeFile}
+            {const file = $derived(activeFile)}
             {@render inspector({
               file,
               selection,

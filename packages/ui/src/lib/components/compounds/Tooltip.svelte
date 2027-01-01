@@ -23,7 +23,7 @@
 <script lang='ts'>
   import type { DataAttributes, TooltipProps } from '../../types.js'
   import { getContext } from 'svelte'
-  import { floatingTooltip, tableTooltipKey } from '../../internal/floating-tooltip.js'
+  import { floatingTooltip, tableTooltipKey } from '../../internal/floating-tooltip.svelte.js'
   import { cn, getDataAttributes } from '../../utils.js'
 
   const inTable = getContext<boolean | undefined>(tableTooltipKey)
@@ -61,12 +61,12 @@
 {#if portal}
   <div
     {...dataAttributes}
-    use:floatingTooltip={{
+    {@attach node => floatingTooltip(node, () => ({
       content,
       position,
       delay,
       class: className,
-    }}
+    }))}
     class='inline-flex'
   >
     {#if children}

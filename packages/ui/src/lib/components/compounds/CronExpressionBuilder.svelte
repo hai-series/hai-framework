@@ -201,12 +201,10 @@
     observer?.observe(panel)
     window.addEventListener('resize', position)
     window.addEventListener('scroll', position, true)
-    return {
-      destroy() {
-        observer?.disconnect()
-        window.removeEventListener('resize', position)
-        window.removeEventListener('scroll', position, true)
-      },
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', position)
+      window.removeEventListener('scroll', position, true)
     }
   }
 
@@ -341,8 +339,12 @@
           ? panelId
           : undefined}
         type='text'
-        class='task-cron-builder__input'
-        class:has-error={Boolean(error)}
+        class={[
+          'task-cron-builder__input',
+          {
+            'has-error': Boolean(error),
+          },
+        ]}
         data-cron-manual-input
         value={manualExpressionValue}
         placeholder='0 10 * * *'
@@ -358,7 +360,7 @@
     </div>
 
     {#if panelOpen && !disabled}
-      <div use:positionPanel id={panelId} class='task-cron-builder__config-panel hai-floating-surface'
+      <div {@attach positionPanel} id={panelId} class='task-cron-builder__config-panel hai-floating-surface'
            popover='manual' role='dialog' aria-label={labels.fieldExpression} data-cron-config-panel>
         {#if presets.length > 0}
           <section class='task-cron-builder__section'>
@@ -367,8 +369,12 @@
               {#each presets as preset (preset.expression)}
                 <button
                   type='button'
-                  class='task-cron-builder__preset'
-                  class:is-active={isPresetActive(preset.expression)}
+                  class={[
+                    'task-cron-builder__preset',
+                    {
+                      'is-active': isPresetActive(preset.expression),
+                    },
+                  ]}
                   data-cron-preset={preset.expression}
                   aria-pressed={isPresetActive(preset.expression)}
                   disabled={disabled}
@@ -387,8 +393,10 @@
             {#each modeOptions as option (option.value)}
               <button
                 type='button'
-                class='task-cron-builder__mode'
-                class:is-active={builderState.mode === option.value}
+                class={[
+                  'task-cron-builder__mode',
+                  { 'is-active': builderState.mode === option.value },
+                ]}
                 data-cron-mode={option.value}
                 aria-pressed={builderState.mode === option.value}
                 disabled={disabled}

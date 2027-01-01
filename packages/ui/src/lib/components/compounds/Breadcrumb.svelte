@@ -39,7 +39,7 @@
 </script>
 
 <div {...dataAttributes} class={breadcrumbClass}>
-  <ul class:custom={separator !== undefined}>
+  <ul class={{ custom: separator !== undefined }}>
     {#each items as item, index (item.href ?? `${item.label}:${index}`)}
       <li>
         {#if index > 0 && separator}

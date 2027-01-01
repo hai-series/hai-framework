@@ -183,7 +183,7 @@
         </div>
       {:then renderer}
         {#if renderer}
-          {@const Renderer = renderer.default}
+          {const Renderer = $derived(renderer.default)}
           <Renderer {...(type === 'pie'
             ? pieLayerProps
             : cartesianLayerProps)} />

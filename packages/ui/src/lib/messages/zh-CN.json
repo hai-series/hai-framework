@@ -290,6 +290,7 @@
   "register_title": "创建账号",
   "register_has_account": "已有账号？",
   "register_login_now": "立即登录",
+  "agreement_load_failed": "无法加载协议，请重新打开。",
   "agreement_prefix": "登录/注册即表示同意",
   "agreement_user_agreement": "用户协议",
   "agreement_and": "和",

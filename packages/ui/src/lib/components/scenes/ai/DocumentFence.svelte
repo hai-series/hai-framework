@@ -140,7 +140,10 @@
       <span class='edit-label'>{editLabel}</span>
     </button>
   </div>
-  <div class='body' class:split={mermaid && editing && remoteImages}>
+  <div class={[
+    'body',
+    { split: mermaid && editing && remoteImages },
+  ]}>
     {#if editing || !mermaid || !remoteImages}
       <div class='source'>
         {#if !editing}

@@ -107,7 +107,7 @@
   })
 </script>
 
-<div use:portal bind:this={panel} bind:offsetWidth={width} bind:offsetHeight={height}
+<div {@attach portal} bind:this={panel} bind:offsetWidth={width} bind:offsetHeight={height}
      role={input ? 'listbox' : 'menu'} tabindex='-1' aria-label={label}
      aria-activedescendant={`${id}-${active}`} class='editor-menu hai-floating-surface'
      style={editorActionStyle(size)} style:visibility={offscreen ? 'hidden' : undefined} style:left={`${left}px`} style:top={`${top}px`}>
@@ -116,7 +116,7 @@
             aria-selected={input
               ? active === i
               : undefined}
-            class:current={active === i} tabindex='-1'
+            class={{ current: active === i }} tabindex='-1'
             onmousedown={event => event.preventDefault()}
             onpointermove={() => active = i} onclick={() => choose(i)}>
       <EditorActionIcon icon={item.icon} />

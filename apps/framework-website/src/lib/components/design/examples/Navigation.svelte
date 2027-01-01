@@ -60,7 +60,7 @@
         {#each tasks as task, i (task)}
           <label class='flex min-h-12 items-center gap-3 border-b border-base-300'>
             <input type='checkbox' class='checkbox checkbox-sm checkbox-primary' bind:checked={done[active][i]} />
-            <span class:line-through={done[active][i]}>{task}</span>
+            <span class={{ 'line-through': done[active][i] }}>{task}</span>
           </label>
         {/each}
       </WorkspaceLayout>

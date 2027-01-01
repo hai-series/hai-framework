@@ -10,7 +10,7 @@ import { reldb } from '@h-ai/reldb'
 import * as m from '#lib/paraglide/messages.js'
 import { baseLocale, isLocale } from '#lib/paraglide/runtime.js'
 import { ownedImageUrl } from '#lib/server/storage-access.js'
-import { missingVisionConfidence, visionTimestamp } from '#lib/server/vision-records.js'
+import { visionTimestamp } from '#lib/server/vision-records.js'
 
 /** BIGINT 原样保留驱动类型，历史数据在返回浏览器前统一为毫秒数。 */
 interface VisionRow {
@@ -21,7 +21,7 @@ interface VisionRow {
   prompt: string | null
   analysis: string
   tags_json: string
-  confidence: number
+  confidence: number | null
   created_at: number | bigint | string
 }
 
@@ -48,7 +48,7 @@ export const GET = kit.handler(async ({ locals }) => {
     `SELECT id, storage_key, file_name, mime_type, prompt, analysis, tags_json, confidence, created_at
      FROM vision_records
      WHERE user_id = ?
-     ORDER BY created_at DESC
+     ORDER BY created_at DESC, id DESC
      LIMIT 20`,
     [userId],
   )
@@ -61,6 +61,10 @@ export const GET = kit.handler(async ({ locals }) => {
   const records = []
   for (const row of rowsResult.data) {
     const createdAt = visionTimestamp(row.created_at)
+    if (row.confidence !== null && (!Number.isFinite(row.confidence) || row.confidence < 0 || row.confidence > 1)) {
+      core.logger.error('Invalid vision record confidence', { recordId: row.id })
+      return kit.response.internalError(m.vision_history_failed({}, { locale }))
+    }
     if (createdAt === undefined) {
       core.logger.error('Invalid vision record timestamp', { recordId: row.id })
       return kit.response.internalError(m.vision_history_failed({}, { locale }))
@@ -74,9 +78,7 @@ export const GET = kit.handler(async ({ locals }) => {
       prompt: row.prompt,
       analysis: row.analysis,
       tags: readTags(row.tags_json),
-      confidence: Number(row.confidence) === missingVisionConfidence
-        ? null
-        : row.confidence,
+      confidence: row.confidence,
       createdAt,
     })
   }

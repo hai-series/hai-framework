@@ -177,7 +177,10 @@
           <section class='space-y-2 rounded-xl border border-base-content/10 bg-base-100 p-4' aria-live='polite'>
             <div class='flex flex-wrap items-center justify-between gap-2'>
               <h4 class='min-w-0 font-mono font-semibold wrap-anywhere'>{plan.fromKeyId} → {plan.toKeyId}</h4>
-              <span class='text-xs font-medium' class:text-success={phase === 'done'}>{status}</span>
+              <span class={[
+                'text-xs font-medium',
+                { 'text-success': phase === 'done' },
+              ]}>{status}</span>
             </div>
             {#if phase === 'preview' || phase === 'confirming'}
               <p>{m.credential_keys_impact({ count: plan.credentialCount, total: plan.remaining, size: plan.batchSize })}</p>
@@ -211,7 +214,10 @@
                 <div class='min-w-0 space-y-1'>
                   <div class='flex flex-wrap items-center gap-2'>
                     <strong class='font-mono wrap-anywhere'>{row.keyId}</strong>
-                    <span class='text-xs' class:text-success={row.active} class:text-error={!row.configured}>
+                    <span class={[
+                      'text-xs',
+                      { 'text-success': row.active, 'text-error': !row.configured },
+                    ]}>
                       {keyStatus(row)}
                     </span>
                   </div>

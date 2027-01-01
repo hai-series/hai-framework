@@ -1,7 +1,7 @@
 {
   "name": "admin-console",
   "type": "module",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "private": true,
   "description": "hai Agent Framework - 管理控制台示例应用",
   "keywords": [
@@ -59,7 +59,6 @@
     "@h-ai/vecdb": "workspace:*",
     "d3-shape": "catalog:",
     "layerchart": "catalog:",
-    "sm-crypto-v2": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
   },

@@ -117,6 +117,7 @@
   "vision_type_unsupported": "仅支持 JPG、PNG、WEBP",
   "vision_upload_failed": "图片上传失败",
   "vision_analysis_failed": "AI 分析失败",
+  "vision_schema_mismatch": "识图记录表与当前应用所需的结构不一致。",
   "vision_history_failed": "无法读取识图历史",
   "vision_save_failed": "记录保存失败",
   "vision_system_prompt": "你是图片识别助手。仅返回严格 JSON，包含字段：summary(字符串)、details(字符串数组)、tags(字符串数组)、confidence(0到1数字)。",

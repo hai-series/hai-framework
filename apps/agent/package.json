@@ -1,7 +1,7 @@
 {
   "name": "agent",
   "type": "module",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "private": true,
   "description": "Hai Framework multi-user agent workspace.",
   "keywords": [
@@ -53,7 +53,6 @@
     "@h-ai/tools-runner": "workspace:*",
     "@h-ai/ui": "workspace:*",
     "@h-ai/vecdb": "workspace:*",
-    "sm-crypto-v2": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

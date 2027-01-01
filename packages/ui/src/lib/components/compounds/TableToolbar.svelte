@@ -214,14 +214,14 @@
 {#snippet fields()}
   <FormLayout columns={2} class='hai-table-toolbar__filters'>
     {#each filterFields as field (field.id)}
-      {@const fieldPlaceholder = resolveText(field.placeholder)}
-      {@const opts = resolveOptions(field.options)}
-      {@const multiple = field.filterMultiple ?? field.type === 'multi-select'}
-      {@const controlId = `${toolbarId}-${field.id}`}
+      {const fieldPlaceholder = $derived(resolveText(field.placeholder))}
+      {const opts = $derived(resolveOptions(field.options))}
+      {const multiple = $derived(field.filterMultiple ?? field.type === 'multi-select')}
+      {const controlId = $derived(`${toolbarId}-${field.id}`)}
       {#snippet defaultControl()}
         {#if isDateRangeField(field)}
-          {@const startKey = field.startKey ?? `${field.id}Start`}
-          {@const endKey = field.endKey ?? `${field.id}End`}
+          {const startKey = $derived(field.startKey ?? `${field.id}Start`)}
+          {const endKey = $derived(field.endKey ?? `${field.id}End`)}
           <div class='grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2'>
             <input id={controlId} type='date' class='{controlSize.control} min-w-0 w-full rounded-lg border border-base-content/45 bg-base-100 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20' aria-label={fieldPlaceholder || uiM('crud_filter_from')} max={String(filterValues[endKey] ?? '') || undefined} value={String(filterValues[startKey] ?? '')} onchange={event => handleFilterPatch({ [startKey]: event.currentTarget.value })} />
             <span class='text-sm text-base-content/40' aria-hidden='true'>–</span>
@@ -301,7 +301,10 @@
         {#if showViewSwitch}
           <div class='join' role='group' aria-label={uiM('toolbar_view_switch')}>
             {#each ['table', 'card'] as mode (mode)}
-              <button type='button' class='btn btn-sm join-item' class:text-primary={viewMode === mode} aria-label={uiM(mode === 'table'
+              <button type='button' class={[
+                'btn btn-sm join-item',
+                { 'text-primary': viewMode === mode },
+              ]} aria-label={uiM(mode === 'table'
                 ? 'toolbar_view_table'
                 : 'toolbar_view_card')} aria-pressed={viewMode === mode} onclick={() => {
                 viewMode = mode === 'table'

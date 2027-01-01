@@ -462,7 +462,7 @@
       {/if}
 
       {#each segmentedSeries as item (item.key)}
-        {@const coordinates = getSegmentedLineCoordinates(item.points, segmentedMax)}
+        {const coordinates = $derived(getSegmentedLineCoordinates(item.points, segmentedMax))}
         {#each getSegmentedLineSegments(coordinates) as segment (segment)}
           <path
             class='hai-segmented-line-chart__segment'

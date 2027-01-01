@@ -857,7 +857,7 @@
   {#if form?.error === 'logout-unconfirmed'}
     <div class='mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-error/30 bg-error/5 p-3 text-sm text-error'>
       <noscript><p role='alert'>{m.logout_unconfirmed()}</p></noscript>
-      <form method='POST' action='?/logout' use:enhance={logout}>
+      <form method='POST' action='?/logout' {@attach enhance(logout)}>
         <button class='btn btn-outline btn-error btn-sm' disabled={loggingOut}>{m.logout_retry()}</button>
       </form>
     </div>
@@ -940,7 +940,10 @@
               { id: 'personal', icon: 'icon-[tabler--adjustments]' },
               { id: 'permissions', icon: 'icon-[tabler--shield-check]' },
             ] as item (item.id)}
-              <button class:btn-active={pane === item.id} class='btn btn-ghost btn-sm min-h-10 justify-start pointer-coarse:min-h-11' disabled={!home} onclick={() => {
+              <button class={[
+                'btn btn-ghost btn-sm min-h-10 justify-start pointer-coarse:min-h-11',
+                { 'btn-active': pane === item.id },
+              ]} disabled={!home} onclick={() => {
                 void navigatePane(item.id as Pane)
               }}><span class={`${item.icon} agent-icon`}></span>{labels[item.id as keyof typeof labels]()}</button>
             {/each}
@@ -961,7 +964,7 @@
                               loading={taskListLoading} />
             </div>
           </div>
-          <form method='POST' action='?/logout' use:enhance={logout} class='flex items-center justify-between border-t agent-divider px-3 py-3'>
+          <form method='POST' action='?/logout' {@attach enhance(logout)} class='flex items-center justify-between border-t agent-divider px-3 py-3'>
             <span class='truncate text-sm font-medium'>{data.user?.name}</span>
             <button class='btn btn-ghost btn-square btn-sm' title={m.logout()} aria-label={m.logout()} disabled={loggingOut}><span class='icon-[tabler--logout] agent-icon'></span></button>
           </form>
@@ -1041,9 +1044,9 @@
                   {:else}
                     {#if turns.length >= 40}<button class='btn btn-ghost btn-xs self-center' onclick={() => { void older().catch(problem) }}>{m.older()}</button>{/if}
                     {#each turns as turn (turn.id)}
-                      {@const messages = turn.responseMessages ?? (turn.id === lastTurn?.id
+                      {const messages = $derived(turn.responseMessages ?? (turn.id === lastTurn?.id
                         ? liveMessages
-                        : [])}
+                        : []))}
                       <article class='grid min-w-0 gap-3.5'>
                         <div class='agent-user-message max-w-[88%] justify-self-end rounded-2xl px-4 py-2.5 text-sm wrap-anywhere whitespace-pre-wrap'>{turn.text}</div>
                         {#each activity.get(turn.id)?.thoughts ?? [] as [id, content] (id)}
@@ -1092,7 +1095,7 @@
                   {/if}
                   {#each approvals as event (event.approvalId)}
                     {#if event.approvalId}
-                      {@const id = event.approvalId}
+                      {const id = $derived(event.approvalId)}
                       <div class='agent-acp-request agent-acp-permission min-w-0'>
                         <AcpPermission description={event.summary} options={approvalOptions} onselect={option => allow(id, option)}
                                        pending={pendingReplies.get(id)} disabled={lastTurn?.status === 'cancelling'} />
@@ -1101,8 +1104,8 @@
                   {/each}
                   {#each elicitations as event (event.id)}
                     {#if event.id}
-                      {@const id = event.id}
-                      {@const request = toAcpElicitation(event)}
+                      {const id = $derived(event.id)}
+                      {const request = $derived(toAcpElicitation(event))}
                       <div class='agent-acp-request min-w-0'>
                         {#if request}
                           <AcpElicitation {request} {agentName} validateUrl={url => !core.sanitize.sanitizeText(url).includes('[REDACTED]')} onrespond={response => respond(id, response)}
@@ -1207,7 +1210,7 @@
                         {/if}
                         <button type='button' class='btn btn-ghost btn-sm max-w-48' onclick={() => navigatePane('settings')}><span class='truncate'>{home.agents.find(agent => agent.id === task?.settings.agentId)?.name ?? m.backend()}</span> · {modes[task.settings.mode]?.()}</button>
                         {#if running && lastTurn?.receipt}
-                          {@const id = lastTurn.id}
+                          {const id = $derived(lastTurn.id)}
                           <AcpStopButton onstop={() => stopTurn(id)} pending={stopping === id || lastTurn.status === 'cancelling'} />
                         {:else}
                           <button class='btn btn-primary btn-sm' type='submit' disabled={pending || running || !draft.trim() || !task.settings.agentId}><span class='icon-[tabler--arrow-up] agent-icon'></span>{pending
@@ -1243,7 +1246,10 @@
     {#snippet resultContents()}
       <div class='agent-result-tabs flex shrink-0 items-center gap-1 overflow-x-auto px-3 pb-2' role='group' aria-label={m.results_panel()}>
         {#each Object.entries(tabs) as [name, label] (name)}
-          <button type='button' class:btn-active={name === tab} class='btn btn-ghost btn-xs' aria-pressed={name === tab} onclick={() => { tab = name as keyof typeof tabs }}>{label()}</button>
+          <button type='button' class={[
+            'btn btn-ghost btn-xs',
+            { 'btn-active': name === tab },
+          ]} aria-pressed={name === tab} onclick={() => { tab = name as keyof typeof tabs }}>{label()}</button>
         {/each}
       </div>
       <div class='agent-result-content flex min-h-0 flex-1 flex-col gap-2 overflow-auto px-3 py-3'>

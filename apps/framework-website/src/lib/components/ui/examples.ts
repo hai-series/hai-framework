@@ -981,10 +981,10 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   if (mode === 'customFilter') {
     snippets.push(`  {#snippet filterControl({ field, controlId, value, setValue, defaultControl })}
     {#if (field.id === 'status' || field.id === 'service') && Array.isArray(field.options)}
-      {@const selected = Array.isArray(value) ? value.map(String) : []}
+      {const selected = $derived(Array.isArray(value) ? value.map(String) : [])}
       <div class='inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-base-content/15 bg-base-100 p-0.5'>
         {#each field.options as option, i (option.value)}
-          {@const status = String(option.value)}
+          {const status = $derived(String(option.value))}
           <button type='button' id={i === 0 ? controlId : undefined} aria-label={status} aria-pressed={selected.includes(status)}
                   class='min-h-8 flex-1 whitespace-nowrap rounded-md px-2 text-[13px] text-base-content/75 hover:bg-base-200 aria-pressed:bg-primary/10 aria-pressed:font-medium aria-pressed:text-primary pointer-coarse:min-h-11'
                   onclick={() => setValue(selected.includes(status) ? selected.filter(item => item !== status) : [...selected, status])}>
@@ -1014,7 +1014,7 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
       ? 'loadPage={item.loadTasks} pagination={{ showFirstLast: false, showJumper: true, showSizeChanger: true, pageSizeOptions: [2, 4] }}'
       : 'data={tasks.directions[id] === \'desc\' ? [...item.tasks].reverse() : item.tasks} pagination={{ showFirstLast: false, showPageInfo: false }}'
     snippets.push(`  {#snippet rowDetail(item)}
-    {@const id = item.id}
+    {const id = $derived(item.id)}
     <h3 class="sr-only">{item.name}</h3>
     <DataTable keyField="id" ${childProps} pageSize={2} striped={false}
       columns={[{ key: 'name', label: ${literal(m.ui_tasks())} }, { key: 'hours', label: ${literal(m.ui_table_hours())}, align: 'right', sortable: true }]}

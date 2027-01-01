@@ -6,6 +6,7 @@ import type { PluginListenerHandle } from '@capacitor/core'
 
 import type { HaiResult } from '@h-ai/core'
 import type { PushCleanup, PushNotificationCallbacks, PushOptions, PushRegistration } from './capacitor-types.js'
+import { Capacitor } from '@capacitor/core'
 import { core } from '@h-ai/core'
 import { capacitorM } from './capacitor-i18n.js'
 import { HaiCapacitorError } from './capacitor-types.js'
@@ -184,7 +185,6 @@ function createPushScope(options?: PushOptions): PushScope {
 
 /** 原生能力必须实际存在；Web 插件不可作为 FCM/APNs 注册证明。 */
 async function loadPushPlugin() {
-  const { Capacitor } = await import('@capacitor/core')
   if (!Capacitor.isNativePlatform())
     throw new Error(capacitorM('capacitor_notAvailable'))
   return (await import('@capacitor/push-notifications')).PushNotifications

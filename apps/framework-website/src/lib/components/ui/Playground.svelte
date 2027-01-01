@@ -193,7 +193,7 @@
 </script>
 
 {#snippet caption(key: string)}
-  {@const info = parameterText(name, key)}
+  {const info = $derived(parameterText(name, key))}
   <span class='flex flex-wrap items-baseline gap-x-1.5' title={info.description}>
     <span id='{id}-{key}' class='text-sm font-medium'>{info.label}<span class='sr-only'> {info.description}</span></span>
     <code class='text-xs text-base-content/70'>{key}</code>
@@ -201,8 +201,8 @@
 {/snippet}
 
 {#snippet editor(field: UiField)}
-  {@const key = field.name}
-  {@const value = controlValue(values, field)}
+  {const key = $derived(field.name)}
+  {const value = $derived(controlValue(values, field))}
   <label class='control'>
     {@render caption(key)}
     {#if field.choices}
@@ -210,7 +210,7 @@
               onchange={event => update(key, field.choices?.find(choice => optionKey(field, choice) === event.currentTarget.value))}>
         {#if !field.required && (field.initial === undefined || field.initial === 'undefined') && !field.choices.includes('')}<option value=''>{m.ui_default_option()}</option>{/if}
         {#each field.choices as choice (choice)}
-          {@const token = optionKey(field, choice)}
+          {const token = $derived(optionKey(field, choice))}
           <option value={token}>{optionLabel(key, choice)}{token !== String(choice)
             ? ` (${token})`
             : ''}</option>
@@ -244,7 +244,7 @@
                 onchange={event => setJson(field, event.currentTarget.value)}></textarea>
       {#if error === key}<small class='text-error' role='alert'>{m.ui_invalid()}</small>{/if}
     {:else if field.kind === 'number' || typeof value === 'number'}
-      {@const invalidStep = name === 'Range' && key === 'step' && typeof value === 'number' && (!Number.isFinite(value) || value <= 0)}
+      {const invalidStep = $derived(name === 'Range' && key === 'step' && typeof value === 'number' && (!Number.isFinite(value) || value <= 0))}
       <input class='input input-sm' aria-label={key} aria-describedby='{id}-{key}' aria-invalid={invalidStep || undefined}
              type='number' value={value} oninput={event => update(key, event.currentTarget.value === ''
                ? undefined
@@ -299,7 +299,7 @@
       {#if name === 'DataTable' && (mode === 'details' || mode === 'asyncDetails')}
         <div class='flex flex-wrap items-center gap-x-8 gap-y-2 border-b border-base-300 bg-base-100 px-4 py-3'>
           {#each ['defaultExpanded', 'showExpandAll'] as key (key)}
-            {@const info = parameterText(name, key)}
+            {const info = $derived(parameterText(name, key))}
             <label class='inline-flex cursor-pointer items-center gap-2 text-sm font-medium' title={info.description}>
               <input type='checkbox' class='toggle toggle-primary toggle-sm' aria-label={key} checked={Boolean(values[key])}
                      onchange={event => update(key, event.currentTarget.checked)} />
@@ -309,7 +309,10 @@
           {/each}
         </div>
       {/if}
-      <div class='mx-auto grid min-h-56 w-full min-w-0 place-items-center' class:max-w-sm={narrow}>
+      <div class={[
+        'mx-auto grid min-h-56 w-full min-w-0 place-items-center',
+        { 'max-w-sm': narrow },
+      ]}>
         {#key revision}
           <svelte:boundary>
             {#if preview}
@@ -369,7 +372,10 @@
   </div>
   <div class='flex flex-wrap gap-2' bind:this={sourcePanel}>
     {#each tabs as option (option.key)}
-      <button type='button' class='btn btn-sm btn-ghost' class:btn-active={tab === option.key} aria-pressed={tab === option.key}
+      <button type='button' class={[
+        'btn btn-sm btn-ghost',
+        { 'btn-active': tab === option.key },
+      ]} aria-pressed={tab === option.key}
               onclick={() => tab = option.key}>{option.title}</button>
     {/each}
     {#if tab === 'host' && integration}
@@ -413,9 +419,9 @@
         <thead class='bg-base-200'><tr><th>{m.ui_props()}</th><th>{m.ui_type()}</th><th>{m.ui_default()}</th></tr></thead>
         <tbody>
           {#each fields as field (field.name)}
-            {@const info = parameterText(name, field.name)}
-            {@const key = fieldControl(field)}
-            {@const scene = fieldPreset(field.name)}
+            {const info = $derived(parameterText(name, field.name))}
+            {const key = $derived(fieldControl(field))}
+            {const scene = $derived(fieldPreset(field.name))}
             <tr>
               <td>
                 <div class='font-medium'>{info.label}</div>
@@ -459,7 +465,7 @@
                 {#if field.fields?.length}
                   <details><summary class='cursor-pointer text-primary'>{m.ui_props()} ({field.fields.length})</summary>
                     {#each field.fields as member (member)}
-                      {@const child = parameterText(name, memberPath(field.name, member))}
+                      {const child = $derived(parameterText(name, memberPath(field.name, member)))}
                       <div class='mt-2'>
                         <span class='me-1 font-medium'>{child.label}</span>
                         <code>{member}</code>

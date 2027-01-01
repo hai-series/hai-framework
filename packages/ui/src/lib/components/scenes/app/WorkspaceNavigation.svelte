@@ -205,11 +205,11 @@
     {#each nodes as node (node.href ?? `group:${node.label}`)}
       <li>
         {#if node.children}
-          {@const key = path + JSON.stringify(node.label)}
+          {const key = $derived(path + JSON.stringify(node.label))}
           {#if layout === 'tree'}
-            {@const inPath = pages(node.children).some(page => page.href === current)}
-            {@const state = term ? searchExpanded : expanded}
-            {@const open = state[key] ?? (!!term || inPath)}
+            {const inPath = $derived(pages(node.children).some(page => page.href === current))}
+            {const state = $derived(term ? searchExpanded : expanded)}
+            {const open = $derived(state[key] ?? (!!term || inPath))}
             <details {open}>
               <summary onclick={(event) => {
                 event.preventDefault()
@@ -225,7 +225,7 @@
             {@render list(node.children, key)}
           {/if}
         {:else}
-          {@const href = node.href}
+          {const href = $derived(node.href)}
           <a class='hai-section-link' {...getDataAttributes(node)} {href} aria-current={current === href
             ? 'page'
             : undefined} onclick={event => choose(event, href)}>{node.label}</a>

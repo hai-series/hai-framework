@@ -11,7 +11,10 @@
 <div class='grid gap-3 p-4'>
   <label>{m.design_search()}<Input bind:value={search} /></label>
   {#each names.filter(name => name.toLowerCase().includes(search.toLowerCase())) as name (name)}
-    <div class='flex flex-wrap items-center gap-3' class:bg-base-200={selected === name}>
+    <div class={[
+      'flex flex-wrap items-center gap-3',
+      { 'bg-base-200': selected === name },
+    ]}>
       <Avatar {name} size='sm' />{name}
       <Button class='ms-auto' size='sm' onclick={() => {
         selected = name

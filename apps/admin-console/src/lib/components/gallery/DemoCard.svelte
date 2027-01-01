@@ -61,8 +61,10 @@
       {/if}
     </div>
     <span
-      class='icon-[tabler--chevron-down] size-5 shrink-0 text-base-content/50 transition-transform'
-      class:rotate-180={expanded}
+      class={[
+        'icon-[tabler--chevron-down] size-5 shrink-0 text-base-content/50 transition-transform',
+        { 'rotate-180': expanded },
+      ]}
     ></span>
   </button>
 

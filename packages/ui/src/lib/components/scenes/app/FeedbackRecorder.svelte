@@ -160,7 +160,7 @@
   {/if}
 </div>
 {#if active}
-  <div use:portal class='fixed bottom-4 inset-x-4 z-[1200] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-error/25 bg-base-100 p-4 shadow-xl' data-feedback-ignore='true'>
+  <div {@attach portal} class='fixed bottom-4 inset-x-4 z-[1200] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-error/25 bg-base-100 p-4 shadow-xl' data-feedback-ignore='true'>
     <p class='text-sm' role='status'>{uiM('feedback_recording', { seconds })}</p>
     <div class='flex gap-2'>
       <Button size='sm' variant='ghost' onclick={() => stop(true)}>{uiM('feedback_record_cancel')}</Button>

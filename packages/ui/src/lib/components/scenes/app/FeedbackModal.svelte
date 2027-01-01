@@ -142,7 +142,7 @@
   }
 </script>
 
-<div use:portal class='contents' data-feedback-ignore style:display={recording ? 'none' : undefined}>
+<div {@attach portal} class='contents' data-feedback-ignore style:display={recording ? 'none' : undefined}>
   <Modal bind:open title={uiM('feedback_title')} size='lg' closeOnBackdrop={!busy} closeOnEscape={!busy} showClose={!busy} data-testid='feedback-submit-dialog' {...dataAttributes}>
     {#if open}
       {#if !settings}

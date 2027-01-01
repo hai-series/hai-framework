@@ -117,7 +117,7 @@
 </script>
 
 <div {...dataAttributes} class='fieldset w-full'>
-  <div use:attachGlassPointer class={wrapperClass}>
+  <div {@attach attachGlassPointer} class={wrapperClass}>
     <textarea
       bind:this={textareaRef}
       id={id ?? field?.controlId}

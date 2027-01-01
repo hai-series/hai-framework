@@ -50,7 +50,7 @@
     </button>
     <CatalogTheme />
   </div>
-  <aside bind:this={sidebar} class:mobile>
+  <aside bind:this={sidebar} class={{ mobile }}>
     <label class='input input-sm mb-4 flex w-full items-center'>
       <span class='icon-[tabler--search] size-4'></span>
       <input type='search' bind:value={query} placeholder={m.ui_search()} aria-label={m.ui_search()} />

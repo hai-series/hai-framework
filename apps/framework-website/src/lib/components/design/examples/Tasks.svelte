@@ -30,7 +30,7 @@
     {#snippet rowDetail(person)}
       {#each person.tasks as task (task.key)}
         <div class='flex items-center justify-between gap-2 p-2'>
-          <span class:line-through={task.done}>{task.label}</span>
+          <span class={{ 'line-through': task.done }}>{task.label}</span>
           <Button variant='outline' size='sm' onclick={() => task.done = !task.done}>
             {task.done
               ? m.ui_table_undo()

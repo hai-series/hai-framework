@@ -61,7 +61,7 @@
 </script>
 
 <button {...dataAttributes}
-        use:attachGlassPointer
+        {@attach attachGlassPointer}
         {type}
         form={form || undefined}
         class={buttonClass}

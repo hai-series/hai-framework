@@ -13,7 +13,6 @@ import { storage } from '@h-ai/storage'
 import * as m from '#lib/paraglide/messages.js'
 import { baseLocale, isLocale } from '#lib/paraglide/runtime.js'
 import { ownedImageKey, ownedImageUrl } from '#lib/server/storage-access.js'
-import { missingVisionConfidence } from '#lib/server/vision-records.js'
 import { parseVisionAnalysis } from '#lib/server/vision.js'
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024
@@ -114,7 +113,7 @@ export const POST = kit.handler(async ({ request, locals }) => {
       prompt || null,
       analysis.summary,
       JSON.stringify(analysis.tags),
-      analysis.confidence ?? missingVisionConfidence,
+      analysis.confidence,
       createdAt,
     ],
   )

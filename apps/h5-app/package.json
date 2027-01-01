@@ -1,7 +1,7 @@
 {
   "name": "h5-app",
   "type": "module",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "private": true,
   "description": "hai Agent Framework - 移动端拍照识别示例应用",
   "keywords": [
@@ -50,7 +50,6 @@
     "@h-ai/storage": "workspace:*",
     "@h-ai/ui": "workspace:*",
     "@h-ai/vecdb": "workspace:*",
-    "sm-crypto-v2": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

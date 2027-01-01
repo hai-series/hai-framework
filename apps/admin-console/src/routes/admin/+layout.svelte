@@ -370,12 +370,12 @@
 
       <nav aria-label={m.nav_primary()} class='flex flex-col gap-1.5 px-3 py-5'>
         {#each menuItems as item (item.path)}
-          {@const selected = item.path === activeGroup?.path}
-          {@const single = !desktop.current && item.children?.length === 1
+          {const selected = $derived(item.path === activeGroup?.path)}
+          {const single = $derived(!desktop.current && item.children?.length === 1
             ? item.children[0]
-            : undefined}
+            : undefined)}
           {#if desktop.current || single}
-            {@const title = single?.title ?? item.title}
+            {const title = $derived(single?.title ?? item.title)}
             <!-- eslint-disable svelte/no-navigation-without-resolve -- 目标为已按权限筛选的实际页面地址。 -->
             <a href={item.children?.[0]?.path ?? item.path}
                aria-label={title} aria-current={selected
@@ -384,7 +384,7 @@
                title={desktop.current && sidebarCollapsed
                  ? title
                  : undefined}
-               class:justify-center={desktop.current && sidebarCollapsed} onclick={closeMobileMenu}>
+               class={{ 'justify-center': desktop.current && sidebarCollapsed }} onclick={closeMobileMenu}>
               <span class='{item.icon} size-5 shrink-0' aria-hidden='true'></span>
               {#if !desktop.current || !sidebarCollapsed}
                 <span>{title}</span>

@@ -128,7 +128,10 @@
         <div class='lab-service'>
           <span class='text-xs text-base-content/75 max-[30rem]:sr-only'>{m.status_connection()}</span>
           <span class='flex items-center gap-2 text-sm font-semibold' data-testid='connection-status'>
-            <span class='size-2 rounded-full' class:bg-success={status?.ready} class:bg-error={statusError} class:bg-warning={!status?.ready && !statusError}></span>
+            <span class={[
+              'size-2 rounded-full',
+              { 'bg-success': status?.ready, 'bg-error': statusError, 'bg-warning': !status?.ready && !statusError },
+            ]}></span>
             {statusError
               ? m.lab_service_failed()
               : status?.ready

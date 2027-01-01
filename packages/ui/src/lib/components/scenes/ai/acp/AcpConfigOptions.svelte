@@ -65,7 +65,7 @@
   <fieldset aria-busy={pending !== undefined} class='grid gap-3 rounded-box border border-base-300 px-3 pb-3' disabled={disabled} {...dataAttributes}>
     <legend class='px-1 text-sm font-semibold'>{uiM('acp_config_options')}</legend>
     {#each options as option, index (option.id)}
-      {@const id = `${prefix}-config-${index}`}
+      {const id = $derived(`${prefix}-config-${index}`)}
       {#if option.type === 'boolean'}
         <div class='grid gap-1'>
           {#key pending === option.id}

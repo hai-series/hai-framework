@@ -484,12 +484,12 @@
 
 {#snippet customFilter({ field, controlId, value, setValue, defaultControl }: FilterControlContext)}
   {#if (field.id === 'status' || field.id === 'service') && Array.isArray(field.options)}
-    {@const selected = Array.isArray(value)
+    {const selected = $derived(Array.isArray(value)
       ? value.map(String)
-      : []}
+      : [])}
     <div class='inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-base-content/15 bg-base-100 p-0.5'>
       {#each field.options as option, i (option.value)}
-        {@const status = String(option.value)}
+        {const status = $derived(String(option.value))}
         <button type='button' id={i === 0
           ? controlId
           : undefined} aria-label={status} aria-pressed={selected.includes(status)}
@@ -522,30 +522,35 @@
   {/if}
 {/snippet}
 
-<div class='demo-host' data-preview={name} class:wide={[
-  'SplitPane',
-  'SettingsLayout',
-  'FormLayout',
-  'WorkspaceLayout',
-  'WorkspaceNavigation',
-  'MasterDetail',
-  'AuthShell',
-  'DataTable',
-  'CrudPage',
-  'PageLayout',
-  'Chart',
-  'CodeWorkspace',
-  'AiDocumentEditor',
-  'AiTableEditor',
-  'ArtifactWorkspace',
-  'ToolWorkspace',
-  'AiMindMapEditor',
-  'Progress',
-  'AppBar',
-  'Tabs',
-  'Timeline',
-  'Accordion',
-].includes(name)}
+<div class={[
+  'demo-host',
+  {
+    wide: [
+      'SplitPane',
+      'SettingsLayout',
+      'FormLayout',
+      'WorkspaceLayout',
+      'WorkspaceNavigation',
+      'MasterDetail',
+      'AuthShell',
+      'DataTable',
+      'CrudPage',
+      'PageLayout',
+      'Chart',
+      'CodeWorkspace',
+      'AiDocumentEditor',
+      'AiTableEditor',
+      'ArtifactWorkspace',
+      'ToolWorkspace',
+      'AiMindMapEditor',
+      'Progress',
+      'AppBar',
+      'Tabs',
+      'Timeline',
+      'Accordion',
+    ].includes(name),
+  },
+]} data-preview={name}
      onpointerdowncapture={() => report('pointerdown')} onkeydowncapture={() => report('keydown')}>
   {#if ('open' in values && !['AcpThought', 'Popover', 'AcpToolCard'].includes(name)) || guide || recovery || [
     'MessageBoxDialog',
@@ -588,7 +593,7 @@
             report('onexpandedchange')
           }}>
       {#snippet rowDetail(item: (typeof tasks.rows)[number])}
-        {@const id = item.id}
+        {const id = $derived(item.id)}
         <h3 class='sr-only'>{m.ui_table_detail_title({ name: item.name })}</h3>
         <!-- hai-allow CRUD001 -- 官网按所选组件动态切换预览，独立演示 DataTable 的展开行等能力 -->
         <DataTable keyField='id' data={mode === 'details'

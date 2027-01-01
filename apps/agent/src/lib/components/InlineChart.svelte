@@ -42,8 +42,14 @@
         {#if definition.illustrative}<p class='text-xs text-base-content/70'>{m.chart_illustrative()}</p>{/if}
       </div>
       <div class='join' role='group' aria-label={m.chart_type()}>
-        <button type='button' class='btn btn-sm join-item' class:btn-primary={type === 'bar'} aria-pressed={type === 'bar'} onclick={() => { selected = 'bar' }}>{m.chart_bar()}</button>
-        <button type='button' class='btn btn-sm join-item' class:btn-primary={type === 'line'} aria-pressed={type === 'line'} onclick={() => { selected = 'line' }}>{m.chart_line()}</button>
+        <button type='button' class={[
+          'btn btn-sm join-item',
+          { 'btn-primary': type === 'bar' },
+        ]} aria-pressed={type === 'bar'} onclick={() => { selected = 'bar' }}>{m.chart_bar()}</button>
+        <button type='button' class={[
+          'btn btn-sm join-item',
+          { 'btn-primary': type === 'line' },
+        ]} aria-pressed={type === 'line'} onclick={() => { selected = 'line' }}>{m.chart_line()}</button>
       </div>
     </figcaption>
     <div class='min-w-0 pr-4 sm:pr-0' bind:clientWidth={width}>

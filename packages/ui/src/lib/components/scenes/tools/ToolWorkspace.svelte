@@ -338,8 +338,8 @@
         {#each simple as field (field.name)}
           <FormField label={field.title} hint={field.description} required={field.required} for={`${uid}-${field.name}`}>
             {#if field.kind === 'resource' || field.kind === 'resources'}
-              {@const multiple = field.kind === 'resources'}
-              {@const chosen = toolResourceIds(values[field.name])}
+              {const multiple = $derived(field.kind === 'resources')}
+              {const chosen = $derived(toolResourceIds(values[field.name]))}
               <Combobox options={toolResourceOptions(availableResources, field.mediaType, chosen)} {multiple}
                         value={multiple
                           ? chosen

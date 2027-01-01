@@ -14,15 +14,16 @@ export const tableTooltipKey = Symbol('table-tooltip')
 /**
  * 只在提示可见时挂载浮层和窗口监听。使用浏览器顶层避开固定列、表头与弹窗裁切。
  * @param trigger - 按钮或其可悬停的外层。
- * @param options - 纯文本提示、位置和延迟。
- * @returns Svelte 动作的更新和释放方法。
+ * @param readOptions - 读取当前提示、位置和延迟。
+ * @returns 卸载时移除提示和事件监听的清理函数。
  * @example 模块内部上下文
  * ```ts
- * const action = floatingTooltip(document.createElement('span'), { content: '编辑' })
- * action.destroy()
+ * const cleanup = floatingTooltip(document.createElement('span'), () => ({ content: '编辑' }))
+ * cleanup()
  * ```
  */
-export function floatingTooltip(trigger: HTMLElement, options: TooltipProps) {
+export function floatingTooltip(trigger: HTMLElement, readOptions: () => TooltipProps) {
+  const options = $derived(readOptions())
   let tip: HTMLDivElement | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let hovered = false
@@ -148,21 +149,19 @@ export function floatingTooltip(trigger: HTMLElement, options: TooltipProps) {
   trigger.addEventListener('focusin', enter)
   trigger.addEventListener('focusout', leave)
   trigger.addEventListener('click', hide)
-  return {
-    update(next: TooltipProps) {
-      options = next
-      if (options.content)
-        place()
-      else
-        hide()
-    },
-    destroy() {
+  // 保留当前悬停和焦点状态，内容更新时只重排已显示的提示。
+  $effect(() => {
+    if (options.content)
+      place()
+    else
       hide()
-      trigger.removeEventListener('mouseenter', enter)
-      trigger.removeEventListener('mouseleave', leave)
-      trigger.removeEventListener('focusin', enter)
-      trigger.removeEventListener('focusout', leave)
-      trigger.removeEventListener('click', hide)
-    },
+  })
+  return () => {
+    hide()
+    trigger.removeEventListener('mouseenter', enter)
+    trigger.removeEventListener('mouseleave', leave)
+    trigger.removeEventListener('focusin', enter)
+    trigger.removeEventListener('focusout', leave)
+    trigger.removeEventListener('click', hide)
   }
 }

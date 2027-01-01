@@ -231,13 +231,13 @@
 {#snippet formFields()}
   <FormLayout {errorDisplay} {columns} {labelPosition} {labelWidth} class={isCompact ? '[--hai-form-gap:1rem]' : '[--hai-form-gap:1.125rem]'}>
     {#each sortedFields as field (field.id)}
-      {@const isReadonly = field.readonly && mode === 'edit'}
-      {@const isRequired = field.validation?.required}
-      {@const fieldValue = formData[field.id]}
-      {@const placeholder = field.placeholder
+      {const isReadonly = $derived(field.readonly && mode === 'edit')}
+      {const isRequired = $derived(field.validation?.required)}
+      {const fieldValue = $derived(formData[field.id])}
+      {const placeholder = $derived(field.placeholder
         ? resolveText(field.placeholder)
-        : ''}
-      {@const controlId = `${panelId}-${field.id}`}
+        : '')}
+      {const controlId = $derived(`${panelId}-${field.id}`)}
       <FormField
         for={controlId}
         label={resolveText(field.label)}
@@ -270,7 +270,7 @@
           />
 
         {:else if field.type === 'select' || field.type === 'radio'}
-          {@const opts = resolveOptions(field.options)}
+          {const opts = $derived(resolveOptions(field.options))}
           <Select
             id={controlId}
             name={field.id}
@@ -293,8 +293,8 @@
           />
 
         {:else if field.type === 'multi-select'}
-          {@const opts = resolveOptions(field.options)}
-          {@const selectedValues = ((fieldValue ?? []) as Array<string | number | boolean>).map(String)}
+          {const opts = $derived(resolveOptions(field.options))}
+          {const selectedValues = $derived(((fieldValue ?? []) as Array<string | number | boolean>).map(String))}
           <div id={controlId} role='group' tabindex='-1' aria-label={resolveText(field.label)} class='hai-crud-options' data-form-wide>
             {#each opts as opt (String(opt.value))}
               <div class='flex min-w-0 items-center'>

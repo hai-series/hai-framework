@@ -54,9 +54,7 @@
     observer.observe(header)
     observer.observe(slot)
     update()
-    return {
-      destroy: () => observer.disconnect(),
-    }
+    return () => observer.disconnect()
   }
 
   const headingId = $props.id()
@@ -73,7 +71,7 @@
     <header class='flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-base-content/10 bg-base-100 px-2 min-[22rem]:gap-x-2 min-[22rem]:px-3 sm:px-4'>
       <div class='flex min-w-0 flex-1 basis-28 items-center gap-1 min-[22rem]:gap-2 sm:basis-32'>
         {#if leading}{@render leading()}{/if}
-        <div use:measure class='min-w-0 flex-1'>
+        <div {@attach measure} class='min-w-0 flex-1'>
           {#if navigation}
             <div class='hai-workspace-navigation min-w-0 overflow-x-auto'>{@render navigation()}</div>
           {/if}

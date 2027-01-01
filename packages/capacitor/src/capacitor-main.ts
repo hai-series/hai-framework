@@ -9,6 +9,7 @@
 
 import type { HaiResult } from '@h-ai/core'
 import type { CameraOperations, CapacitorFunctions, DeviceOperations, PreferencesOperations, PushOperations, StatusBarOperations } from './capacitor-types.js'
+import { Capacitor } from '@capacitor/core'
 import { core } from '@h-ai/core'
 import { takePhoto } from './capacitor-camera.js'
 import { getAppVersion, getDeviceInfo } from './capacitor-device.js'
@@ -132,7 +133,6 @@ export const capacitor: CapacitorFunctions = {
         )
       }
 
-      const { Capacitor } = await import('@capacitor/core')
       const platform = Capacitor.getPlatform()
 
       if (initGeneration !== lifecycleGeneration)

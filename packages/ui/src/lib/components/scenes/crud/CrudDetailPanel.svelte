@@ -117,7 +117,7 @@
   {#if item}
     <div {...dataAttributes} class={contentClass}>
       {#each detailFields as field (field.id)}
-        {@const value = item[field.id]}
+        {const value = $derived(item[field.id])}
         <div>
           <div class={labelClass}>
             {resolveText(field.label)}
@@ -126,8 +126,8 @@
             {#if field.type === 'multi-select' && Array.isArray(value) && value.length > 0}
               <div class='flex flex-wrap gap-1'>
                 {#each value as v, index (`${String(v)}:${index}`)}
-                  {@const opts = resolveOptions(field.options)}
-                  {@const found = opts.find(o => String(o.value) === String(v))}
+                  {const opts = $derived(resolveOptions(field.options))}
+                  {const found = $derived(opts.find(o => String(o.value) === String(v)))}
                   <Badge variant='ghost' size={badgeSize}>{found?.label ?? String(v)}</Badge>
                 {/each}
               </div>

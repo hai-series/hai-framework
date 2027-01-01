@@ -62,18 +62,18 @@
 
 <ul {...dataAttributes} class='steps {containerClass}'>
   {#each items as item, index (index)}
-    {@const status = item.status ?? (index < current
+    {const status = $derived(item.status ?? (index < current
       ? 'completed'
       : index === current
       ? 'current'
-      : 'pending')}
-    {@const symbol = {
+      : 'pending'))}
+    {const symbol = $derived({
       completed: '✓',
       failed: '×',
       skipped: '–',
       current: index + 1,
       pending: index + 1,
-    }[status]}
+    }[status])}
     <li
       class={cn('step', clickable && 'relative', stepSizeClass, (status === 'completed' || status === 'current') && 'step-primary', status === 'failed' && 'step-error')}
       data-content={item.icon || symbol}

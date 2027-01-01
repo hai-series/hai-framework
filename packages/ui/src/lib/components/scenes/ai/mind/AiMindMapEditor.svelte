@@ -1086,7 +1086,10 @@
   })
 </script>
 
-<section {...dataAttributes} class={`mind-editor ${className}`} class:dark={themeDark} aria-label={title}>
+<section {...dataAttributes} class={[
+  `mind-editor ${className}`,
+  { dark: themeDark },
+]} aria-label={title}>
   <header class='mind-topbar'>
     <div class='mind-heading'>
       <h2 title={title}>{title}</h2>
@@ -1176,7 +1179,7 @@
     <aside class='mind-tag-strip' aria-label={uiM('mind_selected_tag')}>
       <span>{uiM('mind_selected_tag')} ({selectedNodeIds.length})</span>
       {#each protocolData.tags as tag (tag.key)}
-        {@const assigned = selectedNodeIds.every(id => Boolean(findNode(protocolData.root, id)?.tags?.includes(tag.key)))}
+        {const assigned = $derived(selectedNodeIds.every(id => Boolean(findNode(protocolData.root, id)?.tags?.includes(tag.key))))}
         <label class='mind-tag-choice' style={`--tag-color:${tag.color}`}>
           <input type='checkbox' checked={assigned} disabled={!editable} onchange={event => toggleNodeTag(tag.key, event.currentTarget.checked)} />
           <span>{tag.value}</span>

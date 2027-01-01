@@ -11,3 +11,6 @@ export declare const haiPrebundledDeps: readonly string[]
  * 需要从 Vite 依赖预打包中排除的依赖清单（bits-ui 及其 @internationalized/date 单实例）。
  */
 export declare const haiOptimizeExclude: readonly string[]
+
+/** 在 Vite 的 environments.client.build 中使用的客户端构建配置。 */
+export declare const haiClientBuild: import('vite').BuildOptions

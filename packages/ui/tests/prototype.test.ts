@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
+import { PrototypePreview, ui } from '@h-ai/ui'
 import { flushSync, mount, unmount } from 'svelte'
 import { expect, it } from 'vitest'
-import PrototypePreview from '../src/lib/components/scenes/tools/PrototypePreview.svelte'
-import { ui } from '../src/lib/ui-main.js'
 
 const input = {
   version: 'ui/prototype/v1',

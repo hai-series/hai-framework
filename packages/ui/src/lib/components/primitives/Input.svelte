@@ -131,7 +131,7 @@
 </script>
 
 <div {...dataAttributes} class='fieldset w-full'>
-  <div use:attachGlassPointer class={containerClass}>
+  <div {@attach attachGlassPointer} class={containerClass}>
     <input
       bind:this={inputRef}
       id={id ?? field?.controlId}

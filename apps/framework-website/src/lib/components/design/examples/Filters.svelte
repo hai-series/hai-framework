@@ -11,7 +11,7 @@
 
 <div class='flex flex-wrap items-center gap-2 p-4'>
   {#each choices as label (label)}
-    {@const active = filters.includes(label)}
+    {const active = $derived(filters.includes(label))}
     <Button variant={active ? 'primary' : 'outline'} onclick={() => {
       filters = active
         ? filters.filter(item => item !== label)

@@ -24,7 +24,7 @@ pnpm add @h-ai/ui
 
 既存の Svelte 5 プロジェクトを使います。スタイルの設定は導入例を参照してください。
 
-[依存関係と導入順序](../../docs/usage/function/ui.ja.md#module-dependencies) · [Svelte 5 のページでコンポーネントとテーマを使う](../../docs/usage/function/ui.ja.md#quick-start)
+[依存関係と導入順序](../../docs/usage/function/ui.ja.md#module-dependencies) · [Vite のクライアントビルド](../../docs/usage/function/ui.ja.md#vite-client) · [Svelte 5 のページでコンポーネントとテーマを使う](../../docs/usage/function/ui.ja.md#quick-start)
 
 ## 設定一覧
 

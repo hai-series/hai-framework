@@ -10,7 +10,7 @@
  */
 
 import process from 'node:process'
-import { haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
@@ -54,6 +54,9 @@ export default defineConfig(({ mode, command }) => ({
   },
 
   // 阻止 Vite 预打包 @h-ai/ui 与 bits-ui — 保留 svelte 文件由 vite-plugin-svelte 处理
+  environments: {
+    client: { build: haiClientBuild },
+  },
   optimizeDeps: {
     // @internationalized/date 须与 bits-ui 同为原始副本，避免 "Unknown date type"。
     exclude: ['@h-ai/ui', ...haiOptimizeExclude],

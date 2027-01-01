@@ -2,17 +2,13 @@
  * @h-ai/ui — Shiki 语法高亮引擎
  *
  * 基于 Shiki 的同步语法高亮工具，使用 CSS Variables 主题实现 DaisyUI 自适应。
- * 替代 highlight.js，解决 CJS 兼容性问题（SSR / Vite 预构建）。
  *
  * @module highlight
  */
 
-import langBash from '@shikijs/langs/bash'
+import type { LanguageRegistration } from 'shiki/core'
 import langC from '@shikijs/langs/c'
-
-// ─── 语言定义导入（静态，同步解析） ───
-
-import langCpp from '@shikijs/langs/cpp'
+import langCppMacro from '@shikijs/langs/cpp-macro'
 import langCsharp from '@shikijs/langs/csharp'
 import langCss from '@shikijs/langs/css'
 import langDiff from '@shikijs/langs/diff'
@@ -20,6 +16,7 @@ import langDockerfile from '@shikijs/langs/dockerfile'
 import langDotenv from '@shikijs/langs/dotenv'
 import langGo from '@shikijs/langs/go'
 import langGraphql from '@shikijs/langs/graphql'
+import langHaml from '@shikijs/langs/haml'
 import langHtml from '@shikijs/langs/html'
 import langIni from '@shikijs/langs/ini'
 import langJava from '@shikijs/langs/java'
@@ -32,7 +29,6 @@ import langNginx from '@shikijs/langs/nginx'
 import langPhp from '@shikijs/langs/php'
 import langPowershell from '@shikijs/langs/powershell'
 import langPython from '@shikijs/langs/python'
-import langRuby from '@shikijs/langs/ruby'
 import langRust from '@shikijs/langs/rust'
 import langScss from '@shikijs/langs/scss'
 import langShell from '@shikijs/langs/shellscript'
@@ -43,63 +39,101 @@ import langToml from '@shikijs/langs/toml'
 import langTypescript from '@shikijs/langs/typescript'
 import langXml from '@shikijs/langs/xml'
 import langYaml from '@shikijs/langs/yaml'
+import langCpp from '@wooorm/starry-night/source.c++'
+import langRuby from '@wooorm/starry-night/source.ruby'
 import { createCssVariablesTheme, createHighlighterCoreSync } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
-// ─── CSS Variables 主题（DaisyUI 自适应色彩由组件 CSS 定义） ───
-
-const haiTheme = createCssVariablesTheme({
-  name: 'hai-adaptive',
-  variablePrefix: '--hai-hl-',
-  variableDefaults: {},
-  fontStyle: true,
-})
-
 const THEME_NAME = 'hai-adaptive'
-
-// ─── 创建同步高亮器 ───
-
-const highlighter = createHighlighterCoreSync({
-  themes: [haiTheme],
-  langs: [
-    langJavascript,
-    langTypescript,
-    langPython,
-    langJava,
-    langGo,
-    langRust,
-    langC,
-    langCpp,
-    langCsharp,
-    langRuby,
-    langPhp,
-    langSwift,
-    langKotlin,
-    langSql,
-    langBash,
-    langShell,
-    langHtml,
-    langXml,
-    langCss,
-    langScss,
-    langJson,
-    langYaml,
-    langToml,
-    langMarkdown,
-    langDiff,
-    langDockerfile,
-    langDotenv,
-    langIni,
-    langNginx,
-    langPowershell,
-    langSvelte,
-    langGraphql,
-    langLua,
+const grammars: LanguageRegistration[][] = [
+  langJavascript,
+  langTypescript,
+  langPython,
+  langJava,
+  langGo,
+  langRust,
+  langC,
+  // C++ 语法复用 source.c，仅追加扩展规则。
+  [
+    ...langC,
+    {
+      ...langCpp,
+      name: 'cpp',
+      aliases: ['c++'],
+      repository: langCpp.repository ?? {},
+    },
   ],
-  engine: createJavaScriptRegexEngine(),
-})
+  langCsharp,
+  // Ruby 采用独立语法，不再引入包含全部 C++ 宏规则的嵌入语言包。
+  [
+    {
+      ...langRuby,
+      name: 'ruby',
+      aliases: ['rb'],
+      repository: langRuby.repository ?? {},
+    },
+  ],
+  langPhp,
+  langSwift,
+  langKotlin,
+  langSql,
+  langShell,
+  langHtml,
+  langXml,
+  langCss,
+  langScss,
+  langJson,
+  langYaml,
+  langToml,
+  langMarkdown,
+  langDiff,
+  langDockerfile,
+  langDotenv,
+  langIni,
+  langNginx,
+  langPowershell,
+  langSvelte,
+  langGraphql,
+  langHaml,
+  langCppMacro,
+  langLua,
+]
 
-// ─── 语言别名映射（hljs 兼容 + 常见别名） ───
+// 查询支持情况只读语法元数据。首次使用某门语言时，连同它的嵌入语言一起注册。
+const languages = new Map<string, LanguageRegistration[]>()
+for (const group of grammars) {
+  for (const language of group) {
+    for (const id of [
+      language.name,
+      ...language.aliases ?? [],
+    ]) {
+      const existing = languages.get(id)
+      if (!existing || existing.length > group.length)
+        languages.set(id, group)
+    }
+  }
+}
+
+let highlighter: ReturnType<typeof createHighlighterCoreSync> | undefined
+
+/** 首次渲染代码时初始化，纯文本页面无需构建正则引擎。 */
+function getHighlighter() {
+  highlighter ??= createHighlighterCoreSync({
+    themes: [
+      createCssVariablesTheme({
+        name: THEME_NAME,
+        variablePrefix: '--hai-hl-',
+        variableDefaults: {},
+        fontStyle: true,
+      }),
+    ],
+    langs: [],
+    engine: createJavaScriptRegexEngine(),
+  })
+  return highlighter
+}
+
+// ─── 语言别名映射（常用简写） ───
 
 const LANG_ALIASES: Record<string, string> = {
   'js': 'javascript',
@@ -120,7 +154,6 @@ const LANG_ALIASES: Record<string, string> = {
   'kt': 'kotlin',
   'gql': 'graphql',
   'md': 'markdown',
-  'objc': 'objective-c',
   'plaintext': 'text',
   'plain': 'text',
   'txt': 'text',
@@ -129,15 +162,15 @@ const LANG_ALIASES: Record<string, string> = {
 /**
  * 解析语言标识符为 Shiki 支持的语言名
  */
-function resolveLang(lang: string): string | null {
+function resolveLang(lang: string) {
   const normalized = lang.toLowerCase().trim()
   if (normalized === '' || normalized === 'text' || normalized === 'plaintext')
     return null
 
   const resolved = LANG_ALIASES[normalized] ?? normalized
-  const loaded = highlighter.getLoadedLanguages()
-  return loaded.includes(resolved)
-    ? resolved
+  const group = languages.get(resolved)
+  return group
+    ? { name: resolved, group }
     : null
 }
 
@@ -192,6 +225,9 @@ export function highlightCode(text: string, lang: string): string {
   if (!resolved)
     return ''
 
-  const html = highlighter.codeToHtml(text, { lang: resolved, theme: THEME_NAME })
+  const engine = getHighlighter()
+  if (!engine.getLoadedLanguages().includes(resolved.name))
+    engine.loadLanguageSync(resolved.group)
+  const html = engine.codeToHtml(text, { lang: resolved.name, theme: THEME_NAME })
   return extractCodeInnerHtml(html)
 }

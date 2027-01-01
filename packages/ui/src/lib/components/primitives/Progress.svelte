@@ -66,10 +66,16 @@
   )
 </script>
 
-<div {...dataAttributes} class='w-full' class:decorated={striped || animated}>
+<div {...dataAttributes} class={[
+  'w-full',
+  { decorated: striped || animated },
+]}>
   <progress class={progressClass} value={displayed} {max}></progress>
   {#if striped || animated}
-    <span aria-hidden='true' class='stripes' class:animated style:width={`${percentage}%`}></span>
+    <span aria-hidden='true' class={[
+      'stripes',
+      { animated },
+    ]} style:width={`${percentage}%`}></span>
   {/if}
 
   {#if showLabel}

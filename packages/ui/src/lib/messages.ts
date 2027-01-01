@@ -9,9 +9,9 @@ import { core } from '@h-ai/core'
 import { changeUILocale, readUILocale } from './internal/locale.js'
 
 // 导入消息文件
-import messagesEnUS from './messages/en-US.json'
-import messagesJaJP from './messages/ja-JP.json'
-import messagesZhCN from './messages/zh-CN.json'
+import messagesEnUS from './messages/en-US.json' with { type: 'json' }
+import messagesJaJP from './messages/ja-JP.json' with { type: 'json' }
+import messagesZhCN from './messages/zh-CN.json' with { type: 'json' }
 
 // 消息 key 类型
 /**
@@ -22,7 +22,7 @@ import messagesZhCN from './messages/zh-CN.json'
  * const example: UIMessageKey = 'password_show'
  * ```
  */
-export type UIMessageKey = keyof typeof messagesZhCN
+export type UIMessageKey = keyof typeof import('./messages/zh-CN.json')
 
 // 创建消息获取器
 const getMessage = core.i18n.createMessageGetter({

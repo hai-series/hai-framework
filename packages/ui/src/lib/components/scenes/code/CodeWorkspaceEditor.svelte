@@ -995,11 +995,13 @@
       bind:this={actions}
       bind:offsetWidth={actionsWidth}
       bind:offsetHeight={actionsHeight}
-      class='hai-code-selection-actions'
+      class={[
+        'hai-code-selection-actions',
+        { 'plain-actions': mode === 'plain' },
+      ]}
       style={selectionActions
         ? undefined
         : editorActionStyle(selectionMenuSize)}
-      class:plain-actions={mode === 'plain'}
       style:top={actionsTop === undefined
         ? undefined
         : `${actionsTop}px`}

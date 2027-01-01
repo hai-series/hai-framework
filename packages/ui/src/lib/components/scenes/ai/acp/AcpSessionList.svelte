@@ -71,11 +71,13 @@
   {#if sessions.length}
     <ul class='grid gap-1'>
       {#each sessions as session (session.id)}
-        {@const date = dateLabel(session.updatedAt)}
+        {const date = $derived(dateLabel(session.updatedAt))}
         <li>
           <button type='button'
-                  class='btn btn-ghost btn-sm h-auto min-h-8 w-full min-w-0 justify-start gap-2 px-2 py-1.5 text-left'
-                  class:bg-base-200={session.id === currentId}
+                  class={[
+                    'btn btn-ghost btn-sm h-auto min-h-8 w-full min-w-0 justify-start gap-2 px-2 py-1.5 text-left',
+                    { 'bg-base-200': session.id === currentId },
+                  ]}
                   aria-current={session.id === currentId
                     ? 'true'
                     : undefined}

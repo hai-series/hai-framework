@@ -119,7 +119,10 @@
     <TreeView class='p-3' {nodes} searchable bind:expanded bind:selected onselect={open}>
       {#snippet item(node, active)}
         <span class={node.children ? 'icon-[tabler--folder] size-4 shrink-0' : 'icon-[tabler--box] size-4 shrink-0 text-primary'} aria-hidden='true'></span>
-        <span class='ml-1 min-w-0 wrap-anywhere' class:font-medium={active}>{node.label}</span>
+        <span class={[
+          'ml-1 min-w-0 wrap-anywhere',
+          { 'font-medium': active },
+        ]}>{node.label}</span>
       {/snippet}
     </TreeView>
   {/snippet}
@@ -180,7 +183,10 @@
                           draft.rules = value
                       }}>
               {#snippet option(item, checked)}
-                <span class='flex w-full items-center justify-between gap-3' class:text-primary={checked}>
+                <span class={[
+                  'flex w-full items-center justify-between gap-3',
+                  { 'text-primary': checked },
+                ]}>
                   {item.label}<code class='text-xs text-base-content/60'>{item.value}</code>
                 </span>
               {/snippet}

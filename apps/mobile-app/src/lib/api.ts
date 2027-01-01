@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { apiClient } from '@h-ai/api-client'
 import { apiServiceContract } from '@h-ai/api-service-contract'
 import { capacitor } from '@h-ai/capacitor'
@@ -47,7 +48,6 @@ export async function initApi(onSessionExpired?: () => void): Promise<void> {
   }
 
   try {
-    const { Capacitor } = await import('@capacitor/core')
     const native = Capacitor.isNativePlatform()
     const initResult = await mobileApiClient.init({
       baseUrl: resolveApiBase(native),

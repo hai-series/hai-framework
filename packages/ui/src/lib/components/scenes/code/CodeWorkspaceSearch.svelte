@@ -158,11 +158,11 @@
     />
     <div class='results' aria-busy={loading}>
       {#each groups as group (group[0])}
-        {@const hit = group[0]!}
-        {@const path = [
+        {const hit = $derived(group[0]!)}
+        {const path = $derived([
           ...(hit.ancestors ?? []).map(folder => folder.name),
           hit.node.name,
-        ].join('/')}
+        ].join('/'))}
         {#if mode === 'files'}
           <button
             type='button'

@@ -356,7 +356,7 @@
     {/each}
   </select>
   <div
-    use:attachGlassPointer
+    {@attach attachGlassPointer}
     class={wrapperClass}
     bind:this={triggerRef}
     onclick={handleWrapperClick}
@@ -455,7 +455,7 @@
     {#if isDropdownOpen}
       <ul
         bind:this={listboxRef}
-        use:portal
+        {@attach portal}
         id='{controlId}-listbox'
         class='max-h-60 overflow-auto rounded-xl border border-base-content/10 bg-base-100 p-1.5 shadow-xl shadow-base-content/10'
         style={dropdownStyle}

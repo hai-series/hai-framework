@@ -92,7 +92,12 @@
       {#if row
         ? ['rowAbove', 'rowBelow', 'deleteRow'].includes(action)
         : ['columnLeft', 'columnRight', 'deleteColumn'].includes(action)}
-        <button type='button' class='btn btn-ghost justify-start' class:text-error={action.startsWith('delete')}
+        <button type='button' class={[
+          'btn btn-ghost justify-start',
+          {
+            'text-error': action.startsWith('delete'),
+          },
+        ]}
                 disabled={((action === 'rowAbove' || action === 'deleteRow') && cell.tagName === 'TH')
                   || (action === 'deleteColumn' && cell.parentElement?.childElementCount === 1)}
                 onclick={() => apply(action)}>

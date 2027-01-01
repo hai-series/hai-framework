@@ -28,7 +28,7 @@
 <script lang='ts'>
   import type { Snippet } from 'svelte'
   import type { DataAttributes, FormText, Size } from '../../types.js'
-  import { Combobox } from 'bits-ui'
+  import { Combobox as BitsCombobox } from 'bits-ui'
   import { getFormFieldContext } from '../../internal/form-context.js'
   import { resolveFormText, useControlFeedback } from '../../internal/form-validation.svelte.js'
   import { attachGlassPointer } from '../../internal/glass-pointer.js'
@@ -130,7 +130,7 @@
   const sizeClasses = $derived(getFormControlSizeClasses(size))
   // 为未提供 value 时设置初始默认值（仅在初始化时执行一次）
   // 统一以空字符串初始化，避免在初始化阶段捕获 multiple 的初始值。
-  // 多选模式会通过 multiVal 派生为 [] 传给 Combobox.Root。
+  // 多选模式会通过 multiVal 派生为 [] 传给 BitsCombobox.Root。
   if (value === undefined) {
     value = ''
   }
@@ -185,12 +185,12 @@
   const visibleTags = $derived(maxVisibleTags === undefined
     ? selectedOptions
     : selectedOptions.slice(0, Math.max(0, maxVisibleTags)))
-  /** 多选模式下传给 Combobox.Root 的值。 */
+  /** 多选模式下传给 BitsCombobox.Root 的值。 */
   const multiVal = $derived(Array.isArray(value)
     ? value as string[]
     : [])
 
-  /** 单选模式：提供给 Combobox.Root 的类型安全值 */
+  /** 单选模式：提供给 BitsCombobox.Root 的类型安全值 */
   const singleVal = $derived(typeof value === 'string'
     ? value
     : '')
@@ -257,14 +257,14 @@
   }
 </script>
 
-<div {...dataAttributes} use:attachGlassPointer class='fieldset w-full min-w-0 grid-cols-1 {className}' data-form-wide={multiple ? '' : undefined}>
+<div {...dataAttributes} {@attach attachGlassPointer} class='fieldset w-full min-w-0 grid-cols-1 {className}' data-form-wide={multiple ? '' : undefined}>
   {#if fieldLabel}
     <legend class='fieldset-legend font-medium'>{fieldLabel}</legend>
   {/if}
 
   {#if multiple}
     <!-- 多选模式 -->
-    <Combobox.Root
+    <BitsCombobox.Root
       name={field?.name}
       type='multiple'
       items={filteredOptions}
@@ -318,7 +318,7 @@
             </BareButton>
           {/if}
 
-          <Combobox.Input
+          <BitsCombobox.Input
             id={field?.controlId}
             aria-invalid={effectiveError ? true : undefined}
             aria-describedby={[
@@ -341,15 +341,15 @@
           />
         </div>
 
-        <Combobox.Trigger
+        <BitsCombobox.Trigger
           class='absolute right-2.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center text-base-content/40 transition-colors hover:text-base-content/70'
         >
           <span class="icon-[tabler--chevron-down] size-4 transition-transform {open ? 'rotate-180' : ''}"></span>
-        </Combobox.Trigger>
+        </BitsCombobox.Trigger>
       </div>
 
-      <Combobox.Portal>
-        <Combobox.Content
+      <BitsCombobox.Portal>
+        <BitsCombobox.Content
           class={contentClass}
           align='start'
           alignOffset={anchorOffset}
@@ -364,7 +364,7 @@
             </div>
           {:else}
             {#each filteredOptions as opt (opt.value)}
-              <Combobox.Item
+              <BitsCombobox.Item
                 value={opt.value}
                 label={opt.label}
                 disabled={opt.disabled}
@@ -387,15 +387,15 @@
                     {/if}
                   </div>
                 {/snippet}
-              </Combobox.Item>
+              </BitsCombobox.Item>
             {/each}
           {/if}
-        </Combobox.Content>
-      </Combobox.Portal>
-    </Combobox.Root>
+        </BitsCombobox.Content>
+      </BitsCombobox.Portal>
+    </BitsCombobox.Root>
   {:else}
     <!-- 单选模式 -->
-    <Combobox.Root
+    <BitsCombobox.Root
       name={field?.name}
       type='single'
       items={filteredOptions}
@@ -407,7 +407,7 @@
       onValueChange={handleSingleValueChange}
     >
       <div class='relative min-w-0'>
-        <Combobox.Input
+        <BitsCombobox.Input
           id={field?.controlId}
           aria-invalid={effectiveError ? true : undefined}
           aria-describedby={[
@@ -431,15 +431,15 @@
               open = true
           }}
         />
-        <Combobox.Trigger
+        <BitsCombobox.Trigger
           class='absolute right-2.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center text-base-content/40 transition-colors hover:text-base-content/70'
         >
           <span class="icon-[tabler--chevron-down] size-4 transition-transform {open ? 'rotate-180' : ''}"></span>
-        </Combobox.Trigger>
+        </BitsCombobox.Trigger>
       </div>
 
-      <Combobox.Portal>
-        <Combobox.Content
+      <BitsCombobox.Portal>
+        <BitsCombobox.Content
           class={contentClass}
           sideOffset={4}
         >
@@ -449,7 +449,7 @@
             </div>
           {:else}
             {#each filteredOptions as opt (opt.value)}
-              <Combobox.Item
+              <BitsCombobox.Item
                 value={opt.value}
                 label={opt.label}
                 disabled={opt.disabled}
@@ -472,12 +472,12 @@
                     {/if}
                   </div>
                 {/snippet}
-              </Combobox.Item>
+              </BitsCombobox.Item>
             {/each}
           {/if}
-        </Combobox.Content>
-      </Combobox.Portal>
-    </Combobox.Root>
+        </BitsCombobox.Content>
+      </BitsCombobox.Portal>
+    </BitsCombobox.Root>
   {/if}
 
   {#if localError && !field?.error}

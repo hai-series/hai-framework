@@ -353,7 +353,10 @@
     </form>
     <div class='mb-5 flex flex-wrap gap-2'>
       {#each knowledge as item (item.id)}
-        <button class:btn-active={item.id === selection} class='btn btn-sm' onclick={() => selectBase(item)}>
+        <button class={[
+          'btn btn-sm',
+          { 'btn-active': item.id === selection },
+        ]} onclick={() => selectBase(item)}>
           {item.title}
           <span class='text-xs'>{item.knowledgeState === 'ready'
             ? m.ready()

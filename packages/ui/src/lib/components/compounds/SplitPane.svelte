@@ -165,14 +165,14 @@
       {/if}
       <div class='tools' data-folded={hidden} hidden={handlePosition === 'hidden' && hidden === 'none'}>
         {#each ['first', 'second'] as side (side)}
-          {@const folded = hidden === side}
-          {@const label = side === 'first'
+          {const folded = $derived(hidden === side)}
+          {const label = $derived(side === 'first'
             ? folded
               ? uiM('split_show_first')
               : uiM('split_hide_first')
             : folded
             ? uiM('split_show_second')
-            : uiM('split_hide_second')}
+            : uiM('split_hide_second'))}
           <button type='button' data-toggle-pane={side} hidden={hidden !== 'none' && !folded}
                   title={label} aria-label={label} aria-expanded={!folded} aria-controls='{id}-{side}'
                   onclick={() => collapsed = folded
