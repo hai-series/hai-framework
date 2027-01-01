@@ -1,7 +1,7 @@
 {
   "name": "hai-framework",
   "type": "module",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "private": true,
   "packageManager": "pnpm@12.31.0",
   "description": "hai Agent Framework - AI-Native, Configuration-Driven, Security-First",
@@ -60,9 +60,6 @@
     "typescript": "catalog:",
     "vitest": "catalog:",
     "yaml": "catalog:"
-  },
-  "overrides": {
-    "eslint-plugin-yml": "3.10.1"
   },
   "lint-staged": {
     "*.{js,mjs,cjs,ts,svelte,json,md,yml,yaml}": [

@@ -8,7 +8,22 @@
 
 ## 未发布
 
-暂无未发布的变更。
+### 1.0.0-rc.5 候选版
+
+- UI 提供 `@h-ai/ui/vite` 的 `haiClientBuild`，应用和 CLI 模板按功能拆分浏览器代码。登录协议在打开时加载，代码高亮按语言注册。Core 和应用共用 Zod，移动端与插件共用 Capacitor 核心。
+- Crypto 使用 `sm-cipher` 的字节接口，保留 SM2、SM3、SM4 的公开输入与输出格式。应用可移除仅为 SSR 添加的 `sm-crypto-v2` 直接依赖和 `ssr.external` 项。VecDB 直接写入向量，pnpm 工作区不再安装 LanceDB 可选的 OpenAI 客户端。
+- CLI 按生成应用所选模块设置 pnpm 依赖约束和安装脚本权限。未启用向量数据库的项目无需授权运行其原生依赖的安装脚本。全栈工程只为选中的原生端生成连接示例，单独选择 Web 时不再写入移动端和桌面端的 `.env.example`。
+- UI、示例和脚手架使用 Svelte 5.63 的模板声明、条件类名和附件。浮层可直接使用 `{@attach ui.portal}`。手动挂载时保存 `const cleanup = ui.portal(node, target)` 并调用 `cleanup()` 释放节点。动态容器使用 `{@attach node => ui.portal(node, target)}`，目标更新时由 Svelte 重新挂载。
+- 修复 UI 声明中的 `Combobox` 同名冲突和 NodeNext 下的 JSON 类型导入。应用直接导出 `ui.portal` 时，生成的声明不再依赖 UI 包的内部文件。
+- AI、Kit、Storage 和 API Contract 直接生成类型声明，移除了构建后重写声明的步骤。若应用单独导入了这些入口下的函数类型，改用命名空间成员推导，例如 `typeof kit.client.create`。Kit 浏览器入口也公开了 CRUD 方法签名所需的类型。
+- Serv 在 oRPC 序列化前处理契约输入校验错误。字段提示按请求语言显示，保留自定义消息和数组下标。业务返回的 `BAD_REQUEST` 沿用自己的响应结构。
+- Kit 和 Serv 在启动时校验配置根节点、`server` 和 `http` 的字段，部署打包前也会检查。检查拼写并把限流、代理和访问规则放在 `http` 下。移除 Kit 日志的 `logResponse` 和 `redactFields` 选项，响应头不进入日志。Core 表单校验只读取 Zod 的 `issues`，保留业务自定义的错误文案。
+- CLI 使用 `hai add db` 添加关系数据库。脚手架和框架包使用当前工具链生成声明，移除无效的路径映射、依赖覆盖和 YAML 检查例外。
+- 豆包识别与合成都使用 `apiKey`，部署前替换音频模型的 `appKey`、`accessKey`，并核对资源 ID。A2A 的中断终态与其他终态共用 8 MiB 日志上限。
+- 记忆写入和提取会在调用模型前拒绝空白的 `objectId`。Mem0 的 Qdrant 记录以 `user_id` 标记归属，正文 `data` 必须为字符串。更新要求有效的 `hai_revision`。`metadata` 整体替换，传空对象会清空业务元数据。切换前备份集合，核对归属、正文、版本和 `hai_metadata` 中的分类。无法核实的对象应隔离处理。
+- H5 [识图记录](docs/usage/getting-started/build.md#stored-text-and-time)用可空的浮点列保存置信度，时间为非空整数毫秒。停写、备份并在副本上核对列和数据。只将已确认代表缺失值的 `-1` 转为 `NULL`，保留真实零分。未知归属的记录仍不可读。应用不会自动改表或迁移数据。
+
+先在隔离环境验证以上配置和读写行为，再切换应用与依赖包。回退时恢复匹配的制品、配置和备份，单独对账切换后的写入。
 
 <a id="rc"></a>
 
