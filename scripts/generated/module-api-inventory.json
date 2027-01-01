@@ -38900,7 +38900,7 @@
             {
               "name": "ui",
               "kind": "value",
-              "declaration": "\"/home/toutou-work-ubuntu/workspaces/hai-series/hai-framework/packages/ui/dist/ui-main\"",
+              "declaration": "ui-main.d.ts",
               "declarationKind": "SourceFile"
             },
             {
@@ -41262,7 +41262,7 @@
             {
               "name": "ui",
               "kind": "value",
-              "declaration": "\"/home/toutou-work-ubuntu/workspaces/hai-series/hai-framework/packages/ui/dist/ui-main\"",
+              "declaration": "ui-main.d.ts",
               "declarationKind": "SourceFile"
             },
             {
@@ -43624,7 +43624,7 @@
             {
               "name": "ui",
               "kind": "value",
-              "declaration": "\"/home/toutou-work-ubuntu/workspaces/hai-series/hai-framework/packages/ui/dist/ui-main\"",
+              "declaration": "ui-main.d.ts",
               "declarationKind": "SourceFile"
             },
             {

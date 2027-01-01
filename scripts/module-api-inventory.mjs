@@ -189,7 +189,10 @@ function exportedSymbols(checker, source, runtime) {
       kind: value
         ? type ? 'value+type' : 'value'
         : 'type',
-      declaration: actual.getName(),
+      // 命名空间指向源文件时，TypeScript 符号名包含本机绝对路径。
+      declaration: declaration && ts.isSourceFile(declaration)
+        ? slash(relative(dirname(source.fileName), declaration.fileName))
+        : actual.getName(),
       declarationKind: declaration ? ts.SyntaxKind[declaration.kind] : 'Unresolved',
     }
   }).sort((a, b) => a.name.localeCompare(b.name, 'en'))

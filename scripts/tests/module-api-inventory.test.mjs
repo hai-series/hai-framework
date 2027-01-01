@@ -181,11 +181,17 @@ describe('published module API inventory', () => {
     put(`${base}dist/b.d.ts`, 'export declare const conflict: number')
     put(`${base}dist/internal.d.ts`, 'export declare function internal(): void')
     put(`${base}dist/internal.js`, 'export function internal() {}')
-    put(`${base}dist/index.d.ts`, 'export { value as renamed } from \'./a.js\'; export type { Options } from \'./a.js\'; export type * from \'./internal.js\'; export * from \'./a.js\'; export * from \'./b.js\'')
-    put(`${base}dist/index.js`, 'export { value as renamed } from \'./a.js\'; export * from \'./a.js\'; export * from \'./b.js\'')
+    put(`${base}dist/index.d.ts`, 'export * as namespace from \'./a.js\'; export { value as renamed } from \'./a.js\'; export type { Options } from \'./a.js\'; export type * from \'./internal.js\'; export * from \'./a.js\'; export * from \'./b.js\'')
+    put(`${base}dist/index.js`, 'export * as namespace from \'./a.js\'; export { value as renamed } from \'./a.js\'; export * from \'./a.js\'; export * from \'./b.js\'')
     const result = inspectModuleApi(root)
     expect(result.errors).toEqual([])
     const symbols = result.packages[0].entries[0].symbols
+    expect(symbols).toContainEqual({
+      name: 'namespace',
+      kind: 'value',
+      declaration: 'a.d.ts',
+      declarationKind: 'SourceFile',
+    })
     expect(symbols).toContainEqual({
       name: 'renamed',
       kind: 'value',
