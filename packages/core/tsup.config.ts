@@ -7,6 +7,6 @@ export default defineConfig({
     node: 'src/index.ts',
     browser: 'src/core-index.browser.ts',
   },
-  external: ['yaml', 'pino', 'nanoid'],
-  noExternal: ['zod', 'loglevel'],
+  external: ['yaml', 'pino', 'nanoid', 'zod'],
+  noExternal: ['loglevel'],
 })

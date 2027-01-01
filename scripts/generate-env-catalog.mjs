@@ -606,10 +606,10 @@ for (const [name, entry] of explicit) {
     continue
   }
   const sensitive = /(?:KEY|TOKEN|PASSWORD|SECRET|PASS|AUTHORIZATION)(?:_|$)/.test(name)
-  const providerKey = /^(?:(?:HAI_AI_(?:AUDIO|IMAGE)_)?[A-Z0-9]+_APIKEY|[A-Z0-9]+_(?:API_KEY|ACCESS_KEY|APP_KEY))$/.test(name)
+  const providerKey = /^(?:(?:HAI_AI_(?:AUDIO|IMAGE)_)?[A-Z0-9]+_APIKEY|[A-Z0-9]+_API_KEY)$/.test(name)
   const meta = extraDescriptions[name]
     ?? (providerKey
-      ? [`${name.replace(/^HAI_AI_(?:AUDIO|IMAGE)_/, '').replace(/_APIKEY$|_(?:API_KEY|ACCESS_KEY|APP_KEY)$/, '')} 厂商凭据回退；优先在模型项配置 apiKey`, '敏感字符串，启用对应厂商时注入']
+      ? [`${name.replace(/^HAI_AI_(?:AUDIO|IMAGE)_/, '').replace(/_APIKEY$|_API_KEY$/, '')} 厂商凭据回退；优先在模型项配置 apiKey`, '敏感字符串，启用对应厂商时注入']
       : undefined)
     ?? (name.endsWith('_BASE_URL')
       ? ['厂商 SDK 服务基础地址回退', '有效 HTTP(S) URL']

@@ -382,13 +382,118 @@ function typeSmoke(directories, suffix, browser, generated, { nodeWithoutDom = f
 /** 在包外直接导出成员，验证生成的声明可移植，且不能在运行时单独导入这些函数。 */
 function checkConsumerDeclarations(directories, suffix, generated) {
   const probes = [
+    ['ui', '', 'ui', 'portal'],
     [
       'ai',
       '/client',
       'ai',
       'createAudioRecorder',
     ],
+    [
+      'ai',
+      '/client',
+      'ai',
+      'createAudioClient',
+    ],
+    ['ai', '/client', 'ai', 'blobToWav'],
     ['ai', '', 'ai', 'resolveAudioModel'],
+    ['ai', '', 'ai', 'resolveModelEntry'],
+    ['ai', '', 'ai', 'resolveImageModel'],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'client.createAuthActions',
+      'createKitAuthActions',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'crud.define',
+      'defineCrud',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'guard.matchPermission',
+      'matchPermission',
+    ],
+    [
+      'api-contract',
+      '/feedback',
+      'apiContract',
+      'createFeedbackWriteSchemas',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'crud.resolveText',
+      'resolveText',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'crud.resolveOptions',
+      'resolveOptions',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'resolveConfig',
+      'resolveKitConfig',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'resolveTransportConfig',
+      'resolveKitTransportConfig',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'client.installBrowserTransport',
+      'installBrowserTransport',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'client.installBrowserTransportFetch',
+      'installBrowserTransportFetch',
+    ],
+    [
+      'kit',
+      '',
+      'kit',
+      'crud.define',
+      'defineCrud',
+    ],
+    ['ai', '', 'ai', 'resolveModelApi'],
+    [
+      'ai',
+      '',
+      'ai',
+      'ensureAudioCredential',
+    ],
+    [
+      'ai',
+      '',
+      'ai',
+      'serializePlayableAudio',
+    ],
+    [
+      'api-contract',
+      '/feedback',
+      'apiContract',
+      'feedbackTransportRoutes',
+    ],
     [
       'storage',
       '/client',
@@ -422,6 +527,20 @@ function checkConsumerDeclarations(directories, suffix, generated) {
       'apiContract',
       'feedbackRequestBytes',
     ],
+    [
+      'api-contract',
+      '/feedback',
+      'apiContract',
+      'feedback',
+      'feedbackContract',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'client.createSvelteKitNavAdapter',
+      'createSvelteKitNavAdapter',
+    ],
   ]
   const selected = new Set(directories.map(({ directory }) => directory))
   const lines = []
@@ -444,31 +563,38 @@ function checkConsumerDeclarations(directories, suffix, generated) {
   generated.push(file)
   lines.push(`export const features = { ${members.join(', ')} }`)
   writeFileSync(file, lines.join('\n'))
-  const program = ts.createProgram([file], {
-    strict: true,
-    skipLibCheck: true,
-    types: [],
-    declaration: true,
-    emitDeclarationOnly: true,
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    customConditions: ['browser'],
-  })
-  let output = ''
-  const emitted = program.emit(undefined, (_name, text) => {
-    output = text
-  })
-  const diagnostics = [
-    ...ts.getPreEmitDiagnostics(program),
-    ...emitted.diagnostics,
-  ]
-  if (diagnostics.length || emitted.emitSkipped || !output || output.includes('/dist/')) {
-    throw new Error(`Invalid downstream declarations\n${ts.formatDiagnostics(diagnostics, {
-      getCanonicalFileName: value => value,
-      getCurrentDirectory: () => root,
-      getNewLine: () => '\n',
-    })}`)
+  for (const resolution of [
+    {
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      customConditions: ['browser'],
+    },
+    { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext },
+  ]) {
+    const program = ts.createProgram([file], {
+      strict: true,
+      types: ['node'],
+      declaration: true,
+      emitDeclarationOnly: true,
+      target: ts.ScriptTarget.ES2022,
+      ...resolution,
+    })
+    let output = ''
+    const emitted = program.emit(undefined, (_name, text) => {
+      output = text
+    })
+    const diagnostics = [
+      ...ts.getPreEmitDiagnostics(program),
+      ...emitted.diagnostics,
+    ]
+    if (diagnostics.length || emitted.emitSkipped || !output || output.includes('/dist/') || output.includes('/node_modules/')) {
+      const mode = ts.ModuleResolutionKind[resolution.moduleResolution]
+      throw new Error(`Invalid downstream declarations (${mode})\n${ts.formatDiagnostics(diagnostics, {
+        getCanonicalFileName: value => value,
+        getCurrentDirectory: () => root,
+        getNewLine: () => '\n',
+      })}`)
+    }
   }
 }
 
@@ -489,6 +615,7 @@ function select(entries, subpath, browser = false) {
 function sveltePlugin(generate) {
   // 多个公开子路径引用同一组件。只复用本次同一编译目标的转换，依赖解析与打包仍逐入口执行。
   const compiled = new Map()
+  const uiDist = join(root, 'packages/ui/dist/')
   return {
     name: 'svelte-api-smoke',
     setup(build) {
@@ -500,6 +627,9 @@ function sveltePlugin(generate) {
         const result = path.endsWith('.svelte')
           ? compile(source, { filename: path, generate, css: 'injected' })
           : compileModule(source, { filename: path, generate })
+        // 编译器通过返回值报告诊断，客户端与服务端都必须验证发布组件。
+        if (path.startsWith(uiDist) && result.warnings.length)
+          throw new Error(result.warnings.map(warning => warning.toString()).join('\n'))
         const output = {
           contents: result.js.code,
           loader: 'js',

@@ -137,76 +137,37 @@ function parseTimestamp(value: unknown, fallback: number): number {
   return fallback
 }
 
-/**
- * 将 hai 业务字段编码为 mem0 metadata
- *
- * 完整保留业务 metadata，
- * 并记录归属主体 `hai_object_id`。
- * `category` 额外平铺到顶层，兼容 consolidation 逻辑与 mem0 过滤。
- *
- * @param entry - 记忆输入字段（type / importance / scope / metadata）
- * @param objectId - 归属主体 ID（写入 hai_object_id）
- */
-function buildMetadata(
-  entry: Pick<MemoryEntryInput, 'type' | 'importance' | 'scope' | 'metadata'>,
-  objectId: string,
-): Record<string, unknown> {
-  const metadata: Record<string, unknown> = {
+/** 业务元数据整段替换，空对象必须覆盖之前的分类和其它字段。 */
+function buildMetadata(entry: Pick<MemoryEntryInput, 'type' | 'importance' | 'scope' | 'metadata'>): Record<string, unknown> {
+  return {
     hai_type: entry.type,
     hai_importance: entry.importance ?? DEFAULT_IMPORTANCE,
-    hai_object_id: objectId,
+    hai_scope: entry.scope,
+    hai_metadata: entry.metadata ?? {},
   }
-  if (entry.scope)
-    metadata.hai_scope = entry.scope
-  if (entry.metadata && Object.keys(entry.metadata).length > 0)
-    metadata.hai_metadata = entry.metadata
-  const category = entry.metadata?.category
-  if (typeof category === 'string' && category.trim().length > 0)
-    metadata.category = category.trim()
-  return metadata
 }
 
-/**
- * 从 mem0 metadata 还原 hai 公共元数据（剥离内部保留键）
- *
- * 优先返回完整业务 metadata（`hai_metadata`）；对早期仅平铺 `category` 的数据做兼容。
- */
-function toPublicMetadata(metadata: Record<string, unknown>): Record<string, unknown> | undefined {
-  const business: Record<string, unknown> = isRecord(metadata.hai_metadata)
-    ? { ...metadata.hai_metadata }
-    : {}
-  if (business.category === undefined && typeof metadata.category === 'string' && metadata.category.trim().length > 0)
-    business.category = metadata.category.trim()
-  return Object.keys(business).length > 0
-    ? business
-    : undefined
-}
-
-/** 将 mem0 MemoryItem 映射为 hai MemoryEntry */
-function toMemoryEntry(item: Mem0MemoryItem, fallbackObjectId: string): MemoryEntry {
-  const metadata = isRecord(item.metadata)
-    ? item.metadata
-    : {}
+/** 查询与授权使用同一个主体字段，不给缺少归属的记录分配调用方身份。 */
+function toMemoryEntry(item: Mem0MemoryItem): MemoryEntry & { objectId: string } {
+  const { metadata } = item
+  const objectId = metadata.user_id
+  const business = metadata.hai_metadata
   const now = Date.now()
   const createdAt = parseTimestamp(item.createdAt, now)
   const scope = isRecord(metadata.hai_scope)
     ? metadata.hai_scope
     : undefined
-  // 优先使用写入时记录的归属主体，避免按 memoryId 直读时误判为默认主体
-  const objectId = typeof metadata.hai_object_id === 'string'
-    ? metadata.hai_object_id
-    : typeof metadata.user_id === 'string'
-      ? metadata.user_id
-      : fallbackObjectId
 
   return {
     id: item.id,
-    content: item.memory ?? '',
+    content: item.memory,
     type: normalizeType(metadata.hai_type, 'fact'),
     importance: normalizeImportance(metadata.hai_importance, DEFAULT_IMPORTANCE),
     objectId,
     scope,
-    metadata: toPublicMetadata(metadata),
+    metadata: isRecord(business) && Object.keys(business).length
+      ? { ...business }
+      : undefined,
     createdAt,
     lastAccessedAt: parseTimestamp(item.updatedAt, createdAt),
     accessCount: 0,
@@ -319,13 +280,13 @@ async function extractMemories(context: Mem0Context, messages: ChatMessage[], op
         importance: entry.importance,
         scope: options?.scope,
         metadata: entry.metadata,
-      }, objectId))
+      }))
       memoryIds.push(id)
       // 写入成功后读取权威 metadata 与创建时间；读取失败报告已知写入 ID。
       const persisted = await context.memory.get(id)
-      if (!persisted)
+      if (!persisted || persisted.metadata.user_id !== objectId)
         throw new Error('Mem0 format stored memory could not be read back')
-      return toMemoryEntry(persisted, objectId)
+      return toMemoryEntry(persisted)
     }))
     // 等待全部在途写入结束后报告，避免失败返回后仍有写入导致遗漏已知 ID。
     const failed = stored.find(result => result.status === 'rejected')
@@ -352,7 +313,7 @@ async function recallMemories(context: Mem0Context, query: string, options?: { t
     // 若仅取 topK，scope 命中的记忆很可能已被同主体其它主题/角色的高相关条目挤出候选，导致漏召回。
     const response = await context.memory.search(query, objectId, topK * candidateMultiplier)
     let entries = response
-      .map(item => toMemoryEntry(item, objectId))
+      .map(toMemoryEntry)
       // 主体隔离兜底：即便底层向量库未按 user 过滤，也确保只召回归属该主体的记忆
       .filter(entry => entry.objectId === objectId)
       // 按业务作用域严格过滤，避免同一主体下不同主题/角色互相召回
@@ -392,12 +353,12 @@ async function addMemory(context: Mem0Context, entry: MemoryEntryInput): Promise
   const objectId = entry.objectId ?? context.defaultObjectId
   const memoryIds: string[] = []
   try {
-    const id = await context.memory.add(entry.content, objectId, buildMetadata(entry, objectId))
+    const id = await context.memory.add(entry.content, objectId, buildMetadata(entry))
     memoryIds.push(id)
     const persisted = await context.memory.get(id)
-    if (!persisted)
+    if (!persisted || persisted.metadata.user_id !== objectId)
       throw new Error('Mem0 format stored memory could not be read back')
-    return core.ok(toMemoryEntry(persisted, objectId))
+    return core.ok(toMemoryEntry(persisted))
   }
   catch (error) {
     logger.error('Mem0 format add failed', {
@@ -412,10 +373,10 @@ async function updateMemory(context: Mem0Context, memoryId: string, updates: Mem
   try {
     // 归属检查、字段合并与版本条件使用同一份后端快照。
     const refreshed = await context.memory.update(memoryId, (item) => {
-      const existing = toMemoryEntry(item, context.defaultObjectId)
+      const existing = toMemoryEntry(item)
       if (isMemoryAccessDenied(existing, accessScope))
         return undefined
-      const objectId = existing.objectId ?? context.defaultObjectId
+      const { objectId } = existing
       const merged: MemoryEntryInput = {
         content: updates.content ?? existing.content,
         type: updates.type ?? existing.type,
@@ -426,7 +387,7 @@ async function updateMemory(context: Mem0Context, memoryId: string, updates: Mem
       }
       return {
         content: updates.content,
-        metadata: buildMetadata(merged, objectId),
+        metadata: buildMetadata(merged),
         objectId,
       }
     })
@@ -435,7 +396,7 @@ async function updateMemory(context: Mem0Context, memoryId: string, updates: Mem
         params: { id: memoryId },
       }))
     }
-    return core.ok(toMemoryEntry(refreshed, context.defaultObjectId))
+    return core.ok(toMemoryEntry(refreshed))
   }
   catch (error) {
     logger.error('Mem0 format update failed', {
@@ -454,7 +415,7 @@ async function getMemory(context: Mem0Context, memoryId: string, accessScope?: M
         params: { id: memoryId },
       }))
     }
-    const entry = toMemoryEntry(item, context.defaultObjectId)
+    const entry = toMemoryEntry(item)
     if (isMemoryAccessDenied(entry, accessScope)) {
       return core.err(HaiAIError.MEMORY_NOT_FOUND, aiM('ai_memoryNotFound', {
         params: { id: memoryId },
@@ -474,7 +435,7 @@ async function removeMemory(context: Mem0Context, memoryId: string, accessScope?
   try {
     if (accessScope) {
       const item = await context.memory.get(memoryId)
-      if (!item || isMemoryAccessDenied(toMemoryEntry(item, context.defaultObjectId), accessScope)) {
+      if (!item || isMemoryAccessDenied(toMemoryEntry(item), accessScope)) {
         return core.err(HaiAIError.MEMORY_NOT_FOUND, aiM('ai_memoryNotFound', {
           params: { id: memoryId },
         }))
@@ -519,7 +480,7 @@ async function listMemories(context: Mem0Context, options?: { objectId?: string,
   const today = new Date().toISOString().slice(0, 10)
   let entries = response
     .filter(item => !isExpiredMemory(item, today))
-    .map(item => toMemoryEntry(item, objectId))
+    .map(toMemoryEntry)
     .filter(entry => entry.objectId === objectId)
   if (options?.types?.length)
     entries = entries.filter(entry => options.types!.includes(entry.type))

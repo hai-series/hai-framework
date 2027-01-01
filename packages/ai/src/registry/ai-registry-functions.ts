@@ -9,7 +9,7 @@ import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
 
 /**
- * 内部资源记录；旧的普通记录仍可读取，删除后保留 CAS 版本。
+ * 内部资源记录，删除时写入墓碑以保留 CAS 版本。
  * @example
  * ```ts
  * // 模块内部上下文。

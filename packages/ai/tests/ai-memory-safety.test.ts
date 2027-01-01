@@ -16,8 +16,13 @@ it('空主体和空范围不能读取或清空其他主体', async () => {
   })).success).toBe(true)
   for (const objectId of ['user-a', 'user-b'])
     expect((await ai.memory.scoped({ objectId }).add({ content: objectId, type: 'fact' })).success).toBe(true)
-  for (const objectId of ['', '  ', '\t'])
+  for (const objectId of ['', '  ', '\t']) {
     expect(() => ai.memory.scoped({ objectId })).toThrow(TypeError)
+    expect(await ai.memory.add({ objectId, content: 'private', type: 'fact' })).toMatchObject({
+      success: false,
+      error: { code: HaiAIError.INVALID_REQUEST.code },
+    })
+  }
   for (const options of [
     { scope: {} },
     { objectId: ' ', scope: {} },

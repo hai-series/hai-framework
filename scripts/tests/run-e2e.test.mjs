@@ -62,6 +62,11 @@ if (process.argv.includes('--orphan-fail')) {
   process.exit(7);
 }
 if (process.argv.includes('--wait')) {
+  // Playwright 收到中断后会先关闭独立启动的 webServer，再结束测试进程。
+  process.once('SIGINT', () => {
+    fs.writeFileSync(path.join(observationsRoot, 'teardown.txt'), 'closed')
+    process.exit(0)
+  })
   process.stdout.write('ready\\n')
   setInterval(() => {}, 1000)
 }
@@ -189,6 +194,8 @@ it('取消时结束测试进程、回收数据并保留已写入的报告', asyn
       })
     })
     expect(code).toBe(1)
+    if (process.platform !== 'win32')
+      expect(readFileSync(join(directory, 'teardown.txt'), 'utf8')).toBe('closed')
     const childPid = Number(readFileSync(join(directory, 'child-pid.txt'), 'utf8'))
     expect(() => process.kill(childPid, 0)).toThrowError(expect.objectContaining({ code: 'ESRCH' }))
     const [observed] = observations()

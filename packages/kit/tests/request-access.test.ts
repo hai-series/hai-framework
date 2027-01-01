@@ -528,16 +528,16 @@ afterEach(async () => {
   await cache.close()
 })
 
-it('运行时拒绝旧 Handle 配置，避免未迁移的策略被忽略', () => {
+it('运行时拒绝未声明的 Handle 和 Cookie 字段，避免忽略访问策略', () => {
   const oldHttp = {
     logging: false,
     access: { file: './config/policy.yml' },
   }
-  expect(() => kit.createHandle(oldHttp)).toThrow('Use http.trustedProxies and http.access')
+  expect(() => kit.createHandle(oldHttp)).toThrow('Unknown Kit Handle options: access')
 
   const oldTransport = {
     logging: false,
     crypto: { crypto, transport: false },
   }
-  expect(() => kit.createHandle(oldTransport)).toThrow('Use top-level transport')
+  expect(() => kit.createHandle(oldTransport)).toThrow('Unknown Kit Cookie options: transport')
 })

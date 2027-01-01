@@ -21,7 +21,7 @@ import { HaiAIError } from '../ai-types.js'
  * }
  * ```
  */
-export function serializePlayableAudio(audio: AudioContent): HaiResult<PlayableAudio> {
+export const serializePlayableAudio: (audio: AudioContent) => HaiResult<PlayableAudio> = (audio) => {
   if (audio.format === 'wav') {
     return core.ok({
       audioBase64: toBase64(audio.data),

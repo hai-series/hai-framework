@@ -32,7 +32,6 @@ export { kit, KitConfigSchema } from './kit-main.js'
 export * from './kit-types.js'
 // 运行时导出 — 通用 Schema（支持 import { IdParamSchema } from '@h-ai/kit'）
 export { IdParamSchema, PaginationQuerySchema } from './kit-validation.js'
-export type { LoggingMiddlewareConfig } from './middleware/index.js'
 export type {
   EncryptedPayload,
   TransportEncryptionConfig,

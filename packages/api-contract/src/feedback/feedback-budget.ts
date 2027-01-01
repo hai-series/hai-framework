@@ -30,7 +30,7 @@ const mib = 1024 * 1024
  * const bytes = apiContract.feedbackRequestBytes(12 * 1024 * 1024)
  * ```
  */
-export function feedbackRequestBytes(maxTotalFileBytes: number): number {
+export const feedbackRequestBytes: (maxTotalFileBytes: number) => number = (maxTotalFileBytes) => {
   const encodedWithEnvelope = 4 * Math.ceil(maxTotalFileBytes / 3) + mib
   return Math.max(feedbackLimits.maxPlaintextBytes, Math.ceil(encodedWithEnvelope / mib) * mib)
 }
@@ -43,7 +43,10 @@ export function feedbackRequestBytes(maxTotalFileBytes: number): number {
  * const routePlaintextBytes = apiContract.feedbackTransportRoutes('/api', 12 * 1024 * 1024)
  * ```
  */
-export function feedbackTransportRoutes(apiPrefix = '/api', maxTotalFileBytes: number = feedbackLimits.maxTotalFileBytes): Record<string, number> {
+export const feedbackTransportRoutes: (
+  apiPrefix?: string,
+  maxTotalFileBytes?: number,
+) => Record<string, number> = (apiPrefix = '/api', maxTotalFileBytes = feedbackLimits.maxTotalFileBytes) => {
   let end = apiPrefix.length
   while (end > 0 && apiPrefix[end - 1] === '/')
     end--

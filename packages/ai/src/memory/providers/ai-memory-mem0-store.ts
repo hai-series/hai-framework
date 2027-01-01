@@ -1,6 +1,6 @@
 /** Mem0 数据格式适配：复用框架 Embedding，只实现本模块支持的 Qdrant/临时内存存储。 */
 import type { EmbeddingOperations } from '../../embedding/ai-embedding-types.js'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
 const pointSchema = z.object({
@@ -8,7 +8,10 @@ const pointSchema = z.object({
     z.string(),
     z.number(),
   ]),
-  payload: z.record(z.string(), z.unknown()).nullable().optional(),
+  payload: z.looseObject({
+    user_id: z.string().refine(value => value.trim().length > 0),
+    data: z.string(),
+  }),
   vector: z.array(z.number()).optional(),
   score: z.number().optional(),
 })
@@ -43,7 +46,7 @@ export interface Mem0Item {
   memory: string
   createdAt?: string
   updatedAt?: string
-  metadata: Record<string, unknown>
+  metadata: Record<string, unknown> & { user_id: string }
 }
 
 /**
@@ -69,13 +72,10 @@ class BackendHttpError extends Error {
 }
 
 function item(point: Point): Mem0Item {
-  const payload = point.payload ?? {}
-  const { data, createdAt, updatedAt, hash: _hash, textLemmatized: _text, ...metadata } = payload
+  const { data, createdAt, updatedAt, ...metadata } = point.payload
   return {
     id: String(point.id),
-    memory: typeof data === 'string'
-      ? data
-      : '',
+    memory: data,
     createdAt: typeof createdAt === 'string'
       ? createdAt
       : undefined,
@@ -87,7 +87,7 @@ function item(point: Point): Mem0Item {
 }
 
 function expired(point: Point): boolean {
-  const value = point.payload?.expiration_date
+  const value = point.payload.expiration_date
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
     return false
   const date = new Date(`${value}T00:00:00.000Z`)
@@ -245,8 +245,10 @@ export async function createMem0Store(options: Mem0StoreOptions) {
       }))[0]
     : structuredClone(points.get(id))
   const write = async (point: Point, expected?: Point, objectId?: string) => {
+    const previousRevision = expected?.payload.hai_revision
+    if (expected && (typeof previousRevision !== 'string' || !previousRevision.trim()))
+      throw new Error('Memory record has no revision')
     if (options.backend) {
-      const previousRevision = expected?.payload?.hai_revision
       const updateFilter = expected
         ? {
             must: [
@@ -254,14 +256,10 @@ export async function createMem0Store(options: Mem0StoreOptions) {
                 key: 'user_id',
                 match: { value: objectId },
               },
-              typeof previousRevision === 'string'
-                ? {
-                    key: 'hai_revision',
-                    match: { value: previousRevision },
-                  }
-                : {
-                    is_empty: { key: 'hai_revision' },
-                  },
+              {
+                key: 'hai_revision',
+                match: { value: previousRevision },
+              },
             ],
           }
         : undefined
@@ -277,13 +275,13 @@ export async function createMem0Store(options: Mem0StoreOptions) {
       })
       if (expected) {
         const committed = await getPoint(String(point.id))
-        if (committed?.payload?.hai_revision !== point.payload?.hai_revision)
+        if (committed?.payload.hai_revision !== point.payload.hai_revision)
           throw new Error('Memory changed or was deleted during update')
       }
     }
     else {
       const current = points.get(String(point.id))
-      if (expected && (!current || current.payload?.user_id !== objectId || current.payload?.hai_revision !== expected.payload?.hai_revision))
+      if (expected && (!current || current.payload.user_id !== objectId || current.payload.hai_revision !== expected.payload.hai_revision))
         throw new Error('Memory changed or was deleted during update')
       points.set(String(point.id), structuredClone(point))
     }
@@ -303,7 +301,6 @@ export async function createMem0Store(options: Mem0StoreOptions) {
   return {
     async add(content: string, objectId: string, metadata: Record<string, unknown>): Promise<string> {
       const id = randomUUID()
-      // hash 仅为兼容既有数据字段的内容指纹，不参与鉴权、签名或安全校验。
       await write({
         id,
         vector: await embedding(content),
@@ -312,7 +309,6 @@ export async function createMem0Store(options: Mem0StoreOptions) {
           user_id: objectId,
           data: content,
           hai_revision: randomUUID(),
-          hash: createHash('sha256').update(content).digest('hex'),
           createdAt: new Date().toISOString(),
         },
       })
@@ -330,10 +326,10 @@ export async function createMem0Store(options: Mem0StoreOptions) {
     ): Promise<Mem0Item | undefined> {
       const point = await getPoint(id)
       const change = point && prepare(item(point))
-      if (!point || !change || point.payload?.user_id !== change.objectId)
+      if (!point || !change || point.payload.user_id !== change.objectId)
         return undefined
       const { content, metadata, objectId } = change
-      const text = content ?? String(point.payload?.data ?? '')
+      const text = content ?? point.payload.data
       const vector = content === undefined && point.vector
         ? point.vector
         : await embedding(text)
@@ -341,13 +337,12 @@ export async function createMem0Store(options: Mem0StoreOptions) {
         ...point,
         vector,
         payload: {
-          ...point.payload,
+          createdAt: point.payload.createdAt,
+          expiration_date: point.payload.expiration_date,
           ...metadata,
           user_id: objectId,
-          hai_object_id: objectId,
           hai_revision: randomUUID(),
           data: text,
-          hash: createHash('sha256').update(text).digest('hex'),
           updatedAt: new Date().toISOString(),
         },
       }
@@ -366,7 +361,7 @@ export async function createMem0Store(options: Mem0StoreOptions) {
           })).points
         : [
             ...points.values(),
-          ].filter(point => point.payload?.user_id === objectId).slice(0, limit)
+          ].filter(point => point.payload.user_id === objectId).slice(0, limit)
       return result.map(item)
     },
     async search(query: string, objectId: string, limit: number): Promise<Mem0Item[]> {
@@ -386,7 +381,7 @@ export async function createMem0Store(options: Mem0StoreOptions) {
         const magnitude = (values: number[]) => Math.sqrt(values.reduce((sum, value) => sum + value * value, 0))
         result = [
           ...points.values(),
-        ].filter(point => point.payload?.user_id === objectId).map(point => ({ ...point, score: (point.vector ?? []).reduce((sum, value, index) => sum + value * (vector[index] ?? 0), 0) / (magnitude(point.vector ?? []) * magnitude(vector) || 1) })).sort((a, b) => b.score - a.score)
+        ].filter(point => point.payload.user_id === objectId).map(point => ({ ...point, score: (point.vector ?? []).reduce((sum, value, index) => sum + value * (vector[index] ?? 0), 0) / (magnitude(point.vector ?? []) * magnitude(vector) || 1) })).sort((a, b) => b.score - a.score)
       }
       return result.filter(point => !expired(point)).slice(0, limit).map(item)
     },
@@ -400,7 +395,7 @@ export async function createMem0Store(options: Mem0StoreOptions) {
       }
       else {
         for (const [id, point] of points) {
-          if (point.payload?.user_id === objectId)
+          if (point.payload.user_id === objectId)
             points.delete(id)
         }
       }

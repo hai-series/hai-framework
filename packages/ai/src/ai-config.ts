@@ -373,12 +373,12 @@ export function selectLLMModel(
  * const model = result.data.model
  * ```
  */
-export function resolveModelEntry(
+export const resolveModelEntry: (
   llmConfig: LLMConfig,
   scenario: ModelScenario,
   explicit?: string,
   options?: ResolveRequiredModelEntryOptions,
-): HaiResult<ResolvedModelConfig> {
+) => HaiResult<ResolvedModelConfig> = (llmConfig, scenario, explicit, options) => {
   return resolveModelEntryWithDefaults({}, llmConfig, scenario, explicit, options)
 }
 
@@ -437,7 +437,7 @@ export function resolveModelEntryWithDefaults(
  * const protocol = ai.resolveModelApi(config, 'claude')
  * ```
  */
-export function resolveModelApi(llmConfig: LLMConfig, explicitModel?: string, tempApi?: ApiType): ApiType {
+export const resolveModelApi: (llmConfig: LLMConfig, explicitModel?: string, tempApi?: ApiType) => ApiType = (llmConfig, explicitModel, tempApi) => {
   if (tempApi)
     return tempApi
   const { entry } = selectLLMModel(llmConfig, 'chat', explicitModel)
@@ -1295,7 +1295,7 @@ export const AudioOperationsSchema = z
  * }
  * ```
  */
-export const AudioModelEntrySchema = z.object({
+export const AudioModelEntrySchema = z.strictObject({
   /** 模型唯一标识（用于场景解析与请求显式指定） */
   id: z.string(),
   /** 所属语音平台 */
@@ -1308,10 +1308,6 @@ export const AudioModelEntrySchema = z.object({
   apiKey: OptionalSecretSchema,
   /** HTTP / WebSocket 端点覆盖（`whisper` / `indextts` 无默认端点，必须显式配置） */
   baseUrl: z.string().optional(),
-  /** 火山引擎 App Key（`X-Api-App-Key`，旧版控制台 ASR 需要） */
-  appKey: OptionalSecretSchema,
-  /** 火山引擎 Access Key（`X-Api-Access-Key`，旧版控制台 ASR 需要） */
-  accessKey: OptionalSecretSchema,
   /** 火山引擎资源 ID（`X-Api-Resource-Id`；未提供时使用平台默认资源 ID） */
   resourceId: z.string().optional(),
   /** 阿里云百炼业务空间 ID（`X-DashScope-WorkSpace`，可选） */
@@ -1406,10 +1402,6 @@ export interface ResolvedAudioModel {
   apiKey: string | undefined
   /** 端点（条目 > 平台默认） */
   baseUrl: string
-  /** 火山引擎 App Key */
-  appKey: string | undefined
-  /** 火山引擎 Access Key */
-  accessKey: string | undefined
   /** 火山引擎资源 ID（条目 > 平台默认） */
   resourceId: string
   /** 阿里云百炼业务空间 ID */
@@ -1450,7 +1442,7 @@ function doubaoDefaultResourceId(operation: 'transcribe' | 'synthesize'): string
  * @param operation - 操作类型（识别 / 合成），决定使用哪个默认模型
  * @param explicit - 请求显式指定的模型 ID（最高优先级）
  * @param llmApiKey - LLM 全局密钥，仅在 `inheritLlmApiKey` 启用时参与解析
- * @returns 成功返回已解析模型；无匹配模型返回 `AUDIO_MODEL_NOT_FOUND`；缺少凭据返回 `CONFIGURATION_ERROR`
+ * @returns 成功返回已解析模型；无匹配模型返回 `AUDIO_MODEL_NOT_FOUND`；调用语音服务前由 `ai.ensureAudioCredential` 检查凭据
  *
  * @example
  * ```ts
@@ -1463,13 +1455,13 @@ function doubaoDefaultResourceId(operation: 'transcribe' | 'synthesize'): string
  * }
  * ```
  */
-export function resolveAudioModel(
+export const resolveAudioModel: (
   audioConfig: AudioConfig,
   operation: 'transcribe' | 'synthesize',
   explicit?: string,
   llmApiKey?: string,
-): HaiResult<ResolvedAudioModel> {
-  return resolveAudioModelWithDefaults({}, audioConfig, operation, explicit, llmApiKey)
+) => HaiResult<ResolvedAudioModel> = (audioConfig, operation, explicit, llmApiKey) => {
+  return resolveAudioModelWithDefaults(undefined, audioConfig, operation, explicit, llmApiKey)
 }
 
 /**
@@ -1477,11 +1469,11 @@ export function resolveAudioModel(
  * @internal
  * @example 模块内部上下文
  * ```ts
- * const result = resolveAudioModelWithDefaults({}, AudioConfigSchema.parse({}), 'transcribe')
+ * const result = resolveAudioModelWithDefaults(undefined, AudioConfigSchema.parse({}), 'transcribe')
  * ```
  */
 export function resolveAudioModelWithDefaults(
-  defaults: { apiKey?: (provider: AudioProviderName) => string | undefined, appKey?: string, accessKey?: string },
+  providerApiKey: ((provider: AudioProviderName) => string | undefined) | undefined,
   ...[audioConfig, operation, explicit, llmApiKey]: Parameters<typeof resolveAudioModel>
 ): HaiResult<ResolvedAudioModel> {
   const targetId = explicit ?? (operation === 'transcribe'
@@ -1512,7 +1504,7 @@ export function resolveAudioModelWithDefaults(
 
   const apiKey = entry.apiKey
     ?? (audioConfig.inheritLlmApiKey ? llmApiKey : undefined)
-    ?? defaults.apiKey?.(entry.provider)
+    ?? providerApiKey?.(entry.provider)
 
   // 端点：模型条目优先，其次平台 canonical 默认；无 canonical 的自托管平台必须显式配置
   const baseUrl = entry.baseUrl ?? AUDIO_PROVIDER_DEFAULT_BASE_URL[entry.provider]
@@ -1528,8 +1520,6 @@ export function resolveAudioModelWithDefaults(
     model: entry.model,
     apiKey,
     baseUrl,
-    appKey: entry.appKey ?? defaults.appKey,
-    accessKey: entry.accessKey ?? defaults.accessKey,
     resourceId: entry.resourceId ?? (entry.provider === 'doubao'
       ? doubaoDefaultResourceId(operation)
       : ''),
@@ -1541,8 +1531,8 @@ export function resolveAudioModelWithDefaults(
 /**
  * 校验已解析模型是否具备该平台协议所需的凭据
  *
- * 凭据是否必需由平台协议决定：自托管的 `whisper` / `indextts` 可无凭据；豆包允许 API Key
- * 或 App/Access Key 组合；其余云平台必须提供 API Key。仅在真正发起识别 / 合成前调用，
+ * 凭据是否必需由平台协议决定：自托管的 `whisper` / `indextts` 可无凭据，
+ * 云平台必须提供 API Key。仅在真正发起识别 / 合成前调用，
  * 能力查询（`getCapabilities`）不需要凭据。
  *
  * @param model - 已解析模型
@@ -1562,11 +1552,10 @@ export function resolveAudioModelWithDefaults(
  * }
  * ```
  */
-export function ensureAudioCredential(model: ResolvedAudioModel): HaiError | null {
+export const ensureAudioCredential: (model: ResolvedAudioModel) => HaiError | null = (model) => {
   if (AUDIO_PROVIDER_CREDENTIAL_OPTIONAL.has(model.provider))
     return null
-  const hasDoubaoLegacy = model.provider === 'doubao' && Boolean(model.appKey && model.accessKey)
-  if (model.apiKey || hasDoubaoLegacy)
+  if (model.apiKey?.trim())
     return null
   return core.error.buildHaiErrorInst(HaiAIError.CONFIGURATION_ERROR, aiM('ai_audioMissingApiKey', {
     params: { provider: model.provider },
@@ -1752,7 +1741,7 @@ const IMAGE_PROVIDER_DEFAULT_BASE_URL: Record<ImageProviderName, string> = {
  * }
  * ```
  */
-export function resolveImageModel(imageConfig: ImageConfig, explicit?: string): HaiResult<ResolvedImageModel> {
+export const resolveImageModel: (imageConfig: ImageConfig, explicit?: string) => HaiResult<ResolvedImageModel> = (imageConfig, explicit) => {
   return resolveImageModelWithDefaults(undefined, imageConfig, explicit)
 }
 

@@ -1,3 +1,4 @@
+import type { StorageKeyIssue } from '../storage-schemas.js'
 import type { ClientDownloadOptions, ClientOperations, ClientUploadOptions } from '../storage-types.js'
 /**
  * @h-ai/storage — 前端存储客户端
@@ -392,4 +393,7 @@ export const client: ClientOperations = {
  * void mime
  * ```
  */
-export const storage: { readonly client: ClientOperations, getKeyIssue: typeof getStorageKeyIssue } = { client, getKeyIssue: getStorageKeyIssue }
+export const storage: {
+  readonly client: ClientOperations
+  getKeyIssue: (key: string, allowEmpty?: boolean) => StorageKeyIssue | undefined
+} = { client, getKeyIssue: getStorageKeyIssue }

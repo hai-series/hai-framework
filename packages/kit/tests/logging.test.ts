@@ -110,3 +110,16 @@ it('正文诊断只保留存在标记，认证处理器仍能读取原始请求'
   expect(calls).not.toContain(data.code)
   expect(calls).not.toContain(data.identifier)
 })
+
+it('运行时传入多余的选项也不会将响应头写入摘要', async () => {
+  const logging = { logBody: true, logResponse: true }
+  const response = await kit.createHandle({ logging })({
+    event: event(new Request('https://example.test/account')),
+    resolve: async () => new Response(null, {
+      headers: { 'set-cookie': 'session=private-value', 'x-private': 'private-value' },
+    }),
+  })
+  expect(response.headers.get('set-cookie')).toBe('session=private-value')
+  expect(core.logger.trace).toHaveBeenCalledWith('Request completed', expect.objectContaining({ status: 200 }))
+  expect(JSON.stringify(vi.mocked(core.logger.trace).mock.calls)).not.toContain('private-value')
+})

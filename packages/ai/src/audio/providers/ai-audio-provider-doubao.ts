@@ -281,18 +281,13 @@ function decodeFrame(data: Uint8Array): DecodedFrame {
  * ```
  */
 export function createDoubaoAudioProvider(): AudioProvider {
-  function buildAuthHeaders(model: ResolvedAudioModel, isTts: boolean): Record<string, string> {
+  function buildAuthHeaders(model: ResolvedAudioModel): Record<string, string> {
     const headers: Record<string, string> = {
       'X-Api-Resource-Id': model.resourceId,
       'X-Api-Connect-Id': globalThis.crypto.randomUUID(),
     }
     if (model.apiKey)
       headers['X-Api-Key'] = model.apiKey
-    // 旧版控制台 ASR 使用 App-Key + Access-Key
-    if (!isTts && model.appKey && model.accessKey) {
-      headers['X-Api-App-Key'] = model.appKey
-      headers['X-Api-Access-Key'] = model.accessKey
-    }
     headers['X-Api-Request-Id'] = globalThis.crypto.randomUUID()
     return headers
   }
@@ -326,7 +321,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
   async function* transcribeStream(request: ProviderTranscriptionStreamRequest): AsyncIterable<TranscriptionEvent> {
     const { model, audio, language, contextHints, signal } = request
     const url = `${model.baseUrl}/api/v3/sauc/bigmodel`
-    const conn = await openAudioWebSocket(url, buildAuthHeaders(model, false), { signal, timeout: model.timeout })
+    const conn = await openAudioWebSocket(url, buildAuthHeaders(model), { signal, timeout: model.timeout })
     try {
       const sampleRate = audio.sampleRate ?? 16000
       const channels = audio.channels ?? 1
@@ -429,7 +424,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
     const { model, text, voice, format, sampleRate, signal } = request
     const outFormat = resolveSynthesisOutput({ format }).format
     const url = `${model.baseUrl}/api/v3/tts/bidirection`
-    const conn = await openAudioWebSocket(url, buildAuthHeaders(model, true), { signal, timeout: model.timeout })
+    const conn = await openAudioWebSocket(url, buildAuthHeaders(model), { signal, timeout: model.timeout })
     const sessionId = globalThis.crypto.randomUUID()
 
     const reqParams = {

@@ -1,7 +1,7 @@
 {
   "name": "@h-ai/ai",
   "type": "module",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "description": "Hai Framework AI module (LLM, MCP, tools, and clients).",
   "license": "Apache-2.0",
   "exports": {
@@ -33,7 +33,7 @@
     "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
   },
   "scripts": {
-    "build": "tsup && node ../../scripts/mark-type-exports.mjs browser client/index",
+    "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "node ../../scripts/typecheck.mjs --noEmit",
     "lint": "eslint .",

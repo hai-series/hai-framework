@@ -35,7 +35,7 @@ import { IdParamSchema, PaginationQuerySchema, validateFormOrFail, validateParam
 import { rateLimitMiddleware } from './middleware/kit-ratelimit.js'
 import { transportEncryptionMiddleware } from './modules/crypto/kit-transport-middleware.js'
 
-export { KitConfigSchema, resolveKitConfig, resolveKitTransportConfig }
+export { KitConfigSchema }
 
 /**
  * Kit 模块统一出口。

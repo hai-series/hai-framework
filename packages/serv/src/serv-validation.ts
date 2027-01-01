@@ -71,7 +71,7 @@ export function resolveRequestLocale(headers: Headers | Record<string, string | 
 /**
  * 把 Zod 错误转为本地化的扁平错误列表。
  *
- * @param zodError - Zod `SafeParseError` 或 `ZodError`
+ * @param zodError - Zod 校验失败结果中的 `error`
  * @param locale - 期望 locale
  *
  * @example

@@ -276,7 +276,7 @@ const HealthHttpConfigInputSchema = z.union([
   }),
 ])
 
-const ServerConfigInputSchema = z.object({
+const ServerConfigInputSchema = z.strictObject({
   host: z.string().min(1).default('127.0.0.1'),
   port: z.number().int().min(1).max(65535).default(3000),
 })
@@ -295,6 +295,19 @@ const ServHttpConfigInputSchema = HttpAccessConfigSchema.extend({
   health: HealthHttpConfigInputSchema.default({ path: '/health', readyPath: '/ready' }),
 })
 
+const ServConfigInputSchema = z.strictObject({
+  server: ServerConfigInputSchema.prefault({}),
+  http: ServHttpConfigInputSchema.optional(),
+  cors: HttpCorsConfigSchema,
+  transport: TransportConfigSchema,
+  a2a: HttpHostA2AConfigSchema,
+  audio: audioConfigSchema,
+})
+
+const configSections = new Set(Object.keys(ServConfigInputSchema.shape).map(key => key.toUpperCase()))
+const serverFields = new Set(Object.keys(ServerConfigInputSchema.shape).map(key => key.toUpperCase()))
+const httpFields = new Set(Object.keys(ServHttpConfigInputSchema.shape).map(key => key.toUpperCase()))
+
 /**
  * `config/_serv.yml` 对应的配置 Schema。
  *
@@ -308,17 +321,25 @@ const ServHttpConfigInputSchema = HttpAccessConfigSchema.extend({
  * }
  *```
  */
-export const ServConfigSchema = z.object({
-  server: ServerConfigInputSchema.optional(),
-  http: ServHttpConfigInputSchema.optional(),
-  cors: HttpCorsConfigSchema,
-  transport: TransportConfigSchema,
-  a2a: HttpHostA2AConfigSchema,
-  audio: audioConfigSchema,
+export const ServConfigSchema = ServConfigInputSchema.superRefine((_, context) => {
+  // Core 只展开声明过的路径。拒绝模块前缀下无法生效的访问设置，防止策略静默落空。
+  for (const name of Object.keys(process.env)) {
+    if (!name.startsWith('HAI_SERV_') || name === 'HAI_SERV_REFRESH_COOKIE_SECURE')
+      continue
+    const [, , section, field] = name.split('_')
+    if (!section || !configSections.has(section)
+      || (section === 'SERVER' && field !== undefined && !serverFields.has(field))
+      || (section === 'HTTP' && field !== undefined && !httpFields.has(field))) {
+      context.addIssue({ code: 'custom', message: `Unknown configuration variable: ${name}` })
+    }
+  }
 }).transform(({ server, http, cors, transport, a2a, audio }): ServConfig => {
   const httpConfig = http ?? resolveServHttpConfig()
   return {
-    server: resolveServServerConfig(server ?? {}),
+    server: {
+      ...server,
+      ...readServerEnvOverride(),
+    },
     http: httpConfig,
     cors,
     transport,
@@ -360,67 +381,9 @@ function readServerEnvOverride(): ServServerConfigInput {
  * @example
  * ```ts
  * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * const server = resolveServServerConfig({ host: '127.0.0.1', port: 3000 })
- * // 合法 HOST/PORT 环境变量优先；配置非法时 parse 显式抛错。
- *```
- */
-export function resolveServServerConfig(input: ServServerConfigInput = {}): ServServerConfig {
-  return {
-    ...ServerConfigInputSchema.parse(input),
-    ...readServerEnvOverride(),
-  }
-}
-
-/**
- * 解析并校验配置输入，填充该层默认值。
- *
- * @param input - 对应层的可选配置
- * @returns 完整配置
- * @throws 配置违反 Schema 时抛出 ZodError；由启动边界处理。
- *
- * @example
- * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
  * const http = resolveServHttpConfig({ apiPrefix: '/api/v2', docs: false })
  *```
  */
 export function resolveServHttpConfig(input: ServHttpConfigInput = {}): ServHttpConfig {
   return ServHttpConfigInputSchema.parse(input)
-}
-
-/**
- * 解析并校验配置输入，填充该层默认值。
- *
- * @param input - 对应层的可选配置
- * @returns 完整配置；transport 关闭时为 false
- * @throws 配置违反 Schema 时抛出 ZodError；由启动边界处理。
- *
- * @example
- * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * const disabled = resolveServTransportRuntimeConfig(false)
- * const enabled = resolveServTransportRuntimeConfig({ keyExchangePath: '/api/v1/_hai/key-exchange' })
- *```
- */
-export function resolveServTransportRuntimeConfig(
-  input: false | ServTransportRuntimeConfigInput = false,
-): false | ServTransportRuntimeConfig {
-  return TransportConfigSchema.parse(input)
-}
-
-/**
- * 解析并校验配置输入，填充该层默认值。
- *
- * @param input - 对应层的可选配置
- * @returns 完整配置
- * @throws 配置违反 Schema 时抛出 ZodError；由启动边界处理。
- *
- * @example
- * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * const config = resolveServConfig({ server: { port: 3000 }, http: { docs: false } })
- *```
- */
-export function resolveServConfig(input: ServConfigInput = {}): ServConfig {
-  return ServConfigSchema.parse(input)
 }

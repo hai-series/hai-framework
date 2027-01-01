@@ -77,20 +77,23 @@ const authorizeUserKeys: StorageProcedureDeps['authorize'] = ({ context, keys })
 }
 
 describe('serv feature storage', () => {
-  it('对非法存储 key 返回本地化字段错误', async () => {
+  it.each([
+    ['en-US', 'Validation failed', 'Invalid input format'],
+    ['ja-JP', '入力内容の検証に失敗しました', '入力形式が無効です'],
+  ])('对非法存储 key 返回 %s 本地化字段错误', async (locale, message, fieldMessage) => {
     const app = serv.createApp({
       contract: apiContract.storage,
       procedures: serv.createStorageProcedures({
         storage: createStorageMock(),
         authorize: authorizeUserKeys,
       }),
-      createContext: createContext('en-US'),
+      createContext: createContext(locale),
       http: { openapi: false, docs: false },
     })
 
     const response = await app.request('/api/v1/storage/presigned-urls/download', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-hai-locale': 'en-US' },
+      headers: { 'Content-Type': 'application/json', 'x-hai-locale': locale },
       body: JSON.stringify({ key: '/private/demo.txt' }),
     })
 
@@ -98,9 +101,10 @@ describe('serv feature storage', () => {
     const body = await response.json()
     expect(body.success).toBe(false)
     expect(body.error.code).toBe(HaiCommonError.VALIDATION_ERROR.code)
-    expect(body.error.message).toMatch(/^Validation failed \(traceId: [\w.:-]+\)$/)
+    expect(body.error.traceId).toMatch(/^[\w.:-]+$/)
+    expect(body.error.message).toBe(`${message} (traceId: ${body.error.traceId})`)
     expect(body.error.cause).toEqual([
-      { field: 'key', message: 'Invalid input format' },
+      { field: 'key', message: fieldMessage },
     ])
   })
 

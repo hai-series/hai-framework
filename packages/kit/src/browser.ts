@@ -56,6 +56,7 @@ export type {
   KitClient,
   KitClientConfig,
 } from './client/index.js'
+export type { CrudFieldOptions, CrudOperations, CrudResourceDef, CrudText } from './crud/index.js'
 export type {
   ApiResponse,
   AuthOperations,

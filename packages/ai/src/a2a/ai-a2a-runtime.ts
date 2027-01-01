@@ -304,11 +304,9 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
       if (executionId && (current.data.executionId !== executionId || current.data.finished || current.data.interrupted))
         throw new A2AError(aiM('ai_a2aExecutionLost'))
       const next = await operation(structuredClone(current.data))
-      let bytesLimit = MAX_JOURNAL_BYTES - TERMINAL_JOURNAL_RESERVE_BYTES
-      if (next.finished) {
-        // 旧记录没有预留空间，只允许一次中断终态使用额外的有限开销。
-        bytesLimit = MAX_JOURNAL_BYTES + (next.interrupted ? TERMINAL_JOURNAL_RESERVE_BYTES : 0)
-      }
+      const bytesLimit = next.finished
+        ? MAX_JOURNAL_BYTES
+        : MAX_JOURNAL_BYTES - TERMINAL_JOURNAL_RESERVE_BYTES
       const appended = next.eventCount === undefined
         ? []
         : next.events

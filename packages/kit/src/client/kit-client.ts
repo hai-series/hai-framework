@@ -218,7 +218,7 @@ type BrowserTransportFetchState = typeof globalThis & {
  * kit.client.installBrowserTransportFetch()
  *```
  */
-export function installBrowserTransportFetch(transportConfig?: ClientTransportConfig): void {
+export const installBrowserTransportFetch: (transportConfig?: ClientTransportConfig) => void = (transportConfig) => {
   if (typeof window === 'undefined' || !transportConfig)
     return
 
@@ -292,10 +292,10 @@ export function installBrowserTransportFetch(transportConfig?: ClientTransportCo
  * }
  *```
  */
-export function installBrowserTransport(
+export const installBrowserTransport: (
   config: KitPublicConfig,
   deps: { crypto: CryptoFunctions, basePath?: string, contractApiPrefix?: `/${string}` },
-): void {
+) => void = (config, deps) => {
   if (typeof window === 'undefined' || config.transport === false)
     return
 
@@ -339,7 +339,7 @@ export function installBrowserTransport(
  * }
  *```
  */
-export function createKitClient(config: KitClientConfig = {}): KitClient {
+export const createKitClient: (config?: KitClientConfig) => KitClient = (config = {}) => {
   const {
     transport: transportConfig,
     csrfCookieName = 'hai_csrf',

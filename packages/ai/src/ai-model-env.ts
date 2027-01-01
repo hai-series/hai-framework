@@ -63,11 +63,7 @@ export const resolveModelEntry: typeof import('./ai-config.js').resolveModelEntr
  * const model = ai.resolveAudioModel(config, 'transcribe')
  * ```
  */
-export const resolveAudioModel: typeof import('./ai-config.js').resolveAudioModel = (...args) => resolveAudioModelWithDefaults({
-  apiKey: audioProviderEnvApiKey,
-  appKey: process.env.VOLC_APP_KEY,
-  accessKey: process.env.VOLC_ACCESS_KEY,
-}, ...args)
+export const resolveAudioModel: typeof import('./ai-config.js').resolveAudioModel = (...args) => resolveAudioModelWithDefaults(audioProviderEnvApiKey, ...args)
 
 /**
  * 使用服务端配置解析文生图模型。

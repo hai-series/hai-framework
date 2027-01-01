@@ -58,7 +58,7 @@ export interface AudioRecorder {
  * }
  * ```
  */
-export function createAudioRecorder(options: AudioRecorderOptions): AudioRecorder {
+export const createAudioRecorder: (options: AudioRecorderOptions) => AudioRecorder = (options) => {
   const { audio = true, encoding, timesliceMs = 250, maxDurationSeconds, maxInputBytes, onStop, onError } = options
   if (!Number.isSafeInteger(timesliceMs) || timesliceMs < 1
     || (maxDurationSeconds !== undefined && (!Number.isFinite(maxDurationSeconds) || maxDurationSeconds <= 0 || maxDurationSeconds * 1000 > 0x7FFFFFFF))

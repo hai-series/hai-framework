@@ -106,7 +106,7 @@ export interface KitFunctions {
   }
   client: {
     create: typeof createKitClient
-    createAuthActions: typeof createKitAuthActions
+    createAuthActions: (...args: Parameters<typeof createKitAuthActions>) => ReturnType<typeof createKitAuthActions>
     installBrowserTransport: typeof installBrowserTransport
     installBrowserTransportFetch: typeof installBrowserTransportFetch
   }
@@ -155,7 +155,7 @@ export interface BrowserKitFunctions {
   }
   client: {
     create: typeof createKitClient
-    createAuthActions: typeof createKitAuthActions
+    createAuthActions: (...args: Parameters<typeof createKitAuthActions>) => ReturnType<typeof createKitAuthActions>
     installBrowserTransport: typeof installBrowserTransport
     installBrowserTransportFetch: typeof installBrowserTransportFetch
   }
@@ -551,6 +551,21 @@ export interface HandleAuthConfig {
 }
 
 /**
+ * 日志中间件配置
+ * @example
+ * ```ts
+ * import type { LoggingMiddlewareConfig } from '@h-ai/kit'
+ *
+ * const value: LoggingMiddlewareConfig = { logBody: false }
+ * void value
+ * ```
+ */
+export interface LoggingMiddlewareConfig {
+  /** 为 `true` 时仅记录请求是否带有正文。 */
+  logBody?: boolean
+}
+
+/**
  * Handle Hook 配置
  *
  * 传给 `kit.createHandle()` 的配置。
@@ -594,7 +609,7 @@ export interface HandleConfig {
    * - `{ logBody: true }`：启用并记录是否带有正文
    * - `false`：禁用日志
    */
-  logging?: boolean | { logBody?: boolean }
+  logging?: boolean | LoggingMiddlewareConfig
   /** HTTP 请求和响应加密；false 或省略时关闭。 */
   transport?: false | TransportEncryptionOptions
   /** 对指定 Cookie 进行带认证的加密。 */

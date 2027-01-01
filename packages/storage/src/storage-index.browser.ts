@@ -5,7 +5,7 @@
  * 同时保留配置 Schema 与公共类型。
  * @module storage-index.browser
  */
-export * from './client/index.js'
+export { storage } from './client/storage-client.js'
 export * from './storage-config.js'
 export { STORAGE_DELETE_MAX_KEYS, STORAGE_KEY_MAX_BYTES, StorageDeleteKeysSchema, StorageKeySchema, StoragePrefixSchema, StoragePresignExpiresInSchema } from './storage-schemas.js'
 export type { StorageKeyIssue } from './storage-schemas.js'

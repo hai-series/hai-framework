@@ -254,7 +254,12 @@ describe('real Mem0 data-format Qdrant contract', { timeout: 60_000 }, () => {
       scope: { topic: 'profile' },
       metadata: { source: 'manual' },
     }))
-    const second = unwrap(await operations.add({ objectId: 'bob', type: 'fact', content: 'Bob speaks French' }))
+    const second = unwrap(await operations.add({
+      objectId: 'bob',
+      type: 'fact',
+      content: 'Bob speaks French',
+      metadata: { category: 'language' },
+    }))
     const replica = await createOperations()
     expect(unwrap(await replica.get(first.id, { objectId: 'alice' })).content).toBe('Alice speaks Chinese')
     for (const result of [await replica.get(first.id, { objectId: 'bob' }), await replica.update(first.id, { content: 'forged' }, { objectId: 'bob' }), await replica.remove(first.id, { objectId: 'bob' })]) {
@@ -285,6 +290,8 @@ describe('real Mem0 data-format Qdrant contract', { timeout: 60_000 }, () => {
     unwrap(await replica.clear({ objectId: 'alice' }))
     expect(unwrap(await operations.list({ objectId: 'alice' }))).toEqual([])
     expect(unwrap(await operations.get(second.id, { objectId: 'bob' })).content).toBe('Bob speaks French')
+    unwrap(await replica.update(second.id, { metadata: {} }, { objectId: 'bob' }))
+    expect(unwrap(await operations.get(second.id, { objectId: 'bob' })).metadata).toBeUndefined()
     unwrap(await operations.remove(second.id, { objectId: 'bob' }))
     expect((await operations.get(second.id, { objectId: 'bob' })).success).toBe(false)
     const observedWrites = writes.slice(writeOffset)
@@ -300,13 +307,55 @@ describe('real Mem0 data-format Qdrant contract', { timeout: 60_000 }, () => {
     }
   })
 
+  it('拒绝无主体或缺少正文的记录，缺少版本不能更新', async () => {
+    const missingOwner = randomUUID()
+    const missingVersion = randomUUID()
+    const missingContent = randomUUID()
+    const url = `/collections/${collection}/points`
+    const vector = [0.1, 0.2, 0.3]
+    await qdrant(`${url}?wait=true`, 'PUT', {
+      points: [
+        {
+          id: missingOwner,
+          vector,
+          payload: {
+            data: 'unassigned',
+            hai_revision: randomUUID(),
+          },
+        },
+        {
+          id: missingContent,
+          vector,
+          payload: {
+            user_id: 'member',
+            hai_revision: randomUUID(),
+          },
+        },
+        {
+          id: missingVersion,
+          vector,
+          payload: { user_id: 'member', data: 'unchanged' },
+        },
+      ],
+    })
+    expect((await operations.get(missingOwner)).success).toBe(false)
+    expect((await operations.get(missingContent, { objectId: 'member' })).success).toBe(false)
+    expect((await operations.update(missingContent, { metadata: {} }, { objectId: 'member' })).success).toBe(false)
+    expect((await operations.update(missingVersion, { content: 'changed' }, { objectId: 'member' })).success).toBe(false)
+    expect(await qdrant(`${url}/${missingVersion}`, 'GET')).toMatchObject({
+      result: {
+        payload: { data: 'unchanged' },
+      },
+    })
+  })
+
   async function seed(subject: string, count: number, expired = false): Promise<void> {
     const points = Array.from({ length: count }, (_, index) => ({
       id: randomUUID(),
       vector: [0.1, 0.2, 0.3],
       payload: {
         user_id: subject,
-        hai_object_id: subject,
+        hai_revision: randomUUID(),
         hai_type: index % 2 === 0
           ? 'fact'
           : 'event',

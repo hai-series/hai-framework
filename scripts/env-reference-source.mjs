@@ -38,6 +38,9 @@ function withoutJsdoc(content, fileName) {
  * ```
  */
 export function environmentReferenceSource(content, fileName) {
+  // 没有 JSDoc 起始标记时无需构造 Svelte 和 TypeScript 语法树。
+  if (!content.includes('/**'))
+    return content
   if (/\.(?:ts|js|mjs)$/.test(fileName))
     return withoutJsdoc(content, fileName)
   if (fileName.endsWith('.svelte')) {

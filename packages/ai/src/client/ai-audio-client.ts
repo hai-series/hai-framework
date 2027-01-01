@@ -325,7 +325,7 @@ function openBrowserWs(url: string, signal?: AbortSignal): Promise<BrowserWsConn
  * }
  * ```
  */
-export function createAudioClient(config: AudioClientConfig): AudioClientOperations {
+export const createAudioClient: (config: AudioClientConfig) => AudioClientOperations = (config) => {
   async function buildUrl(request: AudioTicketRequest, signal?: AbortSignal): Promise<string> {
     let ticket: string
     try {

@@ -7,7 +7,7 @@
 
 import type { IamAdminCreateUserInput, IamAdminUpdateUserInput, IamCurrentUser, IamInviteUserInput } from '@h-ai/api-contract'
 import type { HaiResult } from '@h-ai/core'
-import type { IamFunctions, TokenPair, User } from '@h-ai/iam'
+import type { IamFunctions, User } from '@h-ai/iam'
 import type { ServContext } from '../serv-context.js'
 import { apiContract } from '@h-ai/api-contract'
 import { core, HaiCommonError } from '@h-ai/core'
@@ -233,6 +233,3 @@ async function updateUser(iam: IamFunctions, input: IamAdminUpdateUserInput): Pr
   const { id, roleIds, ...profile } = input
   return iam.user.updateUserWithRoles(id, { profile, roleIds })
 }
-
-// re-export 类型以便 IDE 跳转
-export type { TokenPair }

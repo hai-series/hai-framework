@@ -31,6 +31,27 @@ export interface PermissionGuardConfig {
 }
 
 /**
+ * 匹配权限
+ *
+ * 支持通配符：
+ * - `admin:*` 匹配 `admin:read`、`admin:write` 等
+ * - `*` 匹配所有权限
+ *
+ * @param required - 需要的权限码
+ * @param userPermissions - 用户已有的权限列表
+ * @returns 是否匹配
+ * @example
+ * ```ts
+ * import { kit } from '@h-ai/kit'
+ *
+ * // 按页面已有的权限列表决定是否显示文章列表链接。
+ * const showArticleList = kit.guard.matchPermission('article:read', ['article:*'])
+ * void showArticleList
+ * ```
+ */
+export const matchPermission: (required: string, userPermissions: string[]) => boolean = core.auth.matchPermission
+
+/**
  * 创建权限守卫
  *
  * 检查用户 `session.permissions` 是否满足配置中的权限要求。
@@ -85,29 +106,6 @@ export function permissionGuard(config: PermissionGuardConfig): RouteGuard {
 
     return { allowed: true }
   }
-}
-
-/**
- * 匹配权限
- *
- * 支持通配符：
- * - `admin:*` 匹配 `admin:read`、`admin:write` 等
- * - `*` 匹配所有权限
- *
- * @param required - 需要的权限码
- * @param userPermissions - 用户已有的权限列表
- * @returns 是否匹配
- * @example
- * ```ts
- * import { kit } from '@h-ai/kit'
- *
- * // 按页面已有的权限列表决定是否显示文章列表链接。
- * const showArticleList = kit.guard.matchPermission('article:read', ['article:*'])
- * void showArticleList
- * ```
- */
-export function matchPermission(required: string, userPermissions: string[]): boolean {
-  return core.auth.matchPermission(required, userPermissions)
 }
 
 /**

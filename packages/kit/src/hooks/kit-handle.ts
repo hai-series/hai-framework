@@ -61,17 +61,9 @@ function generateId(prefix: string): string {
  *```
  */
 export function createHandle(config: HandleConfig = {}): Handle {
-  if ('trustedProxies' in config || 'access' in config)
-    throw new TypeError('Use http.trustedProxies and http.access in Kit Handle configuration')
-  if ('rateLimit' in config)
-    throw new TypeError('Use http.rateLimit in Kit Handle configuration')
-  if (config.crypto && 'transport' in config.crypto)
-    throw new TypeError('Use top-level transport instead of crypto.transport in Kit Handle configuration')
-  const { rateLimit: rateLimitConfig, ...http } = config.http ?? {}
-  const { trustedProxies, access } = resolveKitHttpConfig(http)
-  const resolveIp = core.access.createClientIpResolver(trustedProxies)
-  const checkAccess = access && core.access.createRequestCheck(access)
   const {
+    http: httpConfig,
+    tracing,
     auth: authConfig,
     cors,
     logging: loggingConfig = true,
@@ -82,9 +74,16 @@ export function createHandle(config: HandleConfig = {}): Handle {
     middleware: customMiddleware = [],
     contract,
     a2a,
+    ...unknownOptions
   } = config
+  if (Object.keys(unknownOptions).length)
+    throw new TypeError(`Unknown Kit Handle options: ${Object.keys(unknownOptions).join(', ')}`)
+  const { rateLimit: rateLimitConfig, ...http } = httpConfig ?? {}
+  const { trustedProxies, access } = resolveKitHttpConfig(http)
+  const resolveIp = core.access.createClientIpResolver(trustedProxies)
+  const checkAccess = access && core.access.createRequestCheck(access)
   const checkCors = cors
-    ? core.access.createCors({ ...cors, tracing: config.tracing })
+    ? core.access.createCors({ ...cors, tracing })
     : undefined
   const keyExchangePath = transport
     ? transport.keyExchangePath ?? DEFAULT_TRANSPORT_KEY_EXCHANGE_PATH
@@ -207,7 +206,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
     const accessDecision = pageAccess?.allowed === false
       ? pageAccess
       : requestAccess
-    return core.tracing.server(event.request, requestId, config.tracing, traceId => audit.withContext({
+    return core.tracing.server(event.request, requestId, tracing, traceId => audit.withContext({
       actor: null,
       requestId,
       traceId,
@@ -257,11 +256,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
         traceId,
       }
 
-      // 注入 requestId 到 event.locals
-      // Workaround：SvelteKit App.Locals 是项目侧声明的 interface，库代码无法靠模块增强检查动态 key。
-      const locals = event.locals as unknown as Record<string, unknown>
-      locals.requestId = requestId
-      locals.traceId = traceId
+      const locals = Object.assign(event.locals, { requestId, traceId })
 
       const handleRequestError = (error: unknown): Response | Promise<Response> => {
         // 控制流交给宿主或页面数据传输处理，到最终出口时一并审计。
@@ -333,9 +328,10 @@ export function createHandle(config: HandleConfig = {}): Handle {
                 }, requestId)
               }
               session = verified.data
-              locals.session = session
-              if (session)
-                locals.accessToken = token
+              Object.assign(locals, {
+                session,
+                accessToken: session ? token : undefined,
+              })
             }
           }
           context.session = session
@@ -379,7 +375,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
                     requestId,
                     traceId,
                     ip: clientAddress,
-                    locale: typeof locals.locale === 'string'
+                    locale: 'locale' in locals && typeof locals.locale === 'string'
                       ? locals.locale
                       : undefined,
                     userAgent: request.headers.get('user-agent') ?? undefined,
@@ -387,7 +383,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
                       ? terminal
                       : 'web',
                     session,
-                    accessToken: session && typeof locals.accessToken === 'string'
+                    accessToken: session && 'accessToken' in locals && typeof locals.accessToken === 'string'
                       ? locals.accessToken
                       : undefined,
                     scopeId: core.context.get().scopeId,
@@ -457,7 +453,7 @@ export function createHandle(config: HandleConfig = {}): Handle {
         'X-Frame-Options': 'DENY',
         'Referrer-Policy': 'no-referrer',
         'X-Request-Id': requestId,
-        ...core.tracing.responseHeaders(traceId, config.tracing),
+        ...core.tracing.responseHeaders(traceId, tracing),
       })
     }))
   }
@@ -585,10 +581,15 @@ function decodeGuardPath(pathname: string): string {
 function buildCookieProxyConfig(
   cryptoConfig: HandleConfig['crypto'],
 ): CookieProxyConfig | null {
-  if (!cryptoConfig?.encryptedCookies?.length)
+  if (!cryptoConfig)
+    return null
+  const { encryptedCookies, cookieEncryptionKey, crypto: cookieCrypto, ...unknownOptions } = cryptoConfig
+  if (Object.keys(unknownOptions).length)
+    throw new TypeError(`Unknown Kit Cookie options: ${Object.keys(unknownOptions).join(', ')}`)
+  if (!encryptedCookies?.length)
     return null
 
-  const key = cryptoConfig.cookieEncryptionKey ?? process.env.HAI_KIT_COOKIE_KEY
+  const key = cookieEncryptionKey ?? process.env.HAI_KIT_COOKIE_KEY
   if (!key) {
     throw new Error('Cookie encryption requires crypto.cookieEncryptionKey or HAI_KIT_COOKIE_KEY')
   }
@@ -596,8 +597,8 @@ function buildCookieProxyConfig(
     throw new Error('Cookie encryption requires a 32-character hexadecimal key')
 
   return {
-    names: new Set(cryptoConfig.encryptedCookies),
-    symmetric: cryptoConfig.crypto.symmetric,
+    names: new Set(encryptedCookies),
+    symmetric: cookieCrypto.symmetric,
     encryptionKey: key,
   }
 }

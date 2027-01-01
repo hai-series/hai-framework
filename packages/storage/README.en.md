@@ -45,7 +45,7 @@ See the [data reference](../../docs/usage/data/storage.en.md) for local files an
 
 Local `file.put()` and `file.copy()` capture the supplied `contentType` and `metadata` at invocation. Later changes to the options do not affect the write or its receipt. Omitted copy options inherit the values from the source version being copied.
 
-Version 1.0.0-rc.4 changes local metadata filenames on Windows. Follow the [migration steps](../../docs/usage/data/storage.en.md#windows-metadata) to export existing objects with the old version before upgrading.
+When backing up or restoring local storage on Windows, verify [object data and metadata](../../docs/usage/data/storage.en.md#windows-metadata) together.
 
 ## Development and Testing
 

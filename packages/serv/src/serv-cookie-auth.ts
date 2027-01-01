@@ -225,22 +225,17 @@ function buildClearCookieHeader(name: string, path: string): string {
 
 // ─── 响应体解析 ───────────────────────────────────────────────────────────────
 
-/**
- * 从 oRPC 成功响应的 `data` 字段中提取 refresh token。
- * 兼容两种结构：
- * - login/register: `{ tokens: { refreshToken, ... }, user, ... }`
- * - （保留）直接含 `{ tokens: { refreshToken } }` 的 data
- */
+/** 从登录和注册成功响应的 data.tokens 中提取刷新令牌。 */
 function extractRefreshTokenFromData(data: unknown): string | undefined {
   if (!data || typeof data !== 'object')
     return undefined
-  const d = data as Record<string, unknown>
-  const tokens = d.tokens
-  if (!tokens || typeof tokens !== 'object')
+  if (!('tokens' in data))
     return undefined
-  const t = tokens as Record<string, unknown>
-  return typeof t.refreshToken === 'string' && t.refreshToken
-    ? t.refreshToken
+  const { tokens } = data
+  if (!tokens || typeof tokens !== 'object' || !('refreshToken' in tokens))
+    return undefined
+  return typeof tokens.refreshToken === 'string' && tokens.refreshToken
+    ? tokens.refreshToken
     : undefined
 }
 

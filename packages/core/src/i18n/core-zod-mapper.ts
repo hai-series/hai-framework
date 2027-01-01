@@ -1,15 +1,17 @@
+import type { z } from 'zod'
 import type {
   ValidationFormError,
   ZodMessageGetter,
 } from '../core-types.js'
+import { en } from 'zod/locales'
 
 /**
  * @h-ai/core — Zod 校验错误的 i18n 映射工具
  *
- * 把 Zod (v3/v4) 的 issue 列表转换为带本地化消息的扁平错误列表。
+ * 把 Zod 的 issues 转换为带本地化消息的扁平错误列表。
  *
  * 设计原则：
- * - 不依赖 Zod 类型（接口结构体即可），避免在 core 引入 zod 运行时依赖。
+ * - 使用 Zod 自带的英文消息生成器识别默认文案。
  * - 不绑定具体的 i18n 字典；调用方注入 `ZodMessageGetter`，由 kit / serv / api-client
  *   各自映射到自己的消息表。
  * - 只翻译 Zod 默认英文消息；schema 中显式传入的业务消息原样保留。
@@ -24,7 +26,7 @@ import type {
  * import { z } from 'zod'
  *
  * const LoginSchema = z.object({
- *   email: z.string().email(),
+ *   email: z.email(),
  *   password: z.string().min(8),
  * })
  *
@@ -48,55 +50,6 @@ import type {
  * ```
  *
  * @module core-zod-mapper
- */
-
-// ─── 类型 ───
-
-/**
- * Zod issue 的结构子集（同时兼容 Zod v3 / v4）。
- *
- * 没有引入 `zod` 类型依赖，避免 core 拖入 zod 运行时；只声明读取所需的字段。
- * @example 模块内部上下文
- * ```ts
- * const issue: ZodIssueLike = { path: ['profile', 'email'], code: 'invalid_format', format: 'email', message: 'Invalid email address' }
- * const errors = mapZodIssuesToFormErrors([issue], key => key)
- * ```
- */
-interface ZodIssueLike {
-  /** 字段路径片段；后续通常会被拼接为 `profile.email` 这类点号路径。 */
-  path: PropertyKey[]
-  /** Zod 生成的原始消息；若是业务自定义消息，会被原样保留。 */
-  message: string
-  /** Zod issue code，例如 `invalid_type`、`too_small`、`invalid_format`。 */
-  code?: string
-  /** 期望类型（常见于 `invalid_type` 场景）。 */
-  expected?: string
-  /** 实际收到的类型（例如 `undefined`、`string`）。 */
-  received?: string
-  /** Zod v4 中的目标类别，例如 `string`、`number`、`array`。 */
-  origin?: string
-  /** Zod v3 中的目标类别补充字段。 */
-  type?: string
-  /** Zod v4 中的格式标识，例如 `email`、`url`、`uuid`。 */
-  format?: string
-  /** Zod v3/v4 兼容的格式信息字段。 */
-  validation?: unknown
-  /** 最小限制值；用于 `too_small` 错误映射。 */
-  minimum?: number | bigint
-  /** 最大限制值；用于 `too_big` 错误映射。 */
-  maximum?: number | bigint
-}
-
-/**
- * 校验消息 key 集合（locale 无关的标识符）。
- *
- * 调用方负责把每个 key 映射到自己模块的 i18n 字典（例如 kit 的
- * `kit_validationStringMin`、serv 的 `serv_validationStringMin`）。
- *
- * @example
- * ```ts
- * const key: ZodValidationMessageKey = 'validationRequired'
- * ```
  */
 
 /**
@@ -127,66 +80,14 @@ function createPrefixedZodMessageGetter<TMessageKey extends string>(
   return (key, params) => getMessage(`${prefix}_${key}` as TMessageKey, params)
 }
 
-/**
- * 扁平化校验错误项；与 kit 的 `FormError` 形状对齐。
- *
- * `field` 为点号拼接的字段路径（例如 `'address.city'`），全局错误使用 `'_'`。
- *
- * @example
- * ```ts
- * const formError: ValidationFormError = {
- *   field: 'address.city',
- *   message: '请输入城市',
- * }
- * ```
- */
+const englishMessage = en().localeError
 
-// ─── 私有工具 ───
-
-/** Zod 默认英文消息的正则模式列表（模块级，避免每次调用重新编译）。 */
-const ZOD_DEFAULT_MESSAGE_PATTERNS: RegExp[] = [
-  /^Too small:/,
-  /^Too big:/,
-  /^Invalid input:/,
-  /^Invalid input$/, // Zod 4 custom/refine 未提供业务消息时的默认文案。
-  /^Invalid option:/,
-  /^Invalid string:/,
-  /^Invalid email$/,
-  /^Invalid email address$/,
-  /^Invalid url$/i,
-  /^Invalid UUID$/,
-  /^Invalid enum value/,
-  /^Unrecognized key(?:s|\(s\))?(?: in object)?:/,
-  /^Required$/,
-  /^String must contain/,
-  /^Number must be/,
-  /^Array must contain/,
-]
-
-/**
- * 从 ZodError 或序列化的校验错误中提取可映射的条目。
- *
- * @param error - Zod v3/v4 的错误对象或其他未知值
- * @returns 具有有效路径和文案的 issue 数组
- *
- * @example
- * ```ts
- * const issues = extractZodIssues({
- *   issues: [
- *     { path: ['email'], code: 'invalid_format', format: 'email', message: 'Invalid email address' },
- *   ],
- * })
- * ```
- */
-function extractZodIssues(error: unknown): ZodIssueLike[] {
-  if (!error || typeof error !== 'object')
+/** 只读取有可展示文案和明确路径的校验问题，避免把任意 errors 误当作表单错误。 */
+function extractZodIssues(error: unknown): z.core.$ZodIssue[] {
+  if (!error || typeof error !== 'object' || !('issues' in error) || !Array.isArray(error.issues))
     return []
-  const issues: unknown[] = 'issues' in error && Array.isArray(error.issues)
-    ? error.issues
-    : 'errors' in error && Array.isArray(error.errors)
-      ? error.errors
-      : []
-  return issues.filter((issue): issue is ZodIssueLike =>
+  const issues: unknown[] = error.issues
+  return issues.filter((issue): issue is z.core.$ZodIssue =>
     issue !== null && typeof issue === 'object'
     && 'message' in issue && typeof issue.message === 'string'
     && 'path' in issue && Array.isArray(issue.path)
@@ -195,21 +96,22 @@ function extractZodIssues(error: unknown): ZodIssueLike[] {
 }
 
 /**
- * 判断 issue.message 是否为 Zod 自带默认英文消息。
- *
- * 仅默认英文消息会被替换为本地化文案；schema 显式传入的业务消息保留原样。
- *
- * @param message - `issue.message` 原始内容
- * @returns `true` 表示可以按默认规则本地化；`false` 表示应原样保留
- *
- * @example
- * ```ts
- * isDefaultZodMessage('Invalid email address') // true
- * isDefaultZodMessage('邮箱格式不正确') // false
- * ```
+ * 按 Zod 的默认消息精确比较，保留用户定制的提示。
+ * 默认不保留原始输入，类型错误只能从消息中还原末尾的类型名。
  */
-function isDefaultZodMessage(message: string): boolean {
-  return ZOD_DEFAULT_MESSAGE_PATTERNS.some(pattern => pattern.test(message))
+function isDefaultZodMessage(issue: z.core.$ZodIssue): boolean {
+  if (!issue.code)
+    return false
+  try {
+    const expected = englishMessage({ input: undefined, ...issue })
+    if (issue.code === 'invalid_type' && issue.input === undefined)
+      return issue.message.replace(/, received [-\w$]+$/, ', received undefined') === expected
+    return issue.message === expected
+  }
+  catch {
+    // 调用方可以传入已序列化的问题。缺少限制值或枚举值无法格式化时，保留原消息。
+    return false
+  }
 }
 
 function formatLimit(value: number | bigint | undefined): string | undefined {
@@ -217,20 +119,6 @@ function formatLimit(value: number | bigint | undefined): string | undefined {
     return String(value)
   return undefined
 }
-
-function getIssueTarget(issue: ZodIssueLike): string | undefined {
-  return issue.origin ?? issue.type
-}
-
-function getIssueFormat(issue: ZodIssueLike): string | undefined {
-  if (typeof issue.format === 'string')
-    return issue.format
-  if (typeof issue.validation === 'string')
-    return issue.validation
-  return undefined
-}
-
-// ─── 公开 API ───
 
 /**
  * 把单条 Zod issue 转为本地化消息。
@@ -255,59 +143,56 @@ function getIssueFormat(issue: ZodIssueLike): string | undefined {
  * ```
  */
 function localizeZodIssue(
-  issue: ZodIssueLike,
+  issue: z.core.$ZodIssue,
   getMessage: ZodMessageGetter,
 ): string {
-  if (!isDefaultZodMessage(issue.message))
+  if (!isDefaultZodMessage(issue))
     return issue.message
-
-  const target = getIssueTarget(issue)
-  const format = getIssueFormat(issue)
-  const min = formatLimit(issue.minimum)
-  const max = formatLimit(issue.maximum)
 
   if (issue.code === 'unrecognized_keys')
     return getMessage('validationUnexpectedFields')
 
   if (issue.code === 'too_small') {
-    if (target === 'string' && min)
+    const min = formatLimit(issue.minimum)
+    if (issue.origin === 'string' && min)
       return getMessage('validationStringMin', { min })
-    if ((target === 'number' || target === 'bigint') && min)
+    if ((issue.origin === 'number' || issue.origin === 'bigint') && min)
       return getMessage('validationNumberMin', { min })
-    if (target === 'array' && min)
+    if (issue.origin === 'array' && min)
       return getMessage('validationArrayMin', { min })
     if (min)
       return getMessage('validationTooSmall', { min })
   }
 
   if (issue.code === 'too_big') {
-    if (target === 'string' && max)
+    const max = formatLimit(issue.maximum)
+    if (issue.origin === 'string' && max)
       return getMessage('validationStringMax', { max })
-    if ((target === 'number' || target === 'bigint') && max)
+    if ((issue.origin === 'number' || issue.origin === 'bigint') && max)
       return getMessage('validationNumberMax', { max })
-    if (target === 'array' && max)
+    if (issue.origin === 'array' && max)
       return getMessage('validationArrayMax', { max })
     if (max)
       return getMessage('validationTooBig', { max })
   }
 
   if (issue.code === 'invalid_type') {
-    if (issue.received === 'undefined' || issue.message.includes('received undefined'))
+    if (issue.message.endsWith(', received undefined'))
       return getMessage('validationRequired')
     return getMessage('validationInvalidType')
   }
 
-  if (issue.code === 'invalid_format' || issue.code === 'invalid_string') {
-    if (format === 'email')
+  if (issue.code === 'invalid_format') {
+    if (issue.format === 'email')
       return getMessage('validationEmail')
-    if (format === 'url')
+    if (issue.format === 'url')
       return getMessage('validationUrl')
-    if (format === 'uuid')
+    if (issue.format === 'uuid')
       return getMessage('validationUuid')
     return getMessage('validationInvalid')
   }
 
-  if (issue.code === 'invalid_value' || issue.code === 'invalid_enum_value')
+  if (issue.code === 'invalid_value')
     return getMessage('validationEnum')
 
   return getMessage('validationInvalid')
@@ -337,7 +222,7 @@ function localizeZodIssue(
  * ```
  */
 function mapZodIssuesToFormErrors(
-  issues: ZodIssueLike[],
+  issues: z.core.$ZodIssue[],
   getMessage: ZodMessageGetter,
 ): ValidationFormError[] {
   return issues.map(issue => ({
@@ -349,7 +234,7 @@ function mapZodIssuesToFormErrors(
 /**
  * 将 ZodError 的校验问题转成表单能按路径展示的提示。safeParse 失败时传入 result.error。
  *
- * @param error - ZodError 或包含 issues/errors 数组的兼容对象
+ * @param error - safeParse 失败结果中的 error，读取其 issues 数组
  * @param getMessage - 调用方注入的消息获取器
  * @returns 点号路径和提示文案组成的列表；空路径映射为 _，跳过缺少路径或文案的条目。
  *

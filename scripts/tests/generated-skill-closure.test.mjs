@@ -40,7 +40,7 @@ it.each([
   'fullstack',
 ])('%s 实际交付全部 skill 与工具入口的本地引用闭合', async (profile) => {
   const root = await createProject()
-  await generateSkillFiles(root, [], profile, 'fixture')
+  await generateSkillFiles(root, profile, 'fixture')
   await expectClosedReferences(root)
 }, 30_000)
 
@@ -74,7 +74,7 @@ it.each([
 
 it('生成后的初始化、TDD、角色凭据和 AI 存储导航指向相应工作流章节', async () => {
   const root = await createProject()
-  await generateSkillFiles(root, [], 'fullstack', 'fixture')
+  await generateSkillFiles(root, 'fullstack', 'fixture')
   const skills = path.join(root, '.agents/skills')
   async function expectRoute(source, intent, target) {
     const file = path.join(skills, source)

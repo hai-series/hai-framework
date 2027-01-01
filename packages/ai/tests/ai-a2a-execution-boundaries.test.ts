@@ -237,7 +237,7 @@ it.each(['retry', 'cancel'] as const)('a paused %s cannot cross into another gen
   }
 })
 
-it.each(['events', 'legacy bytes'] as const)('an expired execution with a journal at the %s limit still becomes failed', async (limit) => {
+it.each(['events', 'active bytes'] as const)('an expired execution with a journal at the %s limit still becomes failed', async (limit) => {
   const stores = createA2AStores(createMemoryStoreProvider())
   const held = latch()
   const caller = { agentId: 'alice' }
@@ -264,7 +264,7 @@ it.each(['events', 'legacy bytes'] as const)('an expired execution with a journa
       data.events = [
         AgentEvent.statusUpdate({ ...event, metadata }),
       ]
-      const capacity = 8 * 1024 * 1024
+      const capacity = 8 * 1024 * 1024 - 512
       metadata.padding = 'x'.repeat(capacity - Buffer.byteLength(JSON.stringify(data)))
       expect(Buffer.byteLength(JSON.stringify(data))).toBe(capacity)
     }
@@ -283,7 +283,10 @@ it.each(['events', 'legacy bytes'] as const)('an expired execution with a journa
     const finished = await stores.journalStore.get(id)
     expect(finished).toMatchObject({ finished: true, interrupted: true })
     expect(finished?.task.metadata).toHaveProperty('haiExecution.requiresEffectReconciliation', true)
-    expect(finished?.events).toHaveLength(data.events.length)
+    expect(Buffer.byteLength(JSON.stringify(finished))).toBeLessThanOrEqual(8 * 1024 * 1024)
+    expect(finished?.events.slice(0, data.events.length)).toEqual(data.events)
+    if (limit === 'events')
+      expect(finished?.events).toHaveLength(data.events.length)
   }
   finally {
     held.release()

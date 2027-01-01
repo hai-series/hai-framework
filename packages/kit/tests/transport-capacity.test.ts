@@ -3,8 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit'
 import { cache } from '@h-ai/cache'
 import { crypto } from '@h-ai/crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { KitConfigSchema } from '../src/kit-config.js'
-import { kit } from '../src/kit-main.js'
+import { kit, KitConfigSchema } from '../src/index.js'
 
 let serverKeyRing: TransportServerKeyRing
 beforeAll(async () => {
@@ -21,7 +20,6 @@ afterAll(async () => crypto.close())
 
 function fixture(maxPlaintextBytes: number, resolve: (event: RequestEvent) => Promise<Response> | Response) {
   const handle = kit.createHandle({
-    csrf: false,
     transport: {
       crypto,
       serverKeyRing,

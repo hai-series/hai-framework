@@ -41,6 +41,49 @@ describe('core.zodValidation', () => {
       { field: '_', message: '请使用当前版本表单提交' },
     ])
   })
+
+  it('只读取 issues，保留显式英文消息并翻译默认的格式错误', () => {
+    const parsed = z.object({
+      code: z.string().min(4, 'Too small: use your order number'),
+      date: z.iso.date(),
+      name: z.string(),
+      role: z.enum(['admin', 'reader']),
+    }).safeParse({ code: '1', date: 'not-a-date', role: 'other' })
+    if (parsed.success)
+      throw new Error('Expected form rejection')
+    expect(core.zodValidation.mapZodErrorToFormErrors(parsed.error, key => key)).toEqual([
+      { field: 'code', message: 'Too small: use your order number' },
+      { field: 'date', message: 'validationInvalid' },
+      { field: 'name', message: 'validationRequired' },
+      { field: 'role', message: 'validationEnum' },
+    ])
+    expect(core.zodValidation.mapZodErrorToFormErrors({ errors: parsed.error.issues }, key => key)).toEqual([])
+  })
+
+  it('接收已序列化的异常时保留自定义类型提示，忽略无法格式化的枚举值', () => {
+    const message = 'Invalid input: expected string, received an unknown country code'
+    const issues = [
+      {
+        code: 'invalid_type',
+        expected: 'string',
+        message,
+        path: ['country'],
+      },
+      {
+        code: 'invalid_value',
+        values: [
+          Object.create(null),
+        ],
+        message: 'Unknown region',
+        path: ['region'],
+      },
+    ]
+    expect(core.zodValidation.mapZodErrorToFormErrors({ issues }, key => key)).toEqual([
+      { field: 'country', message },
+      { field: 'region', message: 'Unknown region' },
+    ])
+  })
+
   it('应只暴露最小必要 API', () => {
     expect(Object.keys(core.zodValidation).sort()).toEqual([
       'createPrefixedZodMessageGetter',

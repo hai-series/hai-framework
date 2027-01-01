@@ -135,9 +135,9 @@ describe('createHandle', () => {
     expect(resolve).toHaveBeenCalledOnce()
   })
 
-  it('拒绝旧的顶层 rateLimit 和缺少原子存储的运行时配置', () => {
+  it('拒绝未知的顶层设置和缺少原子存储的运行时配置', () => {
     const legacy = { logging: false, rateLimit: false }
-    expect(() => kit.createHandle(legacy)).toThrow('http.rateLimit')
+    expect(() => kit.createHandle(legacy)).toThrow('Unknown Kit Handle options: rateLimit')
     expect(() => kit.createHandle({
       http: {
         rateLimit: { maxRequests: 1, store: undefined! },

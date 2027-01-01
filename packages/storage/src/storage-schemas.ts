@@ -56,7 +56,7 @@ export type StorageKeyIssue = 'empty' | 'tooLong' | 'characters' | 'segments'
  * void [unsafe, emptyPrefix]
  * ```
  */
-export function getStorageKeyIssue(key: string, allowEmpty = false): StorageKeyIssue | undefined {
+export const getStorageKeyIssue: (key: string, allowEmpty?: boolean) => StorageKeyIssue | undefined = (key, allowEmpty = false) => {
   if (allowEmpty && key === '')
     return undefined
   if (key.trim() === '')

@@ -44,7 +44,7 @@ export interface AudioWavOptions {
  * }
  * ```
  */
-export async function blobToWav(blob: Blob, options: AudioWavOptions = {}): Promise<Blob> {
+export const blobToWav: (blob: Blob, options?: AudioWavOptions) => Promise<Blob> = async (blob, options = {}) => {
   if (options === null || typeof options !== 'object' || Array.isArray(options))
     throw new RangeError('Invalid WAV conversion limits')
   const { sampleRate = ASR_SAMPLE_RATE, maxInputBytes, maxDurationSeconds, overflow = 'reject' } = options

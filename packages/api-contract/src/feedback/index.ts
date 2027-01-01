@@ -1,10 +1,10 @@
+import type { FeedbackContract } from './feedback-contract.js'
+import type { FeedbackAddMessageInputSchema, FeedbackLimits, FeedbackSubmitInputSchema } from './feedback-schemas.js'
 import { feedbackRequestBytes, feedbackTransportRoutes } from './feedback-budget.js'
 import { feedbackContract } from './feedback-contract.js'
 import { createFeedbackWriteSchemas } from './feedback-schemas.js'
 
 export { feedbackLimits } from './feedback-budget.js'
-// 仅转发函数类型，保证下游导出命名空间成员时不引用构建产物中的私有分块。
-export type { feedbackRequestBytes, feedbackTransportRoutes } from './feedback-budget.js'
 export type { FeedbackContract } from './feedback-contract.js'
 export {
   FeedbackAddMessageInputSchema,
@@ -55,12 +55,19 @@ export type {
  * const routePlaintextBytes = apiContract.feedbackTransportRoutes('/api')
  * ```
  */
-export const apiContract = {
+export const apiContract: {
+  feedback: FeedbackContract
+  feedbackTransportRoutes: (apiPrefix?: string, maxTotalFileBytes?: number) => Record<string, number>
+  feedbackRequestBytes: (maxTotalFileBytes: number) => number
+  createFeedbackWriteSchemas: (settings: FeedbackLimits) => {
+    submit: typeof FeedbackSubmitInputSchema
+    addMessage: typeof FeedbackAddMessageInputSchema
+  }
+} = {
   feedback: feedbackContract,
   feedbackTransportRoutes,
   feedbackRequestBytes,
   createFeedbackWriteSchemas,
 }
 
-export type { createFeedbackWriteSchemas } from './feedback-schemas.js'
 export type { FeedbackContext, FeedbackHttpOperations } from './feedback-types.js'

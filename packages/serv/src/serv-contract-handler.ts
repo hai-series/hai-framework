@@ -14,7 +14,7 @@ import { posix } from 'node:path'
 import { core, HaiCommonError } from '@h-ai/core'
 import { fallbackContractConfig } from '@orpc/contract'
 import { OpenAPIHandler } from '@orpc/openapi/fetch'
-import { traverseContractProcedures } from '@orpc/server'
+import { ORPCError, traverseContractProcedures, ValidationError } from '@orpc/server'
 import { buildHaiErrorBody } from './pipelines/serv-pipeline-helper.js'
 import { resolveServHttpConfig } from './serv-config.js'
 import { servM } from './serv-i18n.js'
@@ -69,7 +69,30 @@ export interface CreateServContractHandlerOptions {
  */
 export function createContractHandler(options: CreateServContractHandlerOptions): HttpContractHandler {
   const { apiPrefix, openapi, docs } = resolveServHttpConfig(options.http)
-  const handler = new OpenAPIHandler(options.procedures)
+  const handler = new OpenAPIHandler<ServContext>(options.procedures, {
+    // oRPC 编码后只保留公开的消息和路径。趁解析器仍持有原始校验问题时按请求语言翻译。
+    interceptors: [
+      async ({ context, next }) => {
+        try {
+          return await next()
+        }
+        catch (error) {
+          if (!(error instanceof ORPCError) || error.code !== 'BAD_REQUEST' || error.status !== 400
+            || error.defined || !(error.cause instanceof ValidationError)) {
+            throw error
+          }
+          return {
+            matched: true,
+            response: {
+              status: HaiCommonError.VALIDATION_ERROR.httpStatus,
+              headers: {},
+              body: validationFailure(error.cause, context.locale),
+            },
+          }
+        }
+      },
+    ],
+  })
   const preparer = createTransportRoutePreparer(options.procedures, options.transportRoutes, apiPrefix)
   const docsDirectory = docs && docs.path.slice(0, docs.path.lastIndexOf('/') + 1)
   const scriptPath = docsDirectory && `${docsDirectory}${SCALAR_ROUTE.slice(1)}`
@@ -100,7 +123,7 @@ export function createContractHandler(options: CreateServContractHandlerOptions)
           return withoutHeadBody(prepared, request.method)
 
         let isPrivate = false
-        const { matched, response } = await core.context.run({
+        const { matched, response: result } = await core.context.run({
           requestId: context.requestId,
           userId: context.session?.userId,
           scopeId: context.scopeId,
@@ -108,7 +131,6 @@ export function createContractHandler(options: CreateServContractHandlerOptions)
           isPrivate = finishDispatch(context)
         })
         if (matched) {
-          const result = await localizeValidationResponse(response, context)
           if (isPrivate) {
             result.headers.set('Cache-Control', 'no-store')
             result.headers.set('X-Content-Type-Options', 'nosniff')
@@ -202,41 +224,12 @@ function withoutHeadBody(response: Response, method: string): Response {
   return new Response(null, response)
 }
 
-/**
- * 拦截 oRPC 输入校验失败响应，重写为带 i18n 与 `errors[]` 的标准 HaiResult 失败体。
- *
- * 触发条件（保守判断，避免误伤业务自定义错误）：
- * - status === 400
- * - body 为 oRPC ORPCError JSON 形态：`{ defined, code, status, message, data }`
- * - `code === 'BAD_REQUEST'` 且 `data.issues` 存在
- *
- * 不符合上述条件的响应原样透传，确保业务层主动抛出的 BAD_REQUEST 不被改写。
- */
-async function localizeValidationResponse(response: Response, context: ServContext): Promise<Response> {
-  if (response.status !== 400)
-    return response
-  const contentType = response.headers.get('content-type') ?? ''
-  if (!contentType.includes('application/json'))
-    return response
-
-  // 克隆响应再读取，避免破坏调用方对 response 的潜在二次消费。
-  let payload: unknown
-  try {
-    payload = await response.clone().json()
-  }
-  catch {
-    return response
-  }
-
-  if (!isOrpcValidationErrorPayload(payload))
-    return response
-
-  const issues = payload.data.issues
-  const { locale } = context
-  const errors = localizeZodError({ issues }, locale)
+/** 只返回本地化的字段错误，不能把原始校验输入或异常传给客户端。 */
+function validationFailure(error: ValidationError, locale: string): ServValidationFailureBody {
+  const errors = localizeZodError(error, locale)
   const traceId = core.context.get().traceId ?? core.tracing.createTraceId()
   // 与 `validateInputOrFail` 一致，客户端从 `error.cause` 读取字段错误。
-  const body: ServValidationFailureBody = {
+  return {
     success: false,
     error: {
       code: HaiCommonError.VALIDATION_ERROR.code,
@@ -251,45 +244,4 @@ async function localizeValidationResponse(response: Response, context: ServConte
       cause: errors,
     },
   }
-
-  // 保留原响应头（其中可能包含安全头），仅替换 body 与 status。
-  const headers = new Headers(response.headers)
-  headers.set('content-type', 'application/json; charset=utf-8')
-  return new Response(JSON.stringify(body), {
-    status: HaiCommonError.VALIDATION_ERROR.httpStatus,
-    headers,
-  })
-}
-
-/**
- * 内部 oRPC 输入校验错误形状；运行时检查后才转为安全的本地化字段错误。
- *
- * @example
- * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * const payload: OrpcValidationErrorPayload = { defined: false, code: 'BAD_REQUEST', status: 400, message: 'Validation failed', data: { issues: [] } }
- * const recognized = isOrpcValidationErrorPayload(payload)
- *```
- */
-interface OrpcValidationErrorPayload {
-  readonly defined: boolean
-  readonly code: string
-  readonly status: number
-  readonly message: string
-  readonly data: { readonly issues: unknown[] }
-}
-
-function isOrpcValidationErrorPayload(value: unknown): value is OrpcValidationErrorPayload {
-  if (!value || typeof value !== 'object')
-    return false
-  const obj = value as Record<string, unknown>
-  if (obj.code !== 'BAD_REQUEST')
-    return false
-  if (typeof obj.status !== 'number' || obj.status !== 400)
-    return false
-  const data = obj.data
-  if (!data || typeof data !== 'object')
-    return false
-  const issues = (data as Record<string, unknown>).issues
-  return Array.isArray(issues)
 }

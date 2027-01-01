@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -8,7 +8,7 @@ import { expect, it } from 'vitest'
 import { publicRuntimeConfig } from '../../packages/cli/templates/shared/vite-runtime-config.js'
 
 const require = createRequire(new URL('../../apps/desktop-app/package.json', import.meta.url))
-const { createServer, preview } = await import(pathToFileURL(require.resolve('vite')).href)
+const { build, createServer, preview } = await import(pathToFileURL(require.resolve('vite')).href)
 
 it.each(['dev', 'preview'])('真实Vite %s在显式挂载目录返回运行配置，保持无缓存与公开白名单', async (mode) => {
   const root = mkdtempSync(path.join(tmpdir(), 'hai-runtime-base-'))
@@ -61,5 +61,26 @@ it.each(['dev', 'preview'])('真实Vite %s在显式挂载目录返回运行配�
     }
     if (path.dirname(root) === path.resolve(tmpdir()) && path.basename(root).startsWith('hai-runtime-base-'))
       rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it.each(['./', '/yyy/'])('真实 Vite 构建按 %s 输出公开配置且保留同步加载顺序', async (base) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'hai-runtime-build-'))
+  try {
+    mkdirSync(path.join(root, 'public'))
+    const script = readFileSync(new URL('../../apps/desktop-app/index.html', import.meta.url), 'utf8')
+      .match(/<script[^>]*runtime-config\.js[^>]*><\/script>/)?.[0]
+    expect(script).toBe('<script src="/runtime-config.js"></script>')
+    writeFileSync(path.join(root, 'public/runtime-config.js'), 'globalThis.__HAI_PUBLIC_CONFIG__ = {}')
+    writeFileSync(path.join(root, 'index.html'), `<html><head>${script}</head><body><script type="module" src="./main.js"></script></body></html>`)
+    writeFileSync(path.join(root, 'main.js'), 'document.title = globalThis.__HAI_PUBLIC_CONFIG__.name')
+    await build({ root, base, configFile: false })
+    const html = readFileSync(path.join(root, 'dist/index.html'), 'utf8')
+    const config = `<script src="${base}runtime-config.js"></script>`
+    expect(html).toContain(config)
+    expect(html.indexOf(config)).toBeLessThan(html.indexOf('<script type="module"'))
+  }
+  finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

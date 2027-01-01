@@ -9,7 +9,6 @@
 
 import type { AudioModelEntry } from '../src/index.js'
 import { Buffer } from 'node:buffer'
-import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ─── Mock: OpenAI SDK + ws（均在 vi.hoisted 内定义，供 vi.mock 工厂引用） ───
@@ -273,6 +272,7 @@ describe('ai.audio 校验与路由', () => {
 
 describe('ai.audio 资源上限与缺失凭据', () => {
   afterEach(async () => {
+    vi.unstubAllEnvs()
     await ai.close()
   })
 
@@ -288,9 +288,9 @@ describe('ai.audio 资源上限与缺失凭据', () => {
   })
 
   it('缺少凭据返回 CONFIGURATION_ERROR', async () => {
-    const saved = process.env.VOLC_API_KEY
-    delete process.env.VOLC_API_KEY
-    await ai.init({
+    vi.stubEnv('VOLC_API_KEY', undefined)
+    vi.stubEnv('HAI_AI_AUDIO_DOUBAO_APIKEY', undefined)
+    const initialized = await ai.init({
       llm: { apiKey: 'sk-test', model: 'gpt-4o-mini' },
       audio: {
         models: [
@@ -303,6 +303,7 @@ describe('ai.audio 资源上限与缺失凭据', () => {
         ],
       },
     })
+    expect(initialized.success).toBe(true)
     const r = await ai.audio.transcribe({
       audio: wavAudio(),
       model: 'db',
@@ -310,8 +311,6 @@ describe('ai.audio 资源上限与缺失凭据', () => {
     expect(r.success).toBe(false)
     if (!r.success)
       expect(r.error.code).toBe(HaiAIError.CONFIGURATION_ERROR.code)
-    if (saved !== undefined)
-      process.env.VOLC_API_KEY = saved
   })
 
   it('显式启用后，未配置的语音密钥继承 LLM 密钥', async () => {

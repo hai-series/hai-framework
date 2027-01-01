@@ -5,27 +5,8 @@
  * @module kit-logging
  */
 
-import type { Middleware } from '../kit-types.js'
+import type { LoggingMiddlewareConfig, Middleware } from '../kit-types.js'
 import { core } from '@h-ai/core'
-
-/**
- * 日志中间件配置
- * @example
- * ```ts
- * import type { LoggingMiddlewareConfig } from '@h-ai/kit'
- *
- * const value: LoggingMiddlewareConfig = { logBody: false }
- * void value
- * ```
- */
-export interface LoggingMiddlewareConfig {
-  /** 为 `true` 时仅记录请求是否带有正文。 */
-  logBody?: boolean
-  /** 为 `true` 时记录响应头 */
-  logResponse?: boolean
-  /** @deprecated 请求正文内容已停止采集。 */
-  redactFields?: string[]
-}
 
 /**
  * 创建日志中间件
@@ -34,7 +15,7 @@ export interface LoggingMiddlewareConfig {
  * - 请求：method / path / queryParameterCount / userAgent / ip
  * - 响应：status / duration
  *
- * 请求正文和查询值不进入请求摘要。
+ * 请求正文、查询值和响应头不进入日志。
  *
  * @param config - 日志配置
  * @returns Middleware 实例
@@ -45,7 +26,7 @@ export interface LoggingMiddlewareConfig {
  * ```
  */
 export function loggingMiddleware(config: LoggingMiddlewareConfig = {}): Middleware {
-  const { logBody = false, logResponse = false } = config
+  const { logBody = false } = config
 
   return async (context, next) => {
     const { event, requestId } = context
@@ -77,19 +58,11 @@ export function loggingMiddleware(config: LoggingMiddlewareConfig = {}): Middlew
 
     const response = await next()
 
-    const duration = Date.now() - startTime
-
-    const responseLogData: Record<string, unknown> = {
+    core.logger.trace('Request completed', {
       requestId,
       status: response.status,
-      duration,
-    }
-
-    if (logResponse) {
-      responseLogData.headers = Object.fromEntries(response.headers)
-    }
-
-    core.logger.trace('Request completed', { ...responseLogData })
+      duration: Date.now() - startTime,
+    })
 
     return response
   }

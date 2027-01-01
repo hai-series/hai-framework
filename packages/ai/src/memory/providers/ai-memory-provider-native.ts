@@ -623,8 +623,6 @@ export function assembleNativeMemory(
      */
     async extract(messages: ChatMessage[], options?: MemoryExtractOptions): Promise<HaiResult<MemoryEntry[]>> {
       const objectId = options?.objectId
-      if (objectId !== undefined && (typeof objectId !== 'string' || !objectId.trim()))
-        return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
       const scope = structuredClone(options?.scope)
       // 自动对账只比较与新事实同归属的记忆；公共召回的较宽筛选语义不适用于写入。
       const sameOwner = (entry: MemoryEntry) => entry.objectId === objectId && isDeepStrictEqual(entry.scope, scope)

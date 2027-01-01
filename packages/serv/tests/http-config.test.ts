@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resolveServConfig, resolveServHttpConfig, resolveServServerConfig, ServConfigSchema } from '../src/serv-config.js'
+import { ServConfigSchema } from '../src/index.js'
 
 describe('serv transport time config', () => {
   it.each([
@@ -19,7 +19,7 @@ describe('serv transport time config', () => {
   })
 })
 
-describe('resolveServServerConfig', () => {
+describe('servConfigSchema.server', () => {
   beforeEach(() => {
     // 清除环境中可能存在的 HOST/PORT，保证默认值用例稳定
     vi.stubEnv('HOST', '')
@@ -30,42 +30,50 @@ describe('resolveServServerConfig', () => {
   })
 
   it('defaults to 127.0.0.1:3000', () => {
-    expect(resolveServServerConfig()).toEqual({ host: '127.0.0.1', port: 3000 })
+    expect(ServConfigSchema.parse({}).server).toEqual({ host: '127.0.0.1', port: 3000 })
   })
 
   it('reads host/port from config file', () => {
-    expect(resolveServServerConfig({ host: '0.0.0.0', port: 8080 })).toEqual({ host: '0.0.0.0', port: 8080 })
+    expect(ServConfigSchema.parse({
+      server: { host: '0.0.0.0', port: 8080 },
+    }).server).toEqual({ host: '0.0.0.0', port: 8080 })
   })
 
   it('lets HOST/PORT env override config file', () => {
     vi.stubEnv('HOST', '10.0.0.5')
     vi.stubEnv('PORT', '9090')
-    expect(resolveServServerConfig({ host: '0.0.0.0', port: 8080 })).toEqual({ host: '10.0.0.5', port: 9090 })
+    expect(ServConfigSchema.parse({
+      server: { host: '0.0.0.0', port: 8080 },
+    }).server).toEqual({ host: '10.0.0.5', port: 9090 })
   })
 
   it('ignores invalid PORT env and keeps config file value', () => {
     vi.stubEnv('PORT', 'not-a-number')
-    expect(resolveServServerConfig({ port: 8080 })).toEqual({ host: '127.0.0.1', port: 8080 })
+    expect(ServConfigSchema.parse({
+      server: { port: 8080 },
+    }).server).toEqual({ host: '127.0.0.1', port: 8080 })
   })
 
   it('rejects out-of-range port from config file', () => {
-    expect(() => resolveServServerConfig({ port: 70000 })).toThrow()
+    expect(() => ServConfigSchema.parse({
+      server: { port: 70000 },
+    }).server).toThrow()
   })
 
-  it('fills server defaults in resolveServConfig when omitted', () => {
-    expect(resolveServConfig({}).server).toEqual({ host: '127.0.0.1', port: 3000 })
+  it('fills server defaults in ServConfigSchema when omitted', () => {
+    expect(ServConfigSchema.parse({}).server).toEqual({ host: '127.0.0.1', port: 3000 })
   })
 
   it('parses server from _serv.yml style config', () => {
-    expect(resolveServConfig({
+    expect(ServConfigSchema.parse({
       server: { host: '0.0.0.0', port: 4000 },
     }).server).toEqual({ host: '0.0.0.0', port: 4000 })
   })
 })
 
-describe('resolveServHttpConfig', () => {
+describe('servConfigSchema.http', () => {
   it('returns sane defaults when input omitted', () => {
-    const config = resolveServHttpConfig()
+    const config = ServConfigSchema.parse({}).http
     expect(config.apiPrefix).toBe('/api/v1')
     expect(config.rateLimit).toBe(false)
     expect(config.openapi).toBe(false)
@@ -95,18 +103,22 @@ describe('resolveServHttpConfig', () => {
   })
 
   it('accepts partial overrides and fills defaults', () => {
-    const config = resolveServHttpConfig({
-      apiPrefix: '/api/v2',
-      openapi: { path: '/openapi.json' },
-      docs: {},
-    })
+    const config = ServConfigSchema.parse({
+      http: {
+        apiPrefix: '/api/v2',
+        openapi: { path: '/openapi.json' },
+        docs: {},
+      },
+    }).http
     expect(config.apiPrefix).toBe('/api/v2')
     expect(config.openapi).toEqual({ path: '/openapi.json' })
     expect(config.docs).toEqual({ path: '/docs' })
   })
 
   it('accepts false to disable health', () => {
-    const config = resolveServHttpConfig({ health: false })
+    const config = ServConfigSchema.parse({
+      http: { health: false },
+    }).http
     expect(config.health).toBe(false)
   })
 
@@ -140,7 +152,7 @@ describe('resolveServHttpConfig', () => {
   })
 
   it('parses _serv.yml style config and fills top-level defaults', () => {
-    const config = resolveServConfig({
+    const config = ServConfigSchema.parse({
       http: {
         docs: {},
       },
@@ -156,7 +168,7 @@ describe('resolveServHttpConfig', () => {
   })
 
   it('parses cross-client CORS headers from _serv.yml config', () => {
-    const config = resolveServConfig({
+    const config = ServConfigSchema.parse({
       cors: {
         origin: 'https://app.example.com',
         nativeOrigins: 'capacitor://localhost,tauri://localhost',
@@ -198,7 +210,7 @@ describe('resolveServHttpConfig', () => {
   })
 
   it('fills transport defaults from _serv.yml config', () => {
-    const config = resolveServConfig({
+    const config = ServConfigSchema.parse({
       transport: {},
     })
 
@@ -218,4 +230,34 @@ describe('resolveServHttpConfig', () => {
       transport: { keyExchangePath: '/gateway/key-exchange?mode=debug' },
     }).success).toBe(false)
   })
+})
+
+it.each([
+  {
+    htpp: {
+      access: { file: './rules.yml' },
+    },
+  },
+  {
+    http: {
+      rateLimits: { maxRequests: 1 },
+    },
+  },
+  {
+    server: { ports: 4000 },
+  },
+])('误写的服务配置不能静默使用默认值 %j', (input) => {
+  expect(ServConfigSchema.safeParse(input).success).toBe(false)
+})
+
+it.each(['HAI_SERV_SERVER_PORTS', 'HAI_SERV_HTTP_RATELIMITS'])('拒绝无法生效的 %s，独立的 Cookie 开关仍可使用', (name) => {
+  try {
+    vi.stubEnv('HAI_SERV_REFRESH_COOKIE_SECURE', 'true')
+    expect(ServConfigSchema.safeParse({}).success).toBe(true)
+    vi.stubEnv(name, '{}')
+    expect(() => ServConfigSchema.parse({})).toThrow(name)
+  }
+  finally {
+    vi.unstubAllEnvs()
+  }
 })

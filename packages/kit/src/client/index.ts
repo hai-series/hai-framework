@@ -5,13 +5,9 @@
  * @module index
  */
 
+import type { BrowserKitFunctions } from '../kit-types.js'
 import { kit as browserKit } from '../browser.js'
-import { createKitAuthActions } from './kit-client-auth.js'
-import { createKitClient, installBrowserTransport, installBrowserTransportFetch } from './kit-client.js'
 import { createSvelteKitNavAdapter } from './kit-nav-adapter.js'
-
-// 仅转发函数类型，保证下游导出命名空间成员时不引用构建产物中的私有分块。
-export type { defineCrud, resolveOptions, resolveText } from '../crud/kit-crud.js'
 
 /**
  * Kit client 子路径的统一入口。
@@ -24,19 +20,16 @@ export type { defineCrud, resolveOptions, resolveText } from '../crud/kit-crud.j
  * client.destroy()
  * ```
  */
-export const kit = {
+export const kit: BrowserKitFunctions & {
+  client: { createSvelteKitNavAdapter: typeof createSvelteKitNavAdapter }
+} = {
   ...browserKit,
   client: {
-    createAuthActions: createKitAuthActions,
-    installBrowserTransportFetch,
-    installBrowserTransport,
-    create: createKitClient,
+    ...browserKit.client,
     createSvelteKitNavAdapter,
   },
 }
 
-export type { matchPermission } from '../guards/kit-permission.js'
-export type { resolveKitConfig, resolveKitTransportConfig } from '../kit-config.js'
-export type { createKitAuthActions } from './kit-client-auth.js'
+export type { CrudFieldOptions, CrudOperations, CrudResourceDef, CrudText } from '../crud/index.js'
+export type { BrowserKitFunctions, KitConfig, KitConfigInput, KitPublicConfig, KitTransportConfig, KitTransportConfigInput } from '../kit-types.js'
 export type { ClientTransportConfig, KitClient, KitClientConfig } from './kit-client.js'
-export type { createKitClient, installBrowserTransport, installBrowserTransportFetch } from './kit-client.js'

@@ -105,6 +105,40 @@ describe('mem0 format provider', () => {
     expect(value(await second.list({ objectId: 'alice' }))).toEqual([])
   })
 
+  it('空白主体在模型调用和写入前被拒绝', async () => {
+    const llm = createLlmMock('[]')
+    const embedText = vi.fn(embedding.embedText)
+    const memory = await createOps({
+      llm,
+      embedder: { ...embedding, embedText },
+    })
+    const rejected = {
+      success: false,
+      error: { code: HaiAIError.INVALID_REQUEST.code },
+    }
+    expect(await memory.add({ objectId: ' ', content: 'private', type: 'fact' })).toMatchObject(rejected)
+    expect(await memory.extract([
+      { role: 'user', content: 'private' },
+    ], { objectId: ' ' })).toMatchObject(rejected)
+    expect(llm.chat).not.toHaveBeenCalled()
+    expect(embedText).not.toHaveBeenCalled()
+    expect(value(await memory.list({ objectId: ' ' }))).toEqual([])
+  })
+
+  it('更新替换整个业务元数据，清空时不能恢复原分类', async () => {
+    const memory = (await createOps()).scoped({ objectId: 'alice' })
+    const entry = value(await memory.add({
+      content: 'A',
+      type: 'fact',
+      metadata: { category: 'topic', source: 'manual' },
+    }))
+    expect(value(await memory.update(entry.id, {
+      metadata: { source: 'new' },
+    })).metadata).toEqual({ source: 'new' })
+    value(await memory.update(entry.id, { metadata: {} }))
+    expect(value(await memory.get(entry.id)).metadata).toBeUndefined()
+  })
+
   it('写后读取、原地修改、过滤列表和跨主体拒绝保留完整业务字段', async () => {
     const memory = await createOps()
     const alice = memory.scoped({

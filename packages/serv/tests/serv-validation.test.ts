@@ -1,9 +1,57 @@
+import type { ServContext } from '../src/serv-context.js'
+import { apiContract } from '@h-ai/api-contract'
+import { implement, ORPCError } from '@orpc/server'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { serv } from '../src/serv-main.js'
 import { localizeZodError, validateInputOrFail } from '../src/serv-validation.js'
 
 describe('serv-validation', () => {
+  it('契约校验保留自定义消息，业务 BAD_REQUEST 中的 issues 不触发表单转换', async () => {
+    const contract = {
+      submit: apiContract.route({ method: 'POST', path: '/submit' })
+        .input(z.object({
+          name: z.string().min(2, '名称太短'),
+        })),
+    }
+    const router = implement(contract).$context<ServContext>()
+    const data = {
+      issues: [
+        {
+          path: ['name'],
+          message: '名称已存在',
+        },
+      ],
+    }
+    const app = serv.createApp({
+      contract,
+      procedures: {
+        submit: router.submit.handler(() => {
+          throw new ORPCError('BAD_REQUEST', { message: '提交失败', data })
+        }),
+      },
+      http: { openapi: false, docs: false },
+    })
+    const submit = (name: string) => app.request('/api/v1/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-hai-locale': 'en-US' },
+      body: JSON.stringify({ name }),
+    })
+    const invalid = await submit('A')
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toMatchObject({
+      success: false,
+      error: {
+        cause: [
+          { field: 'name', message: '名称太短' },
+        ],
+      },
+    })
+    const conflict = await submit('Alice')
+    expect(conflict.status).toBe(400)
+    expect(await conflict.json()).toMatchObject({ code: 'BAD_REQUEST', message: '提交失败', data })
+  })
+
   it.each([
     ['zh-CN', '提交的数据包含当前操作不支持的内容，请刷新页面后重试。'],
     ['en-US', 'The submitted data contains unsupported fields. Refresh the page and try again.'],

@@ -34,10 +34,10 @@ it.skipIf(!enabled).each([
   })
   let controlCreated = false
   try {
-    writeFileSync(join(directory, 'Containerfile'), 'FROM scratch\nLABEL test.control=true\n')
+    writeFileSync(join(directory, 'Dockerfile'), 'FROM scratch\nLABEL test.control=true\n')
     run([
       'build',
-      '--pull=never',
+      '--network=none',
       '-t',
       control,
       directory,
@@ -55,7 +55,7 @@ it.skipIf(!enabled).each([
       recordedAt: new Date().toISOString(),
     })}\n`)
     writeFileSync(join(directory, 'payload'), 'test data')
-    writeFileSync(join(directory, 'Containerfile'), `FROM scratch AS builder\nCOPY payload /payload\nFROM scratch\nCOPY --from=builder /payload /payload\n${mode === 'build-failure'
+    writeFileSync(join(directory, 'Dockerfile'), `FROM scratch AS builder\nCOPY payload /payload\nFROM scratch\nCOPY --from=builder /payload /payload\n${mode === 'build-failure'
       ? 'COPY missing /missing\n'
       : ''}`)
     writeFileSync(join(directory, 'vitest.config.mjs'), `export default { test: { include: ['probe.test.mjs'], maxWorkers: 1, globalSetup: [${JSON.stringify(setup)}] } }`)
@@ -73,9 +73,13 @@ it('owned image build', async () => {
   record('before-build')
   appendFileSync(process.env.HAI_TEST_IMAGE_LEDGER, JSON.stringify({ runtime: ${JSON.stringify(runtime)}, imageRef }) + '\\n')
   const label = 'org.h-ai.test.image-run=' + owner
+  const build = (...args) => execFileSync(${JSON.stringify(runtime)}, ['build', '--network=none', '--label', label, ...(${JSON.stringify(runtime)} === 'podman' ? ['--layer-label', label, '--layers'] : []), ...args, '-t', imageRef, '.'], { windowsHide: true, stdio: 'pipe' })
+  // 显式产出本轮构建阶段的镜像，验证后续阶段失败仍会清理，不依赖引擎是否保留中间层。
+  if (${JSON.stringify(mode)} === 'build-failure')
+    build('--target', 'builder')
   let buildError
   try {
-    execFileSync(${JSON.stringify(runtime)}, ['build', '--pull=never', '--label', label, ...(${JSON.stringify(runtime)} === 'podman' ? ['--layer-label', label, '--layers'] : []), '-t', imageRef, '.'], { windowsHide: true, stdio: 'pipe' })
+    build()
   }
   catch (error) { buildError = error }
   const inspected = spawnSync(${JSON.stringify(runtime)}, ['image', 'inspect', imageRef], { encoding: 'utf8', windowsHide: true, timeout: 10_000 })

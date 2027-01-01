@@ -8,15 +8,27 @@
  * @module kit-config
  */
 
-import type { KitConfig, KitConfigInput, KitHttpConfig, KitHttpConfigInput, KitServerConfig, KitServerConfigInput, KitTransportConfig, KitTransportConfigInput } from './kit-types.js'
+import type { KitConfig, KitConfigInput, KitHttpConfig, KitHttpConfigInput, KitServerConfigInput, KitTransportConfig, KitTransportConfigInput } from './kit-types.js'
 import { HttpAccessConfigSchema, HttpCorsConfigSchema, HttpHostA2AConfigSchema } from '@h-ai/core'
 import { TransportConfigSchema } from '@h-ai/crypto'
 import { z } from 'zod'
 
-const ServerConfigInputSchema = z.object({
+const ServerConfigInputSchema = z.strictObject({
   host: z.string().min(1).default('127.0.0.1'),
   port: z.number().int().min(1).max(65535).default(3000),
 })
+
+const KitConfigInputSchema = z.strictObject({
+  server: ServerConfigInputSchema.prefault({}),
+  transport: TransportConfigSchema,
+  http: HttpAccessConfigSchema.optional(),
+  cors: HttpCorsConfigSchema,
+  a2a: HttpHostA2AConfigSchema,
+})
+
+const configSections = new Set(Object.keys(KitConfigInputSchema.shape).map(key => key.toUpperCase()))
+const serverFields = new Set(Object.keys(ServerConfigInputSchema.shape).map(key => key.toUpperCase()))
+const httpFields = new Set(Object.keys(HttpAccessConfigSchema.shape).map(key => key.toUpperCase()))
 
 /**
  * `config/_kit.yml` 对应的配置 Schema。
@@ -28,35 +40,24 @@ const ServerConfigInputSchema = z.object({
  * void config
  *```
  */
-export const KitConfigSchema = z.looseObject({
-  server: ServerConfigInputSchema.optional(),
-  transport: TransportConfigSchema,
-  http: HttpAccessConfigSchema.optional(),
-  cors: HttpCorsConfigSchema,
-  a2a: HttpHostA2AConfigSchema,
-}).superRefine((input, context) => {
-  // 未迁移的访问设置必须显式报错，避免未知字段被丢弃后套用开放默认值。
-  for (const key of ['access', 'trustedProxies', 'rateLimit'] as const) {
-    if (Object.hasOwn(input, key)) {
-      context.addIssue({
-        code: 'custom',
-        path: [key],
-        message: `Use http.${key} in Kit configuration`,
-      })
+export const KitConfigSchema = KitConfigInputSchema.superRefine((_, context) => {
+  // Core 只展开声明过的路径。拒绝模块前缀下无法生效的访问设置，防止策略静默落空。
+  // eslint-disable-next-line node/prefer-global/process -- 浏览器也可使用配置 Schema。
+  for (const name of Object.keys(globalThis.process?.env ?? {})) {
+    if (!name.startsWith('HAI_KIT_') || name === 'HAI_KIT_COOKIE_KEY')
+      continue
+    const [, , section, field] = name.split('_')
+    if (!section || !configSections.has(section)
+      || (section === 'SERVER' && field !== undefined && !serverFields.has(field))
+      || (section === 'HTTP' && field !== undefined && !httpFields.has(field))) {
+      context.addIssue({ code: 'custom', message: `Unknown configuration variable: ${name}` })
     }
   }
-  // eslint-disable-next-line node/prefer-global/process -- 浏览器也能读取 Kit Schema。
-  const environment = globalThis.process?.env
-  const legacyVariable = Object.keys(environment ?? {}).find(name => /^(?:HAI_KIT_ACCESS|HAI_KIT_TRUSTEDPROXIES|HAI_KIT_RATELIMIT)(?:_|$)/.test(name))
-  if (legacyVariable) {
-    context.addIssue({
-      code: 'custom',
-      path: ['http'],
-      message: `Replace ${legacyVariable} with the HAI_KIT_HTTP_* configuration form`,
-    })
-  }
 }).transform(({ server, transport, http, cors, a2a }) => ({
-  server: resolveKitServerConfig(server ?? {}),
+  server: {
+    ...server,
+    ...readServerEnvOverride(),
+  },
   transport,
   http: http ?? resolveKitHttpConfig(),
   cors,
@@ -97,27 +98,6 @@ function readServerEnvOverride(): KitServerConfigInput {
 }
 
 /**
- * 解析服务器监听配置并补齐默认值。
- *
- * 优先级：`HOST` / `PORT` 环境变量 > `config/_kit.yml` 的 `server` > 默认 `127.0.0.1:3000`。
- *
- * @param input - `config/_kit.yml` 中的 server 配置
- * @returns 完整 server 配置
- * @example 模块内部上下文
- * ```ts
- * const config = resolveKitServerConfig({ port: 4000 })
- * // HOST / PORT 环境变量优先于输入。
- * void config.port
- *```
- */
-export function resolveKitServerConfig(input: KitServerConfigInput = {}): KitServerConfig {
-  return {
-    ...ServerConfigInputSchema.parse(input),
-    ...readServerEnvOverride(),
-  }
-}
-
-/**
  * 解析 transport 配置并补齐默认值。
  *
  * @param input - `config/_kit.yml` 中的 transport 配置
@@ -130,9 +110,7 @@ export function resolveKitServerConfig(input: KitServerConfigInput = {}): KitSer
  * if (transport) void transport.keyExchangePath
  *```
  */
-export function resolveKitTransportConfig(
-  input: false | KitTransportConfigInput = false,
-): false | KitTransportConfig {
+export const resolveKitTransportConfig: (input?: false | KitTransportConfigInput) => false | KitTransportConfig = (input = false) => {
   return TransportConfigSchema.parse(input)
 }
 
@@ -151,6 +129,6 @@ export function resolveKitTransportConfig(
  * void config.server.port
  *```
  */
-export function resolveKitConfig(input: KitConfigInput = {}): KitConfig {
+export const resolveKitConfig: (input?: KitConfigInput) => KitConfig = (input = {}) => {
   return KitConfigSchema.parse(input)
 }

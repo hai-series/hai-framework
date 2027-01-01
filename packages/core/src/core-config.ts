@@ -334,7 +334,7 @@ export const HttpRateLimitConfigSchema = z.union([
  * void config.rateLimit
  * ```
  */
-export const HttpAccessConfigSchema = z.object({
+export const HttpAccessConfigSchema = z.strictObject({
   trustedProxies: TrustedProxiesSchema.default('auto'),
   access: RequestAccessConfigSchema.default(false),
   rateLimit: HttpRateLimitConfigSchema,

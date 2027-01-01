@@ -27,7 +27,7 @@ import type {
  * void stockHeading
  * ```
  */
-export function resolveText(text: CrudText): string {
+export const resolveText: (text: CrudText) => string = (text) => {
   return typeof text === 'function'
     ? text()
     : text
@@ -53,7 +53,7 @@ function sortFields(fields: CrudFieldDef[]): CrudFieldDef[] {
  * void publishedOptions
  * ```
  */
-export function resolveOptions(options: CrudFieldOptions | undefined): Array<{ label: string, value: string | number | boolean }> {
+export const resolveOptions: (options: CrudFieldOptions | undefined) => Array<{ label: string, value: string | number | boolean }> = (options) => {
   if (!options)
     return []
   return typeof options === 'function'
@@ -80,9 +80,7 @@ export function resolveOptions(options: CrudFieldOptions | undefined): Array<{ l
  * }
  * ```
  */
-export function defineCrud<T = Record<string, unknown>>(
-  resource: CrudResourceDef<T>,
-): CrudOperations<T> {
+export const defineCrud: <T = Record<string, unknown>>(resource: CrudResourceDef<T>) => CrudOperations<T> = (resource) => {
   const fields = resource.fields
 
   function getListFields(): CrudFieldDef[] {

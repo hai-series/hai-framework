@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resolveKitServerConfig } from '../src/kit-config.js'
-import { KitConfigSchema, resolveKitConfig, resolveKitTransportConfig } from '../src/kit-main.js'
+import { kit, KitConfigSchema } from '../src/index.js'
 
 const DEFAULT_SERVER = { host: '127.0.0.1', port: 3000 }
 
@@ -15,26 +14,32 @@ describe('kit server config', () => {
   })
 
   it('默认监听 127.0.0.1:3000', () => {
-    expect(resolveKitServerConfig()).toEqual(DEFAULT_SERVER)
+    expect(kit.resolveConfig().server).toEqual(DEFAULT_SERVER)
   })
 
   it('读取配置文件中的 host/port', () => {
-    expect(resolveKitServerConfig({ host: '0.0.0.0', port: 5173 })).toEqual({ host: '0.0.0.0', port: 5173 })
+    expect(kit.resolveConfig({
+      server: { host: '0.0.0.0', port: 5173 },
+    }).server).toEqual({ host: '0.0.0.0', port: 5173 })
   })
 
   it('环境变量 HOST/PORT 高于配置文件', () => {
     vi.stubEnv('HOST', '10.0.0.5')
     vi.stubEnv('PORT', '9090')
-    expect(resolveKitServerConfig({ host: '0.0.0.0', port: 5173 })).toEqual({ host: '10.0.0.5', port: 9090 })
+    expect(kit.resolveConfig({
+      server: { host: '0.0.0.0', port: 5173 },
+    }).server).toEqual({ host: '10.0.0.5', port: 9090 })
   })
 
   it('忽略非法 PORT 环境变量并回退到配置文件值', () => {
     vi.stubEnv('PORT', 'not-a-number')
-    expect(resolveKitServerConfig({ port: 5173 })).toEqual({ host: '127.0.0.1', port: 5173 })
+    expect(kit.resolveConfig({
+      server: { port: 5173 },
+    }).server).toEqual({ host: '127.0.0.1', port: 5173 })
   })
 
-  it('resolveKitConfig 省略 server 时补齐默认值', () => {
-    expect(resolveKitConfig({}).server).toEqual(DEFAULT_SERVER)
+  it('kit.resolveConfig 省略 server 时补齐默认值', () => {
+    expect(kit.resolveConfig({}).server).toEqual(DEFAULT_SERVER)
   })
 })
 
@@ -48,7 +53,7 @@ describe('kit transport config', () => {
   })
 
   it('默认关闭 transport', () => {
-    expect(resolveKitConfig({})).toEqual({
+    expect(kit.resolveConfig({})).toEqual({
       server: DEFAULT_SERVER,
       transport: false,
       http: { trustedProxies: 'auto', access: false, rateLimit: false },
@@ -58,7 +63,7 @@ describe('kit transport config', () => {
   })
 
   it('补齐 transport 默认值', () => {
-    expect(resolveKitTransportConfig({
+    expect(kit.resolveTransportConfig({
       excludePaths: ['/api/public'],
     })).toEqual({
       keyExchangePath: '/api/v1/_hai/key-exchange',
@@ -134,7 +139,7 @@ describe('kit transport config', () => {
     }).success).toBe(false)
   })
 
-  it('hTTP 读取新字段并拒绝旧配置，避免失去访问策略', () => {
+  it('按 http 读取访问策略并拒绝放错层级的配置', () => {
     expect(KitConfigSchema.parse({
       http: {
         trustedProxies: ['192.0.2.10'],
@@ -151,7 +156,7 @@ describe('kit transport config', () => {
     expect(KitConfigSchema.safeParse({ trustedProxies: [] }).success).toBe(false)
   })
 
-  it('从 http.rateLimit 读取窗口和次数，拒绝旧字段与非序列化依赖', () => {
+  it('从 http.rateLimit 读取窗口和次数，拒绝错误层级与非序列化依赖', () => {
     expect(KitConfigSchema.parse({
       http: {
         rateLimit: { maxRequests: 2 },
@@ -171,8 +176,32 @@ describe('kit transport config', () => {
     }).success).toBe(false)
   })
 
-  it.each(['HAI_KIT_ACCESS_FILE', 'HAI_KIT_TRUSTEDPROXIES', 'HAI_KIT_RATELIMIT'])('拒绝未迁移的进程变量 %s', (name) => {
+  it.each([
+    'HAI_KIT_SERVER_PORTS',
+    'HAI_KIT_ACCESS_FILE',
+    'HAI_KIT_TRUSTEDPROXIES',
+    'HAI_KIT_RATELIMIT',
+    'HAI_KIT_HTTP_RATELIMITS_MAXREQUESTS',
+  ])('拒绝未知的进程变量 %s', (name) => {
     vi.stubEnv(name, 'legacy')
     expect(() => KitConfigSchema.parse({})).toThrow(name)
   })
+})
+
+it.each([
+  {
+    htpp: {
+      access: { file: './rules.yml' },
+    },
+  },
+  {
+    http: {
+      rateLimits: { maxRequests: 1 },
+    },
+  },
+  {
+    server: { ports: 4000 },
+  },
+])('误写的服务配置不能静默使用默认值 %j', (input) => {
+  expect(KitConfigSchema.safeParse(input).success).toBe(false)
 })

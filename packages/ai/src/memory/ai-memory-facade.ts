@@ -2,6 +2,7 @@
  * @h-ai/ai — Memory 公共入口封装（作用域绑定 + 管理接口 + 空清空保护）
  *
  * 在 Provider 实现的 {@link MemoryCoreOperations} 基础上，封装出对外的 {@link MemoryOperations}：
+ * - `add` / `extract`：显式指定主体时，在调用模型或写入存储前验证；
  * - `scoped(binding)`：返回自动绑定 objectId / scope 的安全实例（多租户推荐入口）；
  * - `admin.clearAll({ confirm })`：唯一的全局清空入口，需显式确认；
  * - `clear`：拒绝空过滤调用，防止「忘记传条件」导致误清全局。
@@ -25,11 +26,15 @@ import { core } from '@h-ai/core'
 import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
 
+function isMemoryObjectId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
 /**
  * 创建绑定作用域的记忆实例：所有操作自动携带 objectId / scope，get/update/remove 自动归属校验。
  */
 function createScopedMemory(memoryCore: MemoryCoreOperations, binding: ScopedMemoryBinding): ScopedMemoryOperations {
-  if (typeof binding.objectId !== 'string' || !binding.objectId.trim())
+  if (!isMemoryObjectId(binding.objectId))
     throw new TypeError(aiM('ai_memoryScopeInvalid'))
   const { objectId, scope } = binding
   const accessScope = { objectId, scope }
@@ -75,6 +80,16 @@ function createScopedMemory(memoryCore: MemoryCoreOperations, binding: ScopedMem
 export function createMemoryOperations(memoryCore: MemoryCoreOperations): MemoryOperations {
   return {
     ...memoryCore,
+    async add(entry) {
+      if (entry.objectId !== undefined && !isMemoryObjectId(entry.objectId))
+        return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
+      return memoryCore.add(entry)
+    },
+    async extract(messages, options) {
+      if (options?.objectId !== undefined && !isMemoryObjectId(options.objectId))
+        return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
+      return memoryCore.extract(messages, options)
+    },
 
     /**
      * 清空记忆（空过滤保护）。
@@ -83,7 +98,7 @@ export function createMemoryOperations(memoryCore: MemoryCoreOperations): Memory
      * 避免误清全局；全局清空必须显式使用 `admin.clearAll({ confirm: true })`。
      */
     async clear(options?: MemoryClearOptions): Promise<HaiResult<void>> {
-      if (options?.objectId !== undefined && (typeof options.objectId !== 'string' || !options.objectId.trim()))
+      if (options?.objectId !== undefined && !isMemoryObjectId(options.objectId))
         return core.err(HaiAIError.MEMORY_STORE_FAILED, aiM('ai_memoryScopeInvalid'))
       const hasFilter = Boolean(options?.objectId?.trim()) || Boolean(options?.types?.length) || Boolean(options?.scope && Object.keys(options.scope).length)
       if (!hasFilter) {
