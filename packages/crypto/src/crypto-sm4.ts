@@ -16,7 +16,7 @@ import type {
   SymmetricOperations,
 } from './crypto-types.js'
 import { core } from '@h-ai/core'
-import { sm4 } from 'sm-crypto-v2'
+import { bytesToHex, hexToBytes, sm4Decrypt, sm4Encrypt, utf8ToBytes } from 'sm-cipher'
 import { cryptoM } from './crypto-i18n.js'
 import { HaiCryptoError } from './crypto-types.js'
 import { base64ToHex, hexToBase64 } from './crypto-utils.js'
@@ -88,7 +88,13 @@ export function createSM4(): SymmetricOperations {
           : undefined
         if (mode === 'cbc' && (!actualIv || !this.isValidIV(actualIv)))
           return core.err(HaiCryptoError.INVALID_IV, cryptoM('crypto_sm4IvInvalid'))
-        const encrypted = sm4.encrypt(data, key, { mode, iv: actualIv, padding: 'pkcs#7' })
+        const encrypted = bytesToHex(sm4Encrypt(utf8ToBytes(data), hexToBytes(key), {
+          mode,
+          iv: actualIv
+            ? hexToBytes(actualIv)
+            : undefined,
+          padding: 'pkcs#7',
+        }))
 
         if (!encrypted) {
           return core.err(
@@ -156,11 +162,12 @@ export function createSM4(): SymmetricOperations {
           return core.err(HaiCryptoError.DECRYPTION_FAILED, cryptoM('crypto_sm4DecryptFailed'))
 
         // 读取原始字节，自行检查完整的 PKCS#7 填充和 UTF-8 编码。
-        const decrypted = sm4.decrypt(input, key, {
+        const decrypted = sm4Decrypt(hexToBytes(input), hexToBytes(key), {
           mode,
-          iv,
+          iv: mode === 'cbc' && iv
+            ? hexToBytes(iv)
+            : undefined,
           padding: 'none',
-          output: 'array',
         })
         const padding = decrypted[decrypted.length - 1]
         if (padding < 1 || padding > 16

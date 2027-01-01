@@ -6,6 +6,18 @@ describe('crypto.symmetric', () => {
     await crypto.init()
   })
 
+  it.each([
+    { mode: 'cbc', iv: '00112233445566778899aabbccddeeff', ciphertext: 'dfa6230bf4f204af894a1359a506224df4b69773a46ca997c0e0ccaf199fc814' },
+    { mode: 'ecb', iv: undefined, ciphertext: '2af0523e99fdd1f4937a3825baa390f6d8969cd039e1db3a4213e1c8bf4c1ffc' },
+  ] as const)('matches an independent SM4 $mode vector', ({ mode, iv, ciphertext }) => {
+    const key = (11).toString(16).padStart(32, '0')
+    const result = crypto.symmetric.encrypt('协议测试 / 🔐', key, { mode, iv })
+    expect(result).toMatchObject({
+      success: true,
+      data: { ciphertext, mode, encoding: 'hex' },
+    })
+  })
+
   // ─── 密钥与 IV 生成 ───
 
   it('should generate key as 32-char hex', () => {

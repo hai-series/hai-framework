@@ -8,7 +8,7 @@
 import type { HaiResult } from '@h-ai/core'
 import type { HashOperations, HashOptions } from './crypto-types.js'
 import { core } from '@h-ai/core'
-import { sm3 } from 'sm-crypto-v2'
+import { bytesToHex, hexToBytes, sm3, sm3Hmac, utf8ToBytes } from 'sm-cipher'
 import { cryptoM } from './crypto-i18n.js'
 import { HaiCryptoError } from './crypto-types.js'
 
@@ -48,14 +48,19 @@ export function createSM3(): HashOperations {
           || (typeof data !== 'string' && !(data instanceof Uint8Array))) {
           return core.err(HaiCryptoError.INVALID_INPUT, cryptoM('crypto_inputInvalid'))
         }
-        let input = data
-        if (typeof data === 'string' && inputEncoding === 'hex') {
+        let input: Uint8Array
+        if (typeof data !== 'string') {
+          input = data
+        }
+        else if (inputEncoding === 'hex') {
           if (data.length % 2 !== 0 || /[^a-f0-9]/i.test(data))
             return core.err(HaiCryptoError.INVALID_INPUT, cryptoM('crypto_sm3HexInvalid'))
           input = hexToBytes(data)
         }
-
-        const result = sm3(input)
+        else {
+          input = utf8ToBytes(data)
+        }
+        const result = bytesToHex(sm3(input))
 
         if (!result) {
           return core.err(
@@ -92,12 +97,7 @@ export function createSM3(): HashOperations {
      */
     hmac(data: string, key: string): HaiResult<string> {
       try {
-        // 底层按 Hex 解析字符串密钥，显式传入 UTF-8 字节以兼容已有认证码。
-        const encoder = new TextEncoder()
-        return core.ok(sm3(encoder.encode(data), {
-          mode: 'hmac',
-          key: encoder.encode(key),
-        }))
+        return core.ok(bytesToHex(sm3Hmac(utf8ToBytes(key), utf8ToBytes(data))))
       }
       catch (error) {
         return core.err(
@@ -125,7 +125,7 @@ export function createSM3(): HashOperations {
      */
     verify(data: string, expectedHash: string): HaiResult<boolean> {
       try {
-        const hashResult = sm3(data)
+        const hashResult = bytesToHex(sm3(utf8ToBytes(data)))
         return core.ok(core.string.constantTimeEqual(hashResult.toLowerCase(), expectedHash.toLowerCase()))
       }
       catch (error) {
@@ -143,23 +143,4 @@ export function createSM3(): HashOperations {
       }
     },
   }
-}
-
-// ─── 辅助函数 ───
-
-/**
- * 内部Hex字节转换，不执行输入校验；上游输入编码约束应在业务边界处理。
- * @param hex - 偶数长度Hex字节文本。
- * @returns 字节数组。
- *
- * @example 模块内部上下文
- * ```ts
- * const bytes = hexToBytes('6869')
- * ```
- */
-function hexToBytes(hex: string): Uint8Array {
-  const bytes = new Uint8Array(hex.length / 2)
-  for (let i = 0; i < bytes.length; i++)
-    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16)
-  return bytes
 }

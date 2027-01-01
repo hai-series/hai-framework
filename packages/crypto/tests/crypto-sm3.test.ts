@@ -8,6 +8,12 @@ describe('crypto.hash', () => {
 
   // ─── 哈希基本功能 ───
 
+  it('matches independent SM3 and HMAC vectors with UTF-8 input', () => {
+    const text = '协议测试 / 🔐'
+    expect(crypto.hash.hash(text)).toEqual({ success: true, data: '56fe4ef6fe5e6616e886c69f3838d6c77b51952a661a7d0baebbe95be007da48' })
+    expect(crypto.hash.hmac(text, '示例')).toEqual({ success: true, data: '2d3632a35615d62815322ac7907020289d60f06e461d4645029f91f2bcd6825d' })
+  })
+
   it('should hash string and produce 64-char hex', () => {
     const hash = crypto.hash.hash('hello')
     expect(hash.success).toBe(true)

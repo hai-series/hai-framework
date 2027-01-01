@@ -12,6 +12,6 @@ export default defineConfig({
   external: [
     '@h-ai/cache',
     '@h-ai/core',
-    'sm-crypto-v2',
+    'sm-cipher',
   ],
 })

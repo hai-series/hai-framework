@@ -26,19 +26,17 @@ packages:
 overrides:
   # 上游仍锁定存在漏洞的间接依赖；只覆盖受影响范围，维持原有 API 与主版本。
   '@hono/node-server@>=2 <2.1.6': 2.2.0
+  # VecDB 写入已生成的向量，不安装 LanceDB 可选的 OpenAI 客户端。AI 模块使用自己的直接依赖。
+  '@lancedb/lancedb>openai:optional': '-'
   '@modelcontextprotocol/sdk@1>hono@>=4 <4.13.28': 4.13.28
   '@types/node': ^26.6.12
   body-parser@>=2 <2.4.0: 2.4.0
   cross-spawn@>=7 <7.1.1: 7.1.2
   css-select@6>css-what: 8.1.0
   css-select@6>domutils: 4.1.2
-  # d3-shape@3（layerchart 图表依赖）需要 d3-path@3 的 `Path` 导出；强制统一到 3.1.1，
-  # 消除 d3-shape@1.3.7 引入的 d3-path@1.0.9 嵌套冲突（否则应用打包报 MISSING_EXPORT "Path"）。
-  d3-path: 3.1.1
   dompurify@>=3 <3.5.0: 3.5.2
   es-toolkit@>=1 <1.53.1: 1.54.0
   esbuild@<0.28.1: 0.28.2
-  eslint-plugin-yml: 3.10.1
 
   fast-uri@>=3 <3.1.9: 3.1.9
 
@@ -169,6 +167,7 @@ catalog:
   '@types/ws': ^8.18.2
   '@types/yauzl': 3.4.0
   '@typescript/native': npm:typescript@^7.1.2
+  '@wooorm/starry-night': ^3.12.0
   altcha: ^3.9.2
   apache-arrow: 21.2.0
 
@@ -263,7 +262,7 @@ catalog:
   # ---------------------------------------------------------------------------
   # 加密
   # ---------------------------------------------------------------------------
-  sm-crypto-v2: ^2.0.2
+  sm-cipher: 1.0.3
   svelte: ^5.63.0
   svelte-check: ^4.8.2
   svelte-eslint-parser: ^1.13.0

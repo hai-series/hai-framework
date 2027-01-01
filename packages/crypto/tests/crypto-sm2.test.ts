@@ -41,6 +41,15 @@ describe('crypto.asymmetric', () => {
     expect(result).toEqual({ success: true, data: true })
   })
 
+  // 由独立实现用上方公开测试点生成，覆盖两种密文排列和多字节明文。
+  it.each([
+    { cipherMode: 0, ciphertext: 'e33644284625ba8ebc65355e4328a975990db3ce8fd4e319a8d0a07a84abd9ef6390608504a4a0aeab2993df3e50e10a70b01edbaf641f39cd781d439118515cd49afaca2e1029df5a4fb5cfc38177941fe72b1f68ac753c5e407ad4d3620a403991b3d3d11d1f89f9d6aba21226a6fa033af9' },
+    { cipherMode: 1, ciphertext: 'e94ae2b9d90659166ee89d7f7c5c459c48b5ba81384d753a796016abcee6a999969305e54f6476c35798ac88f96ac00ce2ac05cd6d01c473997079d070d7c83b3d7794f6ac211e448a19a5a1652ad793346b8cc0fc09f4b3957ef4b158766bb35bbfc22cc4b8c5f8f2b559445e00bb5215e737' },
+  ] as const)('decrypts an interoperable SM2 ciphertext with cipherMode=$cipherMode', ({ cipherMode, ciphertext }) => {
+    const result = crypto.asymmetric.decrypt(ciphertext, (11).toString(16).padStart(64, '0'), { cipherMode })
+    expect(result).toEqual({ success: true, data: '协议测试 / 🔐' })
+  })
+
   it('handles an unprefixed public key whose X coordinate itself starts with 04', () => {
     const publicKey = legacyPublicKey
     const privateKey = (11).toString(16).padStart(64, '0')

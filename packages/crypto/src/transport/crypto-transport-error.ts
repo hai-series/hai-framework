@@ -17,7 +17,7 @@ import { TRANSPORT_PROTOCOL } from './crypto-transport-types.js'
  */
 export class TransportTimeError extends Error {
   readonly code = HaiCryptoError.TRANSPORT_TIME_INVALID.code
-  /** 已认证响应中的服务端追踪编号，旧版响应可省略。 */
+  /** 已认证响应中的服务端追踪编号，仅在格式有效时提供。 */
   readonly traceId?: string
 
   constructor(readonly context: TransportMessageContext | undefined, readonly serverTime: number, traceId?: string) {

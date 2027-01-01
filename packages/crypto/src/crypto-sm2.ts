@@ -9,7 +9,7 @@ import type { HaiResult } from '@h-ai/core'
 
 import type { AsymmetricEncryptOptions, AsymmetricOperations, KeyPair, SignOptions } from './crypto-types.js'
 import { core } from '@h-ai/core'
-import { sm2 } from 'sm-crypto-v2'
+import { bytesToHex, generateKeyPair, hexToBytes, sm2Decrypt, sm2Encrypt, sm2Sign, sm2Verify, utf8ToBytes } from 'sm-cipher'
 import { cryptoM } from './crypto-i18n.js'
 import { isValidSM2PublicKey } from './crypto-public-key.js'
 import { HaiCryptoError } from './crypto-types.js'
@@ -46,10 +46,10 @@ export function createSM2(): AsymmetricOperations {
      */
     generateKeyPair(): HaiResult<KeyPair> {
       try {
-        const keyPair = sm2.generateKeyPairHex()
+        const keyPair = generateKeyPair()
         return core.ok({
-          publicKey: keyPair.publicKey,
-          privateKey: keyPair.privateKey,
+          publicKey: bytesToHex(keyPair.publicKey),
+          privateKey: bytesToHex(keyPair.privateKey),
         })
       }
       catch (error) {
@@ -91,7 +91,7 @@ export function createSM2(): AsymmetricOperations {
 
       try {
         const { cipherMode = 1, outputFormat = 'hex' } = options
-        // 底层将认证失败与合法空明文都表示为空串，原语拒绝空输入以保持失败可判定。
+        // 密文中必须包含至少一个明文字节，与解密入口的长度校验一致。
         if (typeof data !== 'string' || data.length === 0
           || (cipherMode !== 0 && cipherMode !== 1) || (outputFormat !== 'hex' && outputFormat !== 'base64')) {
           return core.err(HaiCryptoError.INVALID_INPUT, cryptoM('crypto_inputInvalid'))
@@ -100,7 +100,7 @@ export function createSM2(): AsymmetricOperations {
         const key = publicKey.length === 130
           ? publicKey
           : `04${publicKey}`
-        const encrypted = sm2.doEncrypt(data, key, cipherMode)
+        const encrypted = bytesToHex(sm2Encrypt(utf8ToBytes(data), hexToBytes(key), cipherMode))
 
         if (!encrypted) {
           return core.err(
@@ -166,9 +166,10 @@ export function createSM2(): AsymmetricOperations {
         if (input.length <= 192 || input.length % 2 !== 0 || /[^a-f0-9]/i.test(input))
           return core.err(HaiCryptoError.DECRYPTION_FAILED, cryptoM('crypto_sm2DecryptFailed'))
 
-        const decrypted = sm2.doDecrypt(input, privateKey, cipherMode, { output: 'string' })
+        const bytes = sm2Decrypt(hexToBytes(input), hexToBytes(privateKey), cipherMode)
+        const decrypted = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
 
-        if (typeof decrypted !== 'string' || decrypted.length === 0) {
+        if (decrypted.length === 0) {
           return core.err(
             HaiCryptoError.DECRYPTION_FAILED,
             cryptoM('crypto_sm2DecryptFailed'),
@@ -216,7 +217,10 @@ export function createSM2(): AsymmetricOperations {
 
       try {
         const { hash = true, userId = '1234567812345678' } = options
-        const signature = sm2.doSignature(data, privateKey, { hash, userId })
+        const signature = bytesToHex(sm2Sign(utf8ToBytes(data), hexToBytes(privateKey), {
+          hash,
+          userId: utf8ToBytes(userId),
+        }))
 
         if (!signature) {
           return core.err(
@@ -275,8 +279,10 @@ export function createSM2(): AsymmetricOperations {
         const key = publicKey.length === 130
           ? publicKey
           : `04${publicKey}`
-        const isValid = sm2.doVerifySignature(data, signature, key, { hash, userId })
-        return core.ok(!!isValid)
+        return core.ok(sm2Verify(utf8ToBytes(data), hexToBytes(signature), hexToBytes(key), {
+          hash,
+          userId: utf8ToBytes(userId),
+        }))
       }
       catch (error) {
         return core.err(

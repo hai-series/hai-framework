@@ -1,10 +1,15 @@
 {
   "name": "@h-ai/ui",
   "type": "module",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "description": "Hai Framework UI component library for Svelte 5 Runes.",
   "license": "Apache-2.0",
   "svelte": "./dist/index.js",
+  "sideEffects": [
+    "**/*.css",
+    "**/code-editor.js",
+    "**/*worker.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -170,6 +175,7 @@
     "@rrweb/record": "catalog:",
     "@rrweb/replay": "catalog:",
     "@shikijs/langs": "catalog:",
+    "@wooorm/starry-night": "catalog:",
     "altcha": "catalog:",
     "bits-ui": "catalog:",
     "cron-parser": "catalog:",
