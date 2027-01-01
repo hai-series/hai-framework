@@ -17,7 +17,7 @@
 | Dependency | Purpose | When required | Setup order |
 | --- | --- | --- | --- |
 | `svelte`, `@sveltejs/kit` | Host components and request hooks | Required for Kit | Set up a Svelte 5 project, then register hooks and routes |
-| `@sveltejs/adapter-node` or `@sveltejs/adapter-static` | Build a Node service or static site | Choose the deployment target | Install the selected adapter before building. For Node SSR, include `sm-crypto-v2@2.0.2` in the application's production dependencies |
+| `@sveltejs/adapter-node` or `@sveltejs/adapter-static` | Build a Node service or static site | Choose the deployment target | Install the selected adapter before building. |
 | `vite`, `@sveltejs/vite-plugin-svelte` | Build the SvelteKit app and preprocess components | For the Orders Console tutorial. Use `@tailwindcss/vite` when the app uses Tailwind | Install the build tooling and configure Vite and SvelteKit before building |
 | `@h-ai/core`, `@h-ai/api-contract` | Provide request utilities, result types, and route contracts | Installed with Kit | Use contracts directly. The application loads its Core configuration |
 | `zod` | Define validation rules for route input | Installed with Kit. Import it directly to write your own schemas | Define the schema and pass it to the appropriate `kit.validate` method |
@@ -164,7 +164,7 @@ export {}
 | `auth.cookieName` / `protectedPaths` / `publicPaths` / `loginUrl` | Cookie defaults to `hai_access_token` | Set public and protected routes using deployed paths. Public paths take precedence. |
 | `guards` / `middleware` / `onError` | Optional. The default handler returns a safe 500 response. | Runs business guards after authentication and custom middleware after built-in logging and rate limiting. |
 | `http.rateLimit.store` / `windowMs` / `maxRequests` / `keyGenerator` / `onLimitReached` | Omitted or `false` disables rate limiting. An atomic store is required when enabled. Defaults are 60,000 ms and 100 requests. | The default trusted-IP limit runs before transport handling and session verification. A custom `keyGenerator` runs after session resolution and the guard checks. Exceeding the limit returns 429 by default. See the [rate-limit example](#rate-limit-example). |
-| `logging` / `logging.logBody` | Logging is on and `logBody` is off by default | `logBody: true` adds only the `hasBody` boolean, which indicates whether the request has a body stream. Kit leaves the body unread and out of the log. |
+| `logging` / `logging.logBody` | Logging is on and `logBody` is off by default | `logBody: true` adds only the `hasBody` boolean, which indicates whether the request has a body stream. Kit leaves the body unread and out of the log. Response logs include status and duration. Kit excludes response headers. |
 | `crypto.encryptedCookies` / `crypto.cookieEncryptionKey` | Disabled when omitted. The cookie key can also come from `HAI_KIT_COOKIE_KEY`. | Enables authenticated encryption for named cookies. |
 | `transport` | Disabled when omitted or `false` | Pass initialized `crypto`, the server key ring, and the shared registration store. See [transport arguments](#kit-transport-arguments). |
 | `a2a` | Disabled by default. Pass the result of `ai.a2a.createHttpHandler()`. | Mount the Agent Card and JSON-RPC endpoints. The shared handler defines the paths and authentication. |

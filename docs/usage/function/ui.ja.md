@@ -102,9 +102,26 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 import { ui } from '@h-ai/ui/auto-import'
 
 export default {
-  // Install the Hai UI preprocessor before Vite's Svelte preprocessor. It supplies imports for Hai components in templates.
-  preprocess: [ui.autoImport(), vitePreprocess()],
+  preprocess: [vitePreprocess(), ui.autoImport()],
 }
+```
+
+<a id="vite-client"></a>
+
+#### Vite のクライアントビルドを設定する
+
+既存のプラグインを残して `vite.config.ts` に以下の設定を追加します。開発時には共通の依存関係を事前にバンドルし、本番ではクライアントのコードを機能ごとに分割します。SvelteKit のサーバー側はアダプターの設定を維持します。`vitePreprocess()` の後に `ui.autoImport()` を実行し、変換済みのテンプレートを処理してください。
+
+```ts
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  environments: {
+    client: { build: haiClientBuild },
+  },
+  optimizeDeps: { exclude: [...haiOptimizeExclude], include: [...haiPrebundledDeps] },
+})
 ```
 
 #### 利用例：テーマを読み込み必要に応じてモバイル領域を配置する
@@ -526,7 +543,7 @@ export function resetQuery() {
   columns={[{ key: 'id', label: '注文', aggregate: 'count' }]}
   isRowExpandable={order => order.items.length > 0}>
   {#snippet rowDetail(order)}
-    {@const page = pages[order.id] ?? 1}
+    {const page = $derived(pages[order.id] ?? 1)}
     <DataTable keyField="sku" data={order.items.slice((page - 1) * 2, page * 2)}
       columns={[{ key: 'sku', label: '商品' },
         { key: 'qty', label: '数量', sortable: true, aggregate: ['sum', 'avg'] }]}>
@@ -1939,7 +1956,7 @@ import { DEFAULT_LOCALE, DEFAULT_LOCALES, ui } from '@h-ai/ui/i18n'
 | `ui.cn(...classes)` | 条件付きのクラス名を結合 | `classes` は順に連結する可変個のクラス名です。偽値は無視します。 | `string` | `ui.cn("flex", active && "text-primary")` |
 | `ui.getDataAttributes(props)` | data-* 属性だけを引き継ぐ | `props` は `data-*` 属性の抽出元となるコンポーネント属性です。 | `ForwardedDataAttributes` | `ui.getDataAttributes({ "data-testid": "save" })` |
 | `ui.generateId(prefix?)` | 画面要素用の識別子を作成 | `prefix` は生成する DOM ID の接頭辞です。省略時は UI ライブラリの既定値を使います。 | `string` | `ui.generateId("field")` |
-| `ui.portal(node, target?)` | マウント済みノードを指定先へ移動 | `node` は移動する DOM 要素です。`target` は移動先の要素またはセレクターで、既定は `document.body` です。 | `Svelte action result with cleanup` | `ui.portal(node, document.body)` |
+| `ui.portal(node, target?)` | マウント済みノードを指定先へ移動 | `node` は移動する DOM 要素です。`target` は移動先の要素またはセレクターで、既定は `document.body` です。 | `ノードを取り除くクリーンアップ関数` | `{@attach ui.portal}` |
 | `ui.detectPlatform()` | 現在の端末種別を検出 | 引数はありません。 | `Platform` | `ui.detectPlatform()` |
 | `ui.isMobile()` | モバイル端末か確認 | 引数はありません。 | `boolean` | `ui.isMobile()` |
 | `ui.isNativeApp()` | ネイティブアプリ内で動作しているか確認 | 引数はありません。 | `boolean` | `ui.isNativeApp()` |

@@ -27,7 +27,8 @@
 ## Runes 与响应式
 
 - 状态：`let count = $state(0)`，禁止用普通 `let` 表达可变响应状态。
-- 派生：`$derived(...)` 优先于 `$effect` 写回赋值。
+- 派生：`$derived(...)` 优先于 `$effect` 写回赋值。块内派生值用 `{const label = $derived(item.name)}`。
+- 条件类名用 `class` 对象或数组。DOM 监听与挂载用 `{@attach fn}`，在附件返回的清理函数中释放资源。
 - `$effect` 只用于副作用（订阅 / 监听 / 清理），返回值用于 cleanup。
 
 ## Props 与事件

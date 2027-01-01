@@ -18,6 +18,8 @@ CLI 生成的独立 API 服务用 Core 加载 `config/_serv.yml`，并通过 `Se
 
 生成的独立 API 服务和 Fullstack 服务在各自的 `_serv.yml` 中显式绑定了服务器地址、端口、API 前缀、代理、CORS 和所启用的传输字段。路由预算等可选字段可以通过已注册的 Schema 使用环境覆盖。例如 `HAI_SERV_TRANSPORT_ROUTEPLAINTEXTBYTES` 接收 JSON 路径映射。`http.docs.requireAuth` 只在启用 docs 对象时有意义。调整后重启服务，修改部署探针或网关路由时一并更新部署。
 
+配置根节点、`server` 和 `http` 只接受清单内的字段。启动和部署预检会拒绝这些层级的未知字段或拼错的环境变量。限流放在 `http.rateLimit`，例如 `HAI_SERV_HTTP_RATELIMIT_MAXREQUESTS`。独立变量 `HAI_SERV_REFRESH_COOKIE_SECURE` 由应用单独读取。
+
 <a id="configuration-fields"></a>
 
 ## 配置清单

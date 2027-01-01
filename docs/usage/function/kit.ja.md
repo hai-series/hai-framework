@@ -17,7 +17,7 @@
 | 依存先 | 用途 | 利用条件 | 初期化順序 |
 | --- | --- | --- | --- |
 | `svelte`、`@sveltejs/kit` | コンポーネントとリクエストフックの実行環境を提供 | Kit の利用時に必須 | Svelte 5 プロジェクトを用意してからフックとルートを登録 |
-| `@sveltejs/adapter-node` または `@sveltejs/adapter-static` | Node サービスまたは静的サイトを生成 | デプロイ先に応じて選択 | アダプターを導入してからビルド。Node SSR では `sm-crypto-v2@2.0.2` をアプリの本番依存関係に追加 |
+| `@sveltejs/adapter-node` または `@sveltejs/adapter-static` | Node サービスまたは静的サイトを生成 | デプロイ先に応じて選択 | アダプターを導入してからビルド |
 | `vite`、`@sveltejs/vite-plugin-svelte` | SvelteKit アプリのビルドとコンポーネントの前処理を実行 | 注文運用コンソールのチュートリアルで使用。アプリで Tailwind を使う場合は `@tailwindcss/vite` も導入 | ビルド用の依存関係を入れ、Vite と SvelteKit を設定してからビルド |
 | `@h-ai/core`、`@h-ai/api-contract` | リクエスト用の機能、結果型、API 契約を提供 | Kit とともにインストール | 契約はそのまま使用。Core の設定はアプリで読み込む |
 | `zod` | ルート入力の検証ルールを定義 | Kit とともにインストール。独自のスキーマを定義する場合は直接インポート | スキーマを定義して対応する `kit.validate` のメソッドに渡す |
@@ -170,7 +170,7 @@ export {}
 | `auth.cookieName` / `protectedPaths` / `publicPaths` / `loginUrl` | Cookie の既定は `hai_access_token` | 公開・保護ルートは配置後の実パスで指定。公開ルートが優先。 |
 | `guards` / `middleware` / `onError` | 任意。既定の処理は安全な 500 応答を返す。 | 認証後に業務ガード、組み込みログと回数制限の後にカスタムミドルウェアを実行。 |
 | `http.rateLimit.store` / `windowMs` / `maxRequests` / `keyGenerator` / `onLimitReached` | 省略または `false` で無効。有効時はアトミックなストアが必要。既定は 60,000 ms と 100 回。 | 既定の IP 制限は通信処理とセッション検証の前に適用。独自の `keyGenerator` はセッションの解決とガード通過後に実行。超過時は既定で 429。[レート制限の利用例](#rate-limit-example)を参照。 |
-| `logging` / `logging.logBody` | 既定でログ有効、`logBody` は無効 | `logBody: true` は本文ストリームの有無を示す真偽値 `hasBody` だけを追加。本文の読み取りや記録は行わない。 |
+| `logging` / `logging.logBody` | 既定でログ有効、`logBody` は無効 | `logBody: true` は本文ストリームの有無を示す真偽値 `hasBody` だけを追加。本文の読み取りや記録は行わない。 レスポンスのログにはステータスと所要時間を記録し、レスポンスヘッダーは含めません。 |
 | `crypto.encryptedCookies` / `crypto.cookieEncryptionKey` | 未指定時は暗号化無効。Cookie 鍵は `HAI_KIT_COOKIE_KEY` からも読み込める。 | 指定の Cookie を認証付きで暗号化。 |
 | `transport` | 省略時または `false` で無効 | 初期化済みの `crypto`、サーバーの鍵リング、共有登録ストアを渡します。[通信引数](#kit-transport-arguments)を参照してください。 |
 | `a2a` | 既定で無効。`ai.a2a.createHttpHandler()` の戻り値を渡します。 | Agent Card と JSON-RPC をマウントします。パスと認証は共通の処理器で設定します。 |

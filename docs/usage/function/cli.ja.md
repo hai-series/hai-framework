@@ -76,7 +76,7 @@ pnpm dev
 | `--no-install` | `create`、`add` | ファイルや依存宣言を先に書き、インストールを省略。あとでワークスペースのルートから導入できる |
 | `--no-deploy` | `create` | デプロイツールと初期 `hai.json.deploy` を省略。ビルド設定は生成される |
 | `--no-git`、`--git-remote <url>` | `create` | 既定で Git を初期化。`origin` を設定する場合は HTTPS URL または `git@host:path` を渡す |
-| `[module]` | `add` | `iam`、`db`（別名 `reldb`）、`cache`、`ai`、`storage`、`crypto`、`kit`、`ui`、`deploy`、`vecdb`、`datapipe`、`tools`、`reach`、`feedback`、`scheduler`、`audit`、`payment`、`capacitor`、`api-client` |
+| `[module]` | `add` | `iam`、`db`、`cache`、`ai`、`storage`、`crypto`、`kit`、`ui`、`deploy`、`vecdb`、`datapipe`、`tools`、`reach`、`feedback`、`scheduler`、`audit`、`payment`、`capacitor`、`api-client` |
 | `-f, --force` | `init` | 対象パッケージで認識されたモジュールの YAML を再生成。デプロイ設定と AI ガイドは不足分を補う |
 
 | テンプレート | 生成される構成 |

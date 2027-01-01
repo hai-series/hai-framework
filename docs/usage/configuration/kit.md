@@ -18,6 +18,8 @@ CLI 生成的 SvelteKit 服务通过 Core 加载 `config/_kit.yml` 并用 `KitCo
 
 示例管理台的 `_kit.yml` 显式绑定了代理、访问策略、监听和传输参数。生成的 SvelteKit 模板按启用的功能配置传输，用 Core 和 Schema 识别 `HAI_KIT_` 覆盖。生成项目的 `pnpm start` 使用 adapter-node，它直接读取 `HOST` 和 `PORT`，默认为 `0.0.0.0:3000`。自定义 Node 启动器可以使用解析后的 `server` 设置。修改后重启服务。
 
+配置根节点、`server` 和 `http` 只接受清单内的字段。启动和部署预检会拒绝这些层级的未知字段或拼错的环境变量。限流放在 `http.rateLimit`，例如 `HAI_KIT_HTTP_RATELIMIT_MAXREQUESTS`。独立变量 `HAI_KIT_COOKIE_KEY` 由应用单独读取。
+
 <a id="configuration-fields"></a>
 
 ## 配置清单

@@ -18,6 +18,8 @@ Core で読み込むときは、`HAI_SERV_<フィールドパス>` が YAML を�
 
 生成した独立 API と Fullstack のサーバーは、それぞれの `_serv.yml` で待ち受け先、API プレフィックス、プロキシ、CORS、有効な通信暗号化の設定を環境変数に対応付けています。登録したスキーマで任意項目も上書きできます。たとえば `HAI_SERV_TRANSPORT_ROUTEPLAINTEXTBYTES` には JSON のパスマップを指定します。`http.docs.requireAuth` は docs オブジェクトを有効にしたときに適用されます。変更後はサーバーを再起動し、ゲートウェイのルートやプローブを変更した場合はデプロイ設定も更新します。
 
+ルート、`server`、`http` では一覧の項目だけを指定できます。起動時とデプロイ前に、これらの階層で未知の項目や環境変数名の誤りを検出します。レート制限は `http.rateLimit` の下に置きます。例えば `HAI_SERV_HTTP_RATELIMIT_MAXREQUESTS` を使います。`HAI_SERV_REFRESH_COOKIE_SECURE` はアプリが個別に読み取ります。
+
 <a id="configuration-fields"></a>
 
 ## 設定一覧

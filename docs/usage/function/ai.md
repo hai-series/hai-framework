@@ -927,6 +927,8 @@ const manager = ai.context.createManager({
 
 ##### 记忆写入、筛选与注入选项
 
+`ai.memory.add` 和 `ai.memory.extract` 可省略 `objectId`。显式传入时必须是非空且不全为空白的字符串，否则返回 `INVALID_REQUEST`，不会调用模型或写入数据。
+
 | 输入对象或方法 | 字段 | 默认值、条件与结果 |
 | --- | --- | --- |
 | `ScopedMemoryBinding`、`MemoryAccessScope` | `objectId`、`scope` | 主体 ID 必填，由服务端认证态得出。可选作用域如 `{ topicId: 'shipping' }` 按键值限定所有可见记录。`get/update/remove` 接收记忆 ID，处理外部 ID 时传可信访问范围 |

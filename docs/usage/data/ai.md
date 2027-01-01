@@ -1047,7 +1047,7 @@ grant-42 允许摘要所述的读取项目文件操作，expires 后不再使用
 | --- | --- | --- |
 | `ai.knowledge.ingest`、`ingestBatch` | `hai_ai_knowledge` | 发布后搜索使用文档的当前版本。撤销文档或集合后先隐藏，再清理相应向量。 |
 | 内置 `ai.memory` | `hai_m_<namespace>_<owner>`，`namespace` 默认为 `default` | 关系库持久化 32 位小写十六进制归属 ID。首次有向量写入时创建集合。删除或替换后由待办和巡检回收不再被引用的点。 |
-| Mem0 | `hai_ai_memory` | Mem0 负责向量写入、召回与清理。持久化使用独立配置的 Qdrant。 |
+| Mem0 | `hai_ai_memory` | 持久化使用 Qdrant。以 `user_id` 判定归属，`data` 保存正文。更新要求非空的 `hai_revision`，并检查写入时版本是否一致。传入 `metadata: {}` 会清空 `hai_metadata`，包括分类。 |
 
 下面是写入 [VecDB](vecdb.md) 的知识分块节选。这里的集合维度为 3。生产集合的向量长度由实际嵌入模型决定。
 

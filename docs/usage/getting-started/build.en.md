@@ -73,9 +73,9 @@ Stop A and sign in again on B. Record a write and its read-back. After restartin
 
 <a id="stored-text-and-time"></a>
 
-### Upgrade existing text and timestamp columns
+### Check long text and vision record columns
 
-Apply only the changes relevant to your tables. Stop writers and queue consumers, back up the data, index definitions and matching app version, and rehearse on a copy. `IF NOT EXISTS` leaves existing columns unchanged. H5 requires a nullable `vision_records.user_id`. Add it first if missing and leave unknown owners NULL. Check that each `created_at` is a valid, nonnegative epoch millisecond value within the safe integer range. Numeric text may have an all-zero fractional part. Investigate other formats before converting.
+Stop writers and queue consumers. Back up data, index definitions and application artifacts, then rehearse changes on a copy. `IF NOT EXISTS` leaves existing columns unchanged.
 
 For MySQL, run only the statements for tables present in this database. The example uses the sample names and nullability. Column changes commit implicitly.
 
@@ -84,14 +84,13 @@ ALTER TABLE partner_leads MODIFY message LONGTEXT NOT NULL;
 ALTER TABLE hai_reach_template MODIFY body LONGTEXT NOT NULL;
 ALTER TABLE hai_reach_send_log
   MODIFY body LONGTEXT NULL, MODIFY vars_json LONGTEXT NULL, MODIFY extra_json LONGTEXT NULL;
-UPDATE vision_records SET created_at = SUBSTRING_INDEX(created_at, '.', 1)
-  WHERE created_at REGEXP '^[0-9]+[.]0+$';
 ALTER TABLE vision_records
   MODIFY prompt LONGTEXT NULL, MODIFY analysis LONGTEXT NOT NULL,
-  MODIFY tags_json LONGTEXT NOT NULL, MODIFY created_at BIGINT NOT NULL;
+  MODIFY tags_json LONGTEXT NOT NULL, MODIFY confidence DOUBLE NULL,
+  MODIFY created_at BIGINT NOT NULL;
 ```
 
-PostgreSQL and SQLite keep long text in `TEXT`. On PostgreSQL, run `ALTER TABLE vision_records ALTER COLUMN created_at TYPE BIGINT USING created_at::numeric::bigint`. In a SQLite transaction, create a replacement table using the new definition, copy named columns with `CAST(created_at AS INTEGER)`, compare counts and values, replace the table and recreate `idx_vision_records_user_created(user_id, created_at)` and any custom indexes and triggers.
+H5 checks `vision_records` on startup. Keep `user_id` nullable. Rows without an owner stay private. Store `created_at` as a non-null, nonnegative integer count of milliseconds since the epoch within the safe date range. Use `BIGINT` on MySQL and PostgreSQL and `INTEGER` on SQLite. The nullable `confidence` column uses `DOUBLE`, `DOUBLE PRECISION` and `REAL`, respectively. Store a missing score as `NULL`. Scores range from 0 to 1 inclusive. PostgreSQL and SQLite use `TEXT` for long content. Check `idx_vision_records_user_created(user_id, created_at)`. A schema mismatch stops startup and leaves existing data unchanged.
 
 Before resuming writes, check owners, row counts, history order, long text and pending notifications. If verification fails, keep writers stopped and restore the backup and matching app version. Export and reconcile any newer long values before rollback to avoid truncation.
 

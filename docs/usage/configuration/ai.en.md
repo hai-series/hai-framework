@@ -198,7 +198,7 @@ When restoring a failed deployment, recover collection ownership from the databa
 | `audio.models[].provider` | `openai` / `mimo` / `qwen` / `doubao` / `whisper` / `indextts` | Audio provider protocol. |
 | `audio.models[].operations` | array of `transcribe` / `synthesize` (≥1) | Allowed transcription and synthesis operations. Unsupported operations fail before sending a request. |
 | `audio.models[].apiKey`<br>`audio.models[].baseUrl` | ?secret<br>?string | Model credential and endpoint. Self-hosted Whisper and IndexTTS require an endpoint. |
-| `audio.models[].appKey`<br>`audio.models[].accessKey`<br>`audio.models[].resourceId` | ?secret<br>?secret<br>?string | Doubao legacy ASR credentials and resource ID. Fallbacks are `VOLC_APP_KEY`, `VOLC_ACCESS_KEY` and the platform resource for the operation. |
+| `audio.models[].resourceId` | ?string | Doubao defaults to `volc.bigasr.sauc.duration` for recognition and `seed-tts-2.0` for synthesis. Both use `X-Api-Key` authentication. Set the model’s `apiKey` or provide `HAI_AI_AUDIO_DOUBAO_APIKEY` or `VOLC_API_KEY`. |
 | `audio.models[].workspaceId`<br>`image.models[].workspaceId` | ?string | DashScope workspace ID. |
 | `audio.models[].timeout` | number > 0 = `60000` ms | Model request timeout. |
 | `audio.inheritLlmApiKey` | boolean = `false` | Permits inheritance from the global LLM key when the entry has no key. Otherwise uses provider environment fallbacks. |

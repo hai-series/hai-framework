@@ -16,6 +16,8 @@ When Core loads this configuration, `HAI_KIT_<FIELD_PATH>` can override YAML. Fo
 
 The example admin console explicitly binds proxy, access, listener, and transport settings in `_kit.yml`. The SvelteKit template configures transport for the selected features and uses Core and the schema to read `HAI_KIT_` overrides. In a generated project, `pnpm start` uses adapter-node, which reads `HOST` and `PORT` directly and defaults to `0.0.0.0:3000`. A custom Node launcher can use the parsed `server` settings. Restart the service after changes.
 
+The root, `server` and `http` accept only the listed fields. Startup and deployment checks reject unknown fields and misspelled environment variables at these levels. Set rate limits under `http.rateLimit`, for example with `HAI_KIT_HTTP_RATELIMIT_MAXREQUESTS`. The application reads `HAI_KIT_COOKIE_KEY` separately.
+
 <a id="configuration-fields"></a>
 
 ## Configuration reference

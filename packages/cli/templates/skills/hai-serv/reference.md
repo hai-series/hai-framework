@@ -33,6 +33,8 @@
 
 ## 使用步骤
 
+配置根节点、`server` 和 `http` 只接受清单内的字段。启动和部署预检会拒绝这些层级的未知字段或拼错的环境变量。限流放在 `http.rateLimit`，例如 `HAI_SERV_HTTP_RATELIMIT_MAXREQUESTS`。独立变量 `HAI_SERV_REFRESH_COOKIE_SECURE` 由应用单独读取。
+
 ### 1. 安装依赖
 
 ```typescript
@@ -676,6 +678,8 @@ HTTP 审计、限流、CORS、租户头校验等跨 route 能力继续放在
 | handler 未处理异常被 route 实现器捕获              | 200       | INTERNAL_ERROR 失败 HaiResult，`error.httpStatus=500`                     |
 | oRPC contract 输入 schema 校验失败（handler 之前） | 400       | 本地化失败体，`error.httpStatus=400` 与字段错误                           |
 | handler 内 `serv.validateInputOrFail(...)` 失败    | 200       | 失败 HaiResult，`error.httpStatus=400` 与字段错误                         |
+
+契约输入校验失败时从 `error.cause` 读取字段列表。数组元素路径如 `keys.1`，默认校验消息按请求语言翻译，Schema 显式给出的消息原样保留。自定义消息应使用可公开的本地化文案，避免拼入输入值。业务主动抛出的 `BAD_REQUEST` 保留其错误数据结构。
 
 HTTP middleware、自定义 Response、refresh-cookie、OpenAPI 入口权限和 transport 协议错误分别按自身响应契约处理，可返回真实 HTTP 4xx/5xx。`@h-ai/api-client` 在真实 HTTP 401 或 HTTP 200 的有效失败 HaiResult（`success=false`、字符串 `error.code/message`、`error.httpStatus=401`）后自动刷新，成功后只重试一次；内置登录、注册和配置的刷新路径除外，403/500 不刷新。启用 transport 时刷新和重试复用加密链路，不能手写明文刷新请求。
 

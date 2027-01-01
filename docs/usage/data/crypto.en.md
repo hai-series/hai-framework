@@ -68,9 +68,9 @@ A request issued at 00:00 keeps its marker until 01:01 (`issuedAt + 3660000` ms)
 
 <a id="replay-window-upgrade"></a>
 
-#### Enable a longer request lifetime after upgrading
+#### Changing the request lifetime
 
-To use a request lifetime above the previous 600-second limit, upgrade all nodes using the original settings first. Records created by the previous version have their own expiration times. After the last old node stops accepting requests, wait until requests accepted by old nodes would also expire under the new lifetime, then raise the setting on all nodes. For a new lifetime of 3600 seconds, wait 66 minutes to cover the previous maximum future skew of 300 seconds and a 60-second clock margin.
+Keep clocks, time settings and the shared registry consistent across all nodes. Before extending the request lifetime, verify how long used request IDs are retained. If retention does not cover the new window, pause requests until all previously accepted requests have expired under the new window. Keep existing records and switch all nodes together.
 
 <a id="cache-crypto-registration"></a>
 

@@ -271,7 +271,7 @@ m('welcome', { params: { name: '张三' } }) // "欢迎，张三"
 | 方法 | 签名 | 说明 |
 |------|------|------|
 | `createPrefixedZodMessageGetter` | `(prefix, getMessage) => ZodMessageGetter` | 按模块前缀自动派生 `serv_validation*` / `kit_validation*` 这类消息 key |
-| `mapZodErrorToFormErrors` | `(error, getMessage) => ValidationFormError[]` | 一步完成提取 + 本地化 + 扁平化 |
+| `mapZodErrorToFormErrors` | `(error, getMessage) => ValidationFormError[]` | 读取 Zod 4 校验失败时的 `error.issues`，返回本地化字段错误 |
 
 ```typescript
 

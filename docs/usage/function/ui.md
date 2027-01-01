@@ -110,9 +110,26 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 import { ui } from '@h-ai/ui/auto-import'
 
 export default {
-  // Install the Hai UI preprocessor before Vite's Svelte preprocessor. It supplies imports for Hai components in templates.
-  preprocess: [ui.autoImport(), vitePreprocess()],
+  preprocess: [vitePreprocess(), ui.autoImport()],
 }
+```
+
+<a id="vite-client"></a>
+
+#### 配置 Vite 客户端构建
+
+在 `vite.config.ts` 中合并以下配置，保留项目已有的插件。开发时预打包常用依赖，生产构建按功能拆分客户端代码。SvelteKit 的服务端构建继续使用适配器设置。先执行 `vitePreprocess()`，再用 `ui.autoImport()` 处理转换后的模板。
+
+```ts
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  environments: {
+    client: { build: haiClientBuild },
+  },
+  optimizeDeps: { exclude: [...haiOptimizeExclude], include: [...haiPrebundledDeps] },
+})
 ```
 
 #### 场景：样式依赖
@@ -556,7 +573,7 @@ export function resetQuery() {
   columns={[{ key: 'id', label: '订单', aggregate: 'count' }]}
   isRowExpandable={order => order.items.length > 0}>
   {#snippet rowDetail(order)}
-    {@const page = pages[order.id] ?? 1}
+    {const page = $derived(pages[order.id] ?? 1)}
     <DataTable keyField="sku" data={order.items.slice((page - 1) * 2, page * 2)}
       columns={[{ key: 'sku', label: '商品' },
         { key: 'qty', label: '数量', sortable: true, aggregate: ['sum', 'avg'] }]}>
@@ -2251,7 +2268,7 @@ import { DEFAULT_LOCALE, DEFAULT_LOCALES, ui } from '@h-ai/ui/i18n'
 | `ui.cn(...classes)` | 合并类名 | `classes` 是依次拼接的可变数量类名，假值会被忽略。 | `string` | `ui.cn("flex", active && "text-primary")` |
 | `ui.getDataAttributes(props)` | 只透传 data 属性 | `props` 是要从中选出 `data-*` 属性的组件属性集合。 | `ForwardedDataAttributes` | `ui.getDataAttributes({ "data-testid": "save" })` |
 | `ui.generateId(prefix?)` | 生成 UI 标识 | `prefix` 是生成的 DOM ID 前缀，省略时使用组件库的默认前缀。 | `string` | `ui.generateId("field")` |
-| `ui.portal(node, target?)` | 把节点移到目标容器 | `node` 是要移动的 DOM 元素；`target` 是目标元素或选择器，默认 `document.body`。 | `Svelte action result with cleanup` | `ui.portal(node, document.body)` |
+| `ui.portal(node, target?)` | 把节点移到目标容器 | `node` 是要移动的 DOM 元素；`target` 是目标元素或选择器，默认 `document.body`。 | `移除节点的清理函数` | `{@attach ui.portal}` |
 | `ui.detectPlatform()` | 检测终端类型 | 无参数。 | `Platform` | `ui.detectPlatform()` |
 | `ui.isMobile()` | 检查移动端 | 无参数。 | `boolean` | `ui.isMobile()` |
 | `ui.isNativeApp()` | 检查原生壳 | 无参数。 | `boolean` | `ui.isNativeApp()` |

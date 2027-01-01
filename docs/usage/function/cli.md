@@ -77,7 +77,7 @@ pnpm dev
 | `--no-install` | `create`、`add` | 写入工程文件或依赖声明后跳过安装，稍后可在工作区根手动安装 |
 | `--no-deploy` | `create` | 省略部署工具依赖与初始 `hai.json.deploy`，工程仍可构建 |
 | `--no-git`、`--git-remote <url>` | `create` | 默认初始化 Git。需要关联远端时传 HTTPS URL 或 `git@host:path`，命令将它设置为 `origin` |
-| `[module]` | `add` | `iam`、`db`（同 `reldb`）、`cache`、`ai`、`storage`、`crypto`、`kit`、`ui`、`deploy`、`vecdb`、`datapipe`、`tools`、`reach`、`feedback`、`scheduler`、`audit`、`payment`、`capacitor`、`api-client` |
+| `[module]` | `add` | `iam`、`db`、`cache`、`ai`、`storage`、`crypto`、`kit`、`ui`、`deploy`、`vecdb`、`datapipe`、`tools`、`reach`、`feedback`、`scheduler`、`audit`、`payment`、`capacitor`、`api-client` |
 | `-f, --force` | `init` | 重写目标包内已识别模块的 YAML。根目录的部署配置和已有 AI 文件仍按缺失项补齐 |
 
 | 模板 | 生成的工程 |

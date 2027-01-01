@@ -96,6 +96,8 @@ function createAiRuntime(config: AIConfigInput, plan: StorePlan) {
 
 单包 Vite / SvelteKit 工程可先运行 `pnpm build`，再用 `pnpm preview --mode test` 本机预览构建结果。独立 `mobile-app` 开发和预览时需要先启动兼容的 API 工程。默认将请求代理到 `http://127.0.0.1:3000`，可用 `SERVICE_BASE_URL` 指定服务地址，登录账号来自后端的开发环境。
 
+创建全栈工程时，只有选中的移动端和桌面端会在各自的应用目录下生成 `.env.example`，其中仅包含公开的连接配置。
+
 `hai create` 为启用传输加密的服务端项目分别生成开发、测试和生产的 SM2 密钥环。开发、测试示例值保存在可提交的 `.env.dev`、`.env.test`，克隆后即可运行；生产密钥保存在不提交的 `.env.prod.local`。`.env.test` 明确声明 `HAI_E2E=1`，使构建后的测试预览可以使用其本地测试后端；开发和生产模式不设置此开关。初始账号密码仍保存在各模式私有文件，保留已有密码。同环境节点共享 ring 和 registry，运行时不生成或轮换。模板默认 `pretty`，需要 JSON 时设置 `HAI_CORE_LOGGING_FORMAT`。启动失败按模块、错误码和字段路径排查；监听冲突检查 `EADDRINUSE` 的地址与端口。
 
 所有入口优先级一致：**进程环境 > `.env.<mode>.local` > `.env.local` > `.env.<mode>` > `.env` > YAML**。Vite 在 Node 阶段通过 `core.config.loadEnvFiles` 读取并检查结果；Node 服务复用 `scripts/run-node.mjs <mode> <环境目录> <入口>`，让来源与对象覆盖规则一致，`NODE_OPTIONS` 在子进程启动前生效。`development`/`production` 映射为 `dev`/`prod`，`core.init` 不自行读取 dotenv。

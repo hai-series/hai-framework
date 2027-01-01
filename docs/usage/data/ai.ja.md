@@ -1045,7 +1045,7 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 | --- | --- | --- |
 | `ai.knowledge.ingest`、`ingestBatch` | `hai_ai_knowledge` | 検索は現在の公開版を使います。文書やコレクションの公開を取り消すと、ベクトルの清掃中も検索結果から外れます。 |
 | 組み込みの `ai.memory` | `hai_m_<namespace>_<owner>`。名前空間の既定値は `default` | データベースが小文字の 16 進数 32 桁の所有 ID を保持します。初回のベクトル書き込みで作成し、同期と点検で不要なベクトルを取り除きます。 |
-| Mem0 | `hai_ai_memory` | Mem0 が書き込み、検索、清掃を管理し、永続化は設定済みの Qdrant を使用します。 |
+| Mem0 | `hai_ai_memory` | Qdrant は所有者を `user_id`、本文を `data` に保存します。更新には空でない `hai_revision` が必要です。書き込み時にも一致を確認します。`metadata: {}` を渡すと分類を含む `hai_metadata` が消去されます。 |
 
 [VecDB](vecdb.ja.md) に書き込むナレッジのチャンクの抜粋です。例のコレクションは 3 次元です。実際の長さは利用する埋め込みモデルで決まります。
 

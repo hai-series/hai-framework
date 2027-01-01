@@ -219,7 +219,7 @@ finally {
 
 ### 前后端分离：网站目录与API地址分别配置
 
-Fullstack Web的运行配置先于应用模块加载。未指定固定目录时，模板中的`./runtime-config.js`与Vite `base: './'`允许页面挂在`/yyy/`下；网关将该前缀剥离后交给根目录静态服务。访问入口应规范为带末尾斜杠的`/yyy/`，hash导航和刷新保持在这个目录。
+Fullstack Web的运行配置先于应用模块加载。源码使用 Vite 的公共资源路径 `/runtime-config.js`。未指定固定目录时，Vite 按 `base: './'` 输出 `./runtime-config.js`，允许页面挂在`/yyy/`下；网关将该前缀剥离后交给根目录静态服务。访问入口应规范为带末尾斜杠的`/yyy/`，hash导航和刷新保持在这个目录。
 
 Web的API地址按显式`baseUrl`、`runtime-config.js`、构建时`PUBLIC_API_BASE`、当前`origin`的顺序选择；只提供`origin`时补`/api/v1`。独立托管Web时，在公开运行配置中设置实际API的完整地址及前缀，不放密钥。用 SDK 部署 Fullstack 时，SDK 按 `_serv.yml` 的 `http.apiPrefix` 写入 `apiBase`，并为启用加密的后端发布 `apiKeyExchangePath`。自管网关应将业务前缀和密钥交换的完整路径转发到同一个后端。网站部署在 `/yyy/` 时，API 和密钥交换仍使用各自配置的公开路径。详见[HTTP与客户端配置](http.md)。
 

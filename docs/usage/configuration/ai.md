@@ -208,7 +208,7 @@ metric: cosine
 | `audio.models[].provider` | `openai` / `mimo` / `qwen` / `doubao` / `whisper` / `indextts` | 语音供应商协议。 |
 | `audio.models[].operations` | 数组，每项为 `transcribe` / `synthesize` (≥1) | 模型允许的识别和合成操作，不支持时在发送前返回错误。 |
 | `audio.models[].apiKey`<br>`audio.models[].baseUrl` | ?密钥字符串<br>?字符串 | 模型密钥和连接端点。自建 Whisper、IndexTTS 必须填写地址。 |
-| `audio.models[].appKey`<br>`audio.models[].accessKey`<br>`audio.models[].resourceId` | ?密钥字符串<br>?密钥字符串<br>?字符串 | 豆包旧版识别的 App/Access Key 组合和资源 ID。缺省时读取 `VOLC_APP_KEY`、`VOLC_ACCESS_KEY`，资源按操作使用平台默认值。 |
+| `audio.models[].resourceId` | ?字符串 | 豆包识别默认用 `volc.bigasr.sauc.duration`，合成默认用 `seed-tts-2.0`。两者都以 `X-Api-Key` 认证，可在模型项设置 `apiKey` 或注入 `HAI_AI_AUDIO_DOUBAO_APIKEY`、`VOLC_API_KEY`。 |
 | `audio.models[].workspaceId`<br>`image.models[].workspaceId` | ?字符串 | 百炼业务空间 ID。 |
 | `audio.models[].timeout` | 数值 > 0 = `60000` 毫秒 | 模型请求时限。 |
 | `audio.inheritLlmApiKey` | 布尔值 = `false` | 模型项没有密钥时允许继承全局 LLM 密钥，否则直接按供应商环境回退。 |

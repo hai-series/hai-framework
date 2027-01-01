@@ -821,6 +821,8 @@ Bind a trusted objectId and optional topic scope before memory access; keep admi
 
 ##### Memory writing, filtering, and injection options
 
+`ai.memory.add` and `ai.memory.extract` accept an optional `objectId`. An explicit value must be a string containing at least one non-whitespace character. Invalid values return `INVALID_REQUEST` before any model call or write.
+
 | Input object or method | Fields | Defaults, conditions, and effect |
 | --- | --- | --- |
 | `ScopedMemoryBinding`, `MemoryAccessScope` | `objectId`, `scope` | The subject ID is required and comes from server authentication. An optional scope such as `{ topicId: 'shipping' }` restricts visible entries by key and value. Pass a trusted access scope to `get/update/remove` when handling external memory IDs |

@@ -823,6 +823,8 @@ const manager = ai.context.createManager({
 
 ##### 記憶の書き込み・絞り込み・注入オプション
 
+`ai.memory.add` と `ai.memory.extract` では `objectId` を省略できます。指定する場合は空白以外の文字を含む文字列が必要です。不正な値には `INVALID_REQUEST` を返し、モデルの呼び出しや書き込みを行いません。
+
 | 入力オブジェクトまたはメソッド | 項目 | 既定値、条件、結果 |
 | --- | --- | --- |
 | `ScopedMemoryBinding`、`MemoryAccessScope` | `objectId`、`scope` | 主体 ID は必須で、サーバーの認証情報から取得する。任意の `{ topicId: 'shipping' }` などのスコープでキーと値を照合する。外部の記憶 ID を `get/update/remove` に渡す場合は、信頼済みのアクセス範囲も指定する |

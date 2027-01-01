@@ -18,6 +18,8 @@ Core で読み込むときは、`HAI_KIT_<フィールドパス>` が YAML を�
 
 サンプル管理画面の `_kit.yml` ではプロキシ、アクセス制御、待ち受け、通信暗号化の設定を環境変数に対応付けています。SvelteKit テンプレートは選択した機能に応じて通信暗号化を設定し、Core とスキーマで `HAI_KIT_` の上書きを読み込みます。生成プロジェクトの `pnpm start` では adapter-node が `HOST` と `PORT` を直接読み込み、既定で `0.0.0.0:3000` で待ち受けます。独自の Node 起動コードでは解析後の `server` 設定を使えます。変更後はサービスを再起動します。
 
+ルート、`server`、`http` では一覧の項目だけを指定できます。起動時とデプロイ前に、これらの階層で未知の項目や環境変数名の誤りを検出します。レート制限は `http.rateLimit` の下に置きます。例えば `HAI_KIT_HTTP_RATELIMIT_MAXREQUESTS` を使います。`HAI_KIT_COOKIE_KEY` はアプリが個別に読み取ります。
+
 <a id="configuration-fields"></a>
 
 ## 設定一覧

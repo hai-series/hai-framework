@@ -104,6 +104,6 @@ Windows 上，读取本地文件时会先在同一目录创建一个临时硬链
 
 <a id="windows-metadata"></a>
 
-### Windows 本地对象升级到 1.0.0-rc.4
+### Windows 本地对象的元数据
 
-升级到 1.0.0-rc.4 时，如果 Windows 本地目录已有对象，先停止写入并备份整个目录。用旧版逐个导出对象键、正文、`contentType` 和 `metadata`，再用新版 `storage.file.put` 写入新目录。用 `head` 和 `get` 核对属性和正文后切换目录。回退时恢复旧版与原目录，另行核对切换后的写入。S3 和其他平台的本地目录不受影响。
+Windows 本地存储按卷、文件 ID、修改时间和大小定位元数据。迁移目录时先停写并备份。通过 `storage.file.get` 和 `storage.file.head` 导出对象正文、键、`contentType` 和 `metadata`，用 `storage.file.put` 写入目标目录。逐个核对内容和属性后再切换。保留原目录，单独核对切换后的写入。

@@ -198,7 +198,7 @@ metric: cosine
 | `audio.models[].provider` | `openai` / `mimo` / `qwen` / `doubao` / `whisper` / `indextts` | 音声プロバイダーのプロトコル。 |
 | `audio.models[].operations` | 配列の要素は `transcribe` / `synthesize` (≥1) | 許可する認識と合成の操作。非対応の操作は送信前に失敗します。 |
 | `audio.models[].apiKey`<br>`audio.models[].baseUrl` | ?キー文字列<br>?文字列 | モデルのキーと接続先。自前の Whisper と IndexTTS は接続先の指定が必須です。 |
-| `audio.models[].appKey`<br>`audio.models[].accessKey`<br>`audio.models[].resourceId` | ?キー文字列<br>?キー文字列<br>?文字列 | Doubao 旧版認識のアプリキー、アクセスキー、リソース ID。省略時は `VOLC_APP_KEY`、`VOLC_ACCESS_KEY`、操作ごとの既定リソースを使用します。 |
+| `audio.models[].resourceId` | ?文字列 | Doubao の既定値は認識で `volc.bigasr.sauc.duration`、合成で `seed-tts-2.0` です。両方とも `X-Api-Key` で認証します。モデルの `apiKey`、環境変数 `HAI_AI_AUDIO_DOUBAO_APIKEY`、`VOLC_API_KEY` のいずれかを指定します。 |
 | `audio.models[].workspaceId`<br>`image.models[].workspaceId` | ?文字列 | DashScope のワークスペース ID。 |
 | `audio.models[].timeout` | 数値 > 0 = `60000` ms | モデルリクエストの期限。 |
 | `audio.inheritLlmApiKey` | 真偽値 = `false` | モデル項目にキーがない場合に全体の LLM キーを継承します。無効時はプロバイダー別環境変数を参照します。 |

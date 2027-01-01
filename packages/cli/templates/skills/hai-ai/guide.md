@@ -277,7 +277,9 @@ await server.connect(new ai.StreamableHTTPServerTransport({ sessionIdGenerator: 
 
 切换 `native` 与 Mem0 数据格式适配不会自动迁移数据。切换前备份关系库和向量集合，并显式迁移/核对每条记忆的 ID、objectId、scope、元数据及 Embedding 模型/维度；不得把一个后端的数据目录或集合名直接配置为另一个后端并当作迁移完成。
 
-Mem0 的 `update` 原地修改文本与元数据，保持 `id` 和创建时间。候选扫描有界：`list` / `listPage` / 条件 `clear` 最多支持每主体 1000 条原始候选（含过期条目），多取一条探测完整性；超限返回 `MEMORY_LIST_INCOMPLETE`（906），不会伪造 total 或执行部分条件删除。候选完整时按 UTC 日期剔除过期项，再按类型/scope 过滤和分页；仅 `objectId` 的清理使用后端过滤删除，不受列表上限限制。公共空条件清理被拒绝；跨主体全清仅限受信管理员显式 `admin.clearAll({ confirm: true })`。
+`ai.memory.add` 和 `ai.memory.extract` 可省略 `objectId`。显式传入时必须是非空且不全为空白的字符串，否则返回 `INVALID_REQUEST`，不会调用模型或写入数据。
+
+Mem0 的 `update` 原地修改文本与元数据，保持 `id` 和创建时间。持久化使用 Qdrant。以 `user_id` 判定归属，`data` 保存正文。更新要求非空的 `hai_revision`，并检查写入时版本是否一致。传入 `metadata: {}` 会清空 `hai_metadata`，包括分类。候选扫描有界：`list` / `listPage` / 条件 `clear` 最多支持每主体 1000 条原始候选（含过期条目），多取一条探测完整性；超限返回 `MEMORY_LIST_INCOMPLETE`（906），不会伪造 total 或执行部分条件删除。候选完整时按 UTC 日期剔除过期项，再按类型/scope 过滤和分页；仅 `objectId` 的清理使用后端过滤删除，不受列表上限限制。公共空条件清理被拒绝；跨主体全清仅限受信管理员显式 `admin.clearAll({ confirm: true })`。
 
 
 

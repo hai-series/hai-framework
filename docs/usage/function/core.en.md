@@ -321,7 +321,7 @@ Map Zod issues to localized form messages while retaining field paths.
 
 #### Scenario: Map validation issues to form fields
 
-The mapper turns Zod v3/v4 issues into field-level messages. Array indexes appear in paths such as `items.0.email`, and `_` represents the whole form. Custom messages stay intact. The getter maps library message keys to your own dictionary.
+The mapper turns the `issues` array on a Zod 4 error into field-level messages. Array indexes appear in paths such as `items.0.email`, and `_` represents the whole form. Custom messages stay intact. The getter maps library message keys to your own dictionary.
 
 <a id="module-api"></a>
 

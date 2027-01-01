@@ -16,6 +16,8 @@ When Core loads this configuration, `HAI_SERV_<FIELD_PATH>` can override YAML. F
 
 The generated standalone API and Fullstack servers explicitly bind their addresses, ports, API prefixes, proxy and CORS settings, and enabled transport settings in their respective `_serv.yml` files. You can override optional fields through the registered schema. For example, `HAI_SERV_TRANSPORT_ROUTEPLAINTEXTBYTES` accepts a JSON path map. `http.docs.requireAuth` applies when the docs object is enabled. Restart the server after changes and update deployment settings if a proxy route or probe changed.
 
+The root, `server` and `http` accept only the listed fields. Startup and deployment checks reject unknown fields and misspelled environment variables at these levels. Set rate limits under `http.rateLimit`, for example with `HAI_SERV_HTTP_RATELIMIT_MAXREQUESTS`. The application reads `HAI_SERV_REFRESH_COOKIE_SECURE` separately.
+
 <a id="configuration-fields"></a>
 
 ## Configuration reference

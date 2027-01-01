@@ -98,9 +98,26 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 import { ui } from '@h-ai/ui/auto-import'
 
 export default {
-  // Install the Hai UI preprocessor before Vite's Svelte preprocessor. It supplies imports for Hai components in templates.
-  preprocess: [ui.autoImport(), vitePreprocess()],
+  preprocess: [vitePreprocess(), ui.autoImport()],
 }
+```
+
+<a id="vite-client"></a>
+
+#### Configure the Vite client build
+
+Merge these settings into `vite.config.ts` and keep your existing plugins. Vite prebundles common dependencies during development and splits client code by feature in production. SvelteKit keeps its server adapter settings. Run `vitePreprocess()` before `ui.autoImport()` so the latter reads the transformed template.
+
+```ts
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  environments: {
+    client: { build: haiClientBuild },
+  },
+  optimizeDeps: { exclude: [...haiOptimizeExclude], include: [...haiPrebundledDeps] },
+})
 ```
 
 #### Scenario: Import the theme and add a mobile viewport when needed
@@ -522,7 +539,7 @@ Place a child table and a pager in `rowDetail(row)`. Give each parent a unique n
   columns={[{ key: 'id', label: 'Order', aggregate: 'count' }]}
   isRowExpandable={order => order.items.length > 0}>
   {#snippet rowDetail(order)}
-    {@const page = pages[order.id] ?? 1}
+    {const page = $derived(pages[order.id] ?? 1)}
     <DataTable keyField="sku" data={order.items.slice((page - 1) * 2, page * 2)}
       columns={[{ key: 'sku', label: 'Product' },
         { key: 'qty', label: 'Quantity', sortable: true, aggregate: ['sum', 'avg'] }]}>
@@ -1933,7 +1950,7 @@ Compose class names, create UI IDs and select platform styles. Clipboard and por
 | `ui.cn(...classes)` | Combine conditional class names | `classes` is the list of class names to join in order. Falsy values are skipped. | `string` | `ui.cn("flex", active && "text-primary")` |
 | `ui.getDataAttributes(props)` | Forward only data-* attributes | `props` is the component property record to extract `data-*` attributes from. | `ForwardedDataAttributes` | `ui.getDataAttributes({ "data-testid": "save" })` |
 | `ui.generateId(prefix?)` | Create an identifier for a UI element | `prefix` labels the generated DOM ID. Omitting it uses the UI library’s default prefix. | `string` | `ui.generateId("field")` |
-| `ui.portal(node, target?)` | Move a mounted node to its target container | `node` is the DOM element to move. `target` is a destination element or selector and defaults to `document.body`. | `Svelte action result with cleanup` | `ui.portal(node, document.body)` |
+| `ui.portal(node, target?)` | Move a mounted node to its target container | `node` is the DOM element to move. `target` is a destination element or selector and defaults to `document.body`. | `Cleanup function that removes the node` | `{@attach ui.portal}` |
 | `ui.detectPlatform()` | Detect the current platform | No arguments. | `Platform` | `ui.detectPlatform()` |
 | `ui.isMobile()` | Check whether the platform is mobile | No arguments. | `boolean` | `ui.isMobile()` |
 | `ui.isNativeApp()` | Check whether the page runs in a native shell | No arguments. | `boolean` | `ui.isNativeApp()` |

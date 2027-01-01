@@ -21,7 +21,7 @@ SvelteKit 的服务端和浏览器代码都可以导入 `kit`。请求校验和�
 | 依赖 | 用途 | 何时需要 | 接入顺序 |
 | --- | --- | --- | --- |
 | `svelte`、`@sveltejs/kit` | 提供组件和请求 Hook 宿主 | 接入 Kit 时必需 | 先准备 Svelte 5 项目，再注册 Hook 和路由 |
-| `@sveltejs/adapter-node` 或 `@sveltejs/adapter-static` | 生成 Node 服务或静态站点 | 按部署方式选择 | 安装所选适配器后再构建。使用 Node SSR 时，在应用生产依赖中保留 `sm-crypto-v2@2.0.2` |
+| `@sveltejs/adapter-node` 或 `@sveltejs/adapter-static` | 生成 Node 服务或静态站点 | 按部署方式选择 | 安装所选适配器后再构建 |
 | `vite`、`@sveltejs/vite-plugin-svelte` | 构建 SvelteKit 应用并预处理组件 | 使用下面的 Vite 接入示例时。应用使用 Tailwind 时引入 `@tailwindcss/vite` | 安装构建依赖后配置 Vite 和 SvelteKit，再构建应用 |
 | `@h-ai/core`、`@h-ai/api-contract` | 提供请求工具、结果类型和接口契约 | 随 Kit 安装 | 契约可直接使用。由应用负责加载 Core 配置 |
 | `zod` | 编写路由输入校验规则 | 随 Kit 安装。应用手动编写 Schema 时可直接导入 | 定义 Schema 后传给 `kit.validate` 的对应方法 |
@@ -186,7 +186,7 @@ export {}
 | `auth.cookieName` / `protectedPaths` / `publicPaths` / `loginUrl` | Cookie名 `hai_access_token`，路径由应用明确配置 | publicPaths 优先；匿名API返回401，页面按 loginUrl 跳转。路径含实际挂载目录 |
 | `guards[].guard/paths/exclude` | 可省略，exclude 优先于 paths | auth 自动守卫之后检查业务权限；返回 allowed 不代替资源所有权校验 |
 | `http.rateLimit` | 省略或 `false` 不启用。对象内默认 `windowMs: 60000`、`maxRequests: 100` | 必须提供原子 `store`。默认按可信 IP 在传输处理和会话验证前限流。提供 `keyGenerator` 时在会话解析及守卫通过后计算限流键。超限时由 `onLimitReached` 返回响应，默认 429。见[限流与恢复示例](#rate-limit-example)。 |
-| `logging` / `logging.logBody` | 请求日志默认启用，`logBody` 默认关闭 | `logBody: true` 只增加表示请求是否有正文流的布尔字段 `hasBody`。正文不会被读取或写入日志 |
+| `logging` / `logging.logBody` | 请求日志默认启用，`logBody` 默认关闭 | `logBody: true` 只增加表示请求是否有正文流的布尔字段 `hasBody`。正文不会被读取或写入日志。响应日志只记录状态码和耗时等摘要，响应头不会写入日志。 |
 | `middleware` / `onError` | 可选；默认错误为安全500响应 | 自定义中间件在内置日志/限流之后；自定义异常响应同样不能泄露堆栈、SQL和密钥 |
 | `crypto.encryptedCookies` / `crypto.cookieEncryptionKey` | 未列Cookie不加密；密钥可从 `HAI_KIT_COOKIE_KEY` 读取 | 指定Cookie保存为认证加密格式 `enc:v2`，读取时先验真；密钥必须为32个十六进制字符，缺失/非法时创建Handle失败 |
 | `a2a` | 默认关闭；传入 `ai.a2a.createHttpHandler()` 的返回值。 | 发布 Agent Card 与 JSON-RPC。路径和认证在共享处理器里设置。 |

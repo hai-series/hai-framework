@@ -10,6 +10,8 @@
 
 ## 使用步骤
 
+配置根节点、`server` 和 `http` 只接受清单内的字段。启动和部署预检会拒绝这些层级的未知字段或拼错的环境变量。限流放在 `http.rateLimit`，例如 `HAI_KIT_HTTP_RATELIMIT_MAXREQUESTS`。独立变量 `HAI_KIT_COOKIE_KEY` 由应用单独读取。 响应日志只记录状态码和耗时等摘要，响应头不会写入日志。
+
 错误响应与 Serv 共用 `HaiCommonError`：未认证用 `UNAUTHORIZED.code`、无权限用 `FORBIDDEN.code`、限流用 `RATE_LIMIT_EXCEEDED.code`（429）；不要匹配旧的无命名空间字符串。`fromError/fromResult` 保留安全字段校验、`httpStatus` 和追踪编号，内部异常只记录日志。前端使用已本地化的安全消息，排查按 `traceId` 关联服务端原因。
 
 `kit.response.validationError(errors)` 同样经 `fromError` 过滤，响应 `error.cause` 只含本地化的 `field` 和 `message`，会过滤 `rejectedValue`、SQL 和其他字段。`kit.validate.body` 支持异步规则。查询和路由参数只使用同步规则。这三种校验抛出的 HTTP 400 响应也从 `error.cause` 取字段提示。

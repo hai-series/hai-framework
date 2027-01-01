@@ -8,6 +8,8 @@
 
 > **面向 Svelte / SvelteKit 界面层。** 组件可用于 SvelteKit 的 SSR + CSR 页面，也可用于纯客户端 SPA / 原生壳 App；不要在纯 Node 服务模块里直接引用 UI 组件。
 
+Svelte 5.63 的块内派生值用 `{const label = $derived(item.name)}`，条件类名用 `class` 对象或数组。自定义浮层可以用 `{@attach ui.portal}` 挂到当前文档的 body，目标可变时用 `{@attach node => ui.portal(node, target)}`。手动调用 `ui.portal(node, target)` 会返回清理函数，卸载时调用它。
+
 ## 适用场景
 
 - 构建管理后台页面（表单、表格、弹窗、导航等）
@@ -91,8 +93,6 @@ npm install -D tailwindcss @tailwindcss/vite daisyui
 npm install -D @iconify/tailwind4 @iconify-json/tabler
 ```
 
-Node adapter 使用 Crypto、Kit 或 IAM 时，还需将 `sm-crypto-v2@2.0.2` 作为直接生产依赖安装，保留 Node 原生模块解析。
-
 ### 2. package.json 的应用导入
 
 ```json
@@ -101,11 +101,11 @@ Node adapter 使用 Crypto、Kit 或 IAM 时，还需将 `sm-crypto-v2@2.0.2` �
 
 ### 3. vite.config.ts
 
-SvelteKit 3 的预处理、编译器和适配器统一配置在 Vite 插件；纯 Svelte/Vite 工程保留自己的 svelte.config.js。
+SvelteKit 3 的预处理、编译器和适配器统一配置在 Vite 插件；纯 Svelte/Vite 工程保留自己的 svelte.config.js。客户端通过 `environments.client.build` 使用 `haiClientBuild`，按功能拆分编辑器、语法和组件。
 
 ```ts
 import { ui } from '@h-ai/ui/auto-import'
-import { haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
+import { haiClientBuild, haiOptimizeExclude, haiPrebundledDeps } from '@h-ai/ui/vite'
 import adapter from '@sveltejs/adapter-node'
 import { sveltekit } from '@sveltejs/kit/vite'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
@@ -123,8 +123,11 @@ export default defineConfig({
     }),
     tailwindcss(),
   ],
+  environments: {
+    client: { build: haiClientBuild },
+  },
   optimizeDeps: { exclude: [...haiOptimizeExclude], include: [...haiPrebundledDeps] },
-  ssr: { noExternal: ['@h-ai/ui', '@h-ai/kit'], external: ['@h-ai/core', 'sm-crypto-v2'] },
+  ssr: { noExternal: ['@h-ai/ui', '@h-ai/kit'], external: ['@h-ai/core'] },
 })
 ```
 
@@ -470,7 +473,7 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 
 保存 `AiMindMapEditor` 的完整 `mind/v1` 快照，保留可选的全图标签定义和节点 `tags` 引用。手动调用 `ui.fromMindElixirData(snapshot, layout, previous)` 时传入上次快照来恢复标签。切换产物或改为只读前若要保留当前输入，先调用 `await editor.flushPendingChange()` 并等待宿主保存完成。
 
-> AI 场景组件使用 Shiki（纯 ESM）进行代码高亮，支持 27 种语言，通过 CSS 变量 `--hai-hl-*` 自定义颜色。无需额外安装 Shiki，已内置。`AiDocumentEditor` 默认只允许 Markdown 内置预览；HTML / JS / CSS 等高风险预览需要显式启用 `allowUnsafeCodePreview`，或通过 `oncoderun` 返回受控的预览结果。
+> AI 场景组件使用 Shiki（纯 ESM）进行代码高亮，按需注册语言，通过 CSS 变量 `--hai-hl-*` 自定义颜色。无需额外安装 Shiki，已内置。`AiDocumentEditor` 默认只允许 Markdown 内置预览；HTML / JS / CSS 等高风险预览需要显式启用 `allowUnsafeCodePreview`，或通过 `oncoderun` 返回受控的预览结果。
 >
 > Mermaid 开箱即用：
 > - `sourceKind='document'` 时，文档中的 ```` ```mermaid ```` 代码块会在阅读态自动渲染为图表；
@@ -814,7 +817,7 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 5. **移动端样式**：务必引入 `design-tokens.css` + `mobile.css`，使用 SafeArea 包裹原生 App 页面
 6. **`@source` 必须配置**：未配置则 TailwindCSS 无法扫描 `@h-ai/ui` 组件中的 class，样式会丢失
 7. **响应式布局**：后台工作区和数据列表使用可用宽度，避免外壳固定 max-width 造成宽屏两侧留白。flex/grid 子项设 min-width: 0，表格在自身容器滚动；正文和登录框保留阅读宽度。至少验证 390、1440、1920、2560、3840px 的内容占宽、导航与全页溢出。
-8. **`ssr.noExternal`**：Svelte 组件及 `@h-ai/kit/client` 的 `$app/*` 路由别名需要 Vite 编译，UI 和 Kit 保持 noExternal，core 及其他纯服务端包保留原生加载；本地链接的框架包也要显式 external，避免日志、数据库等原生依赖被重复打包。将 `sm-crypto-v2` 放入 `ssr.external` 并以明确版本列入应用 dependencies，确保 adapter-node 构建后仍由 Node 加载。
+8. **`ssr.noExternal`**：Svelte 组件及 `@h-ai/kit/client` 的 `$app/*` 路由别名需要 Vite 编译，UI 和 Kit 保持 noExternal，core 及其他纯服务端包保留原生加载；本地链接的框架包也要显式 external，避免日志、数据库等原生依赖被重复打包。
 9. **data-* 属性透传**：公开 Svelte 组件会把调用方传入的 `data-*` 属性透传到根节点或主交互节点。包括 ACP 控件和反馈组件，`AcpStopButton` 透传到按钮，`FeedbackForm` 透传到表单，`FeedbackModal` 透传到 `dialog`。测试和自动化可直接使用 `data-testid`、`data-analytics-id`。
 
 ## 导出路径

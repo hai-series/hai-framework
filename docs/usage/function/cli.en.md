@@ -72,7 +72,7 @@ Use `create` to choose a project layout. In an existing Hai project, `add` adds 
 | `--no-install` | `create`, `add` | Write files or dependency declarations and skip installation. You can install later from the workspace root |
 | `--no-deploy` | `create` | Leave out deployment tooling and the initial `hai.json.deploy` section. Build configuration is still available |
 | `--no-git`, `--git-remote <url>` | `create` | Initializes Git by default. To set `origin`, pass an HTTPS URL or `git@host:path` |
-| `[module]` | `add` | `iam`, `db` (alias `reldb`), `cache`, `ai`, `storage`, `crypto`, `kit`, `ui`, `deploy`, `vecdb`, `datapipe`, `tools`, `reach`, `feedback`, `scheduler`, `audit`, `payment`, `capacitor`, `api-client` |
+| `[module]` | `add` | `iam`, `db`, `cache`, `ai`, `storage`, `crypto`, `kit`, `ui`, `deploy`, `vecdb`, `datapipe`, `tools`, `reach`, `feedback`, `scheduler`, `audit`, `payment`, `capacitor`, `api-client` |
 | `-f, --force` | `init` | Regenerate YAML for recognized modules in the target package. Deployment configuration and AI guidance still use the fill-missing behavior |
 
 | Template | Generated project |

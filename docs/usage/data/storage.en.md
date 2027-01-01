@@ -100,6 +100,6 @@ On Windows, a local read briefly creates a hard link named `<random-id>.upload.t
 
 <a id="windows-metadata"></a>
 
-### Upgrading local objects on Windows to 1.0.0-rc.4
+### Local object metadata on Windows
 
-When upgrading to 1.0.0-rc.4 with existing local objects on Windows, pause writes and back up the entire directory. Use the old version to export each key, body, `contentType` and `metadata`. Use `storage.file.put` with the new version to upload them to a fresh directory. Verify attributes and content with `head` and `get` before switching directories. To roll back, restore the old version and directory and reconcile later writes. S3 and local directories on other platforms are unaffected.
+Windows local storage identifies metadata by volume, file ID, modification time and size. Before moving the directory, stop writes and take a backup. Use `storage.file.get` and `storage.file.head` to export each key, its bytes, `contentType` and `metadata`. Write the objects to the destination with `storage.file.put` and verify the bytes and properties before switching. Keep the original directory and reconcile later writes separately.

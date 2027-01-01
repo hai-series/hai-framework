@@ -1041,7 +1041,7 @@ Both scopes are user-42 in team-1. Knowing the execution ID does not let another
 | --- | --- | --- |
 | `ai.knowledge.ingest`, `ingestBatch` | `hai_ai_knowledge` | Search uses the current published revision. Revocation hides a document or collection while its vectors are being cleaned up. |
 | Native `ai.memory` | `hai_m_<namespace>_<owner>`, with namespace `default` | The relational database holds the 32-character lowercase hex owner ID. The first vector write creates the collection. Sync and scans remove vectors that are no longer referenced. |
-| Mem0 | `hai_ai_memory` | Mem0 owns writes, recall and cleanup. Persistent deployments use the configured Qdrant backend. |
+| Mem0 | `hai_ai_memory` | Qdrant stores the owner in `user_id` and the content in `data`. Updates require a nonempty `hai_revision` that still matches at write time. Passing `metadata: {}` clears `hai_metadata`, including the category. |
 
 This excerpt shows a knowledge chunk written to [VecDB](vecdb.en.md). The example collection has three dimensions. In deployment the embedding model determines the vector length.
 
